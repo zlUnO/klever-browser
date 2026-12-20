@@ -376,7 +376,7 @@ sealed partial class Browser
             if (t.Zoom != 1) view.ZoomFactor = t.Zoom;
             page.IsMuted = t.Muted;
             page.Navigate(t.Url);
-            if (selected == t) view.Focus();
+            if (selected == t && !shell.ContainsFocus) view.Focus();
         }
         catch (Exception ex)
         {

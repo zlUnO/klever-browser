@@ -619,6 +619,8 @@ function openUrl(url) {
   uiSetEngines(false);
 
   search.value = "";
+  addressEditing = false;
+  addressDraft = "";
   address.blur();
 
   send("open", url);
@@ -648,10 +650,31 @@ $("#addressForm").onsubmit = e => {
   uiSubmitUrl(address);
 };
 
-address.onfocus = () => address.select();
+let addressEditing = false;
+let addressDraft = "";
+
+address.addEventListener("input", () => {
+  addressEditing = true;
+  addressDraft = address.value;
+});
+
+address.addEventListener("keydown", e => {
+  if (e.key === "Escape") {
+    addressEditing = false;
+    addressDraft = "";
+  }
+});
+
+address.onfocus = () => {
+  if (!addressEditing) {
+    address.select();
+  }
+};
 
 address.onblur = () => {
-  address.value = tab.url || "";
+  if (!addressEditing) {
+    address.value = tab.url || "";
+  }
 };
 
 function uiSetEngines(open) {
@@ -1146,7 +1169,11 @@ function redraw() {
       uiCloseFind(false);
     }
 
-    address.blur();
+    if (prevId != null && prevId !== tab.id) {
+      addressEditing = false;
+      addressDraft = "";
+      address.blur();
+    }
     search.value = "";
 
     prevId = tab.id;
@@ -1162,7 +1189,7 @@ function redraw() {
     if (!ids.has(String(id))) icons.delete(id);
   }
 
-  if (document.activeElement !== address) {
+  if (document.activeElement !== address && !addressEditing) {
     const value = tab.url || "";
 
     if (address.value !== value) address.value = value;
@@ -2423,6 +2450,8 @@ document.addEventListener("keydown", e => {
 
     if (document.activeElement === address) {
       e.preventDefault();
+      addressEditing = false;
+      addressDraft = "";
       address.value = tab.url || "";
       address.blur();
 

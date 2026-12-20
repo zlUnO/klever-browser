@@ -482,3 +482,77 @@ body[data-theme="winter"] .klv-bulb.ice { color: #8ae8ff; }
 #klvFrostWipe:not(.active) {
  display: none !important;
 }
+
+/* === Klever v2.2.7 Winter Scene SVG Size & Alignment Fixes === */
+/* Override global ui.css rule `svg { width:18px; height:18px; }` for winter artwork */
+#klvSnowman > svg,
+#klvGift > svg,
+#klvHorizon > svg,
+#klvSleigh > svg {
+ width: 100% !important;
+ height: 100% !important;
+ max-width: none !important;
+ max-height: none !important;
+ display: block !important;
+}
+
+/* Align Blizzard button pixel-for-pixel with #themeBtn («Настроить») in footer */
+body[data-theme="winter"] #klvBlizzardBtn {
+ position: fixed !important;
+ right: 158px !important;
+ bottom: 23px !important;
+ height: 38px !important;
+ padding: 0 15px !important;
+ border-radius: 13px !important;
+ font-size: 13px !important;
+ line-height: 1 !important;
+ z-index: 30 !important;
+ white-space: nowrap !important;
+ align-items: center !important;
+}
+
+/* Crisp visible forest/cabin horizon & Santa sleigh behind #center */
+body[data-theme="winter"] #klvHorizon {
+ position: fixed !important;
+ left: 48px !important;
+ right: 0 !important;
+ bottom: 0 !important;
+ height: 150px !important;
+ z-index: 1 !important;
+ opacity: 0.96 !important;
+ pointer-events: none !important;
+}
+body[data-theme="winter"] #klvSleigh {
+ position: fixed !important;
+ top: 118px !important;
+ width: 176px !important;
+ height: 48px !important;
+ z-index: 2 !important;
+ pointer-events: none !important;
+}
+body[data-theme="winter"] #klvSnowCanvas {
+ z-index: 2 !important;
+}
+
+/* Full-size crisp Snowman & Gift Box */
+body[data-theme="winter"] #klvSnowman {
+ width: 88px !important;
+ height: 112px !important;
+ right: 32px !important;
+ bottom: 76px !important;
+ z-index: 18 !important;
+}
+body[data-theme="winter"] #klvGift {
+ width: 54px !important;
+ height: 54px !important;
+ left: 76px !important;
+ bottom: 24px !important;
+ z-index: 18 !important;
+}
+
+/* Clean spacing for New Year countdown below quick-links / above clock */
+body[data-theme="winter"] #klvNyCountdown {
+ position: static !important;
+ transform: none !important;
+ margin: 6px auto 4px !important;
+}

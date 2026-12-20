@@ -427,48 +427,46 @@ sealed partial class Browser
             }
             st.textContent = `
               html, body { background-color: #0b1424 !important; color: #eef6ff !important; }
-              header, nav, [role="banner"], [role="navigation"] {
-                background-color: rgba(11, 20, 36, 0.90) !important;
+              header, [role="banner"] {
+                background-color: rgba(11, 20, 36, 0.92) !important;
                 backdrop-filter: none !important;
+                border-bottom: 1px solid ${cfg.border} !important;
+                box-shadow: inset 0 1px 0 rgba(210,242,255,0.14) !important;
+              }
+              nav, [role="navigation"] {
                 border-color: ${cfg.border} !important;
-                box-shadow: inset 0 2px 0 rgba(244,249,255,0.42), 0 1px 0 rgba(124,226,255,0.16) !important;
               }
               main, article, section, aside, footer, .card, [role="main"] {
                 background-color: #101d32 !important;
                 border-color: ${cfg.border} !important;
               }
-              article, .card {
-                box-shadow: inset 0 2px 0 rgba(244,249,255,0.48), 0 6px 20px rgba(3,8,18,0.28) !important;
+              .card, article {
+                box-shadow: inset 0 1px 0 rgba(210,242,255,0.12), 0 6px 20px rgba(3,8,18,0.22) !important;
               }
               button, [role="button"], input[type="submit"], input[type="button"] {
-                background-color: #162640 !important;
-                color: #eef6ff !important;
                 border-color: ${cfg.border} !important;
-                box-shadow: inset 0 2px 0 rgba(244,249,255,0.75), 0 0 0 1px rgba(124,226,255,0.14) !important;
+                color: #eef6ff !important;
               }
               button:hover, [role="button"]:hover {
-                border-color: rgba(255,216,117,0.55) !important;
-                box-shadow: inset 0 2px 0 rgba(255,250,235,0.88), 0 0 10px rgba(255,216,117,0.24) !important;
+                border-color: rgba(255,216,117,0.42) !important;
               }
               input, textarea, select {
-                background-color: #162640 !important;
+                background-color: #14223a !important;
                 color: #eef6ff !important;
                 border-color: ${cfg.border} !important;
-                box-shadow: inset 0 2px 0 rgba(244,249,255,0.32) !important;
               }
               input:focus, textarea:focus, select:focus {
                 outline: none !important;
                 border-color: ${cfg.accent} !important;
-                box-shadow: inset 0 2px 0 rgba(244,249,255,0.65), 0 0 0 2px rgba(124,226,255,0.28) !important;
+                box-shadow: 0 0 0 2px rgba(124,226,255,0.22) !important;
               }
               p, span, li, td, th, label { color: #eef6ff !important; }
               h1, h2, h3, h4, h5, h6 {
                 color: #f4faff !important;
-                text-shadow: 0 1px 10px rgba(124,226,255,0.16) !important;
               }
               small, time, .muted, figcaption { color: #a9c3e0 !important; }
               a, a:visited { color: ${cfg.accent} !important; }
-              a:hover, a:focus-visible { color: #ffd875 !important; text-shadow: 0 0 8px rgba(255,216,117,0.32) !important; }
+              a:hover, a:focus-visible { color: #ffd875 !important; }
               pre, code, .monaco-editor, .cm-editor { box-shadow: none !important; text-shadow: none !important; }
               img, video, canvas, svg, picture { filter: none !important; background-color: transparent !important; }
               ::-webkit-scrollbar { width: 10px; height: 10px; }
