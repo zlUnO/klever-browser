@@ -45,7 +45,7 @@
   }
   bg.hidden = false;
   renderFocusModal();
-  try{ send("focus", { action: "get" }); }catch{}
+  try{ send("focusMode", { action: "get" }); }catch{}
  }
 
  function closeFocusModal(){
@@ -94,7 +94,7 @@
     focusState.remainSec--;
     const clk = document.getElementById("focusClock");
     if(clk) clk.textContent = fmt(focusState.remainSec);
-    if(focusState.remainSec === 0){ playChime(); try{ send("focus", { action: "skip" }); }catch{} }
+    if(focusState.remainSec === 0){ playChime(); try{ send("focusMode", { action: "skip" }); }catch{} }
    }
   }, 1000);
  }
@@ -103,12 +103,12 @@
   const pr = e.target.closest?.("[data-focus-preset]");
   if(pr){
    const [w, b] = pr.dataset.focusPreset.split(",").map(Number);
-   try{ send("focus", { action: "start", workMinutes: w, breakMinutes: b }); }catch{}
+   try{ send("focusMode", { action: "start", workMinutes: w, breakMinutes: b }); }catch{}
    return;
   }
   const rm = e.target.closest?.("[data-focus-rm]");
   if(rm){
-   try{ send("focus", { action: "removeDomain", domain: rm.dataset.focusRm }); }catch{}
+   try{ send("focusMode", { action: "removeDomain", domain: rm.dataset.focusRm }); }catch{}
    return;
   }
   const b = e.target.closest?.("[data-focus]");
@@ -119,10 +119,10 @@
   else if(act === "addDomain"){
    const d = document.getElementById("focusNewDomain")?.value?.trim();
    if(!d) return;
-   try{ send("focus", { action: "addDomain", domain: d }); }catch{}
+   try{ send("focusMode", { action: "addDomain", domain: d }); }catch{}
    document.getElementById("focusNewDomain").value = "";
   }
-  else try{ send("focus", { action: act }); }catch{}
+  else try{ send("focusMode", { action: act }); }catch{}
  });
 
  window.receiveFocusMessage = function(m){

@@ -945,7 +945,7 @@ sealed partial class Browser : Form
             case "v30": HandleV30(arg.Clone()); break;
             case "sync": HandleSync(arg.Clone()); break;
             case "containers": HandleContainers(arg.Clone()); break;
-            case "focus": HandleFocus(arg.Clone()); break;
+            case "focusMode": HandleFocus(arg.Clone()); break;
             case "rail-context-menu": HandleRailContextMenu(arg.Clone()); break;
             case "studio": HandleStudio(arg.Clone()); break;
             case "translate": HandleTranslate(arg.Clone()); break;
