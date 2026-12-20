@@ -1,0 +1,37 @@
+name: Validate Marketplace Catalog
+
+on:
+  pull_request:
+    paths:
+      - "marketplace/**"
+  push:
+    paths:
+      - "marketplace/**"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate catalog.json against schema rules
+        run: |
+          python3 - << 'EOF'
+          import json, re
+          cat = json.load(open("marketplace/catalog.json", encoding="utf-8"))
+          assert isinstance(cat.get("version"), int) and cat["version"] >= 1
+          items = cat.get("items")
+          assert isinstance(items, list) and len(items) > 0
+          seen = set()
+          allowed = {"theme", "shader", "sound-pack", "plugin"}
+          for it in items:
+              cid = it["id"]
+              assert re.match(r"^[a-z0-9-]+$", cid), f"Bad id: {cid}"
+              assert cid not in seen, f"Duplicate id: {cid}"
+              seen.add(cid)
+              assert it["type"] in allowed, f"Bad type: {it['type']}"
+              assert it.get("name") and it.get("author") and it.get("description")
+          print(f"OK: validated {len(items)} marketplace items.")
+          EOF

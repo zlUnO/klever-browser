@@ -6,7 +6,7 @@
 
     <AssemblyName>Клевер</AssemblyName>
     <RootNamespace>Klever</RootNamespace>
-    <Version>1.0.34</Version>
+    <Version>v1.0.35</Version>
     <Product>Клевер</Product>
     <Description>Браузер Клевер для Windows</Description>
 
@@ -52,7 +52,7 @@
       Version="1.0.4402.50" />
 
     <EmbeddedResource
-      Include="ui\*.html;ui\*.css;ui\*.js;ui\*.jpg;ui\clover.ico;ui\Manrope.ttf;ui\OFL.txt;filters\hide.css;filters\rules.gz;filters\summary.json;filters\NOTICE.md;licenses\*.txt"
+      Include="ui\*.html;ui\*.css;ui\*.js;ui\*.jpg;ui\clover.ico;ui\Manrope.ttf;ui\OFL.txt;filters\hide.css;filters\rules.gz;filters\summary.json;filters\NOTICE.md;licenses\*.txt;marketplace\catalog.json"
       LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 

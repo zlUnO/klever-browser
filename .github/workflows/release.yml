@@ -27,15 +27,44 @@ jobs:
       - name: Publish single-file win-x64
         run: dotnet publish Klever.csproj -c Release -r win-x64 --self-contained true --no-restore -o ./out
 
-      - name: Compute SHA-256 checksums
+      - name: Prepare EXE and check Inno Setup
         shell: pwsh
         run: |
           $exe = Get-ChildItem ./out/*.exe | Select-Object -First 1
           if (-not $exe) { throw "Published EXE not found in ./out" }
           Copy-Item $exe.FullName ./out/Klever-win-x64.exe -Force
-          $hash = (Get-FileHash ./out/Klever-win-x64.exe -Algorithm SHA256).Hash.ToLower()
-          "$hash  Klever-win-x64.exe" | Set-Content -Path ./out/SHA256SUMS.txt -Encoding ascii
-          Write-Host "SHA256: $hash"
+
+      - name: Build Windows Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          if (-not $iscc) {
+            if (Get-Command choco -ErrorAction SilentlyContinue) {
+              choco install innosetup --no-progress -y
+            }
+            $candidate = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            if (Test-Path $candidate) { $iscc = Get-Command $candidate }
+          }
+          if ($iscc) {
+            & $iscc.Source installer\Klever.iss
+            Write-Host "Built ./out/KleverSetup-x64.exe"
+          } else {
+            Write-Warning "ISCC not available, skipping installer."
+          }
+
+      - name: Compute SHA-256 checksums
+        shell: pwsh
+        run: |
+          $lines = @()
+          foreach ($name in @("Klever-win-x64.exe", "KleverSetup-x64.exe")) {
+            $path = "./out/$name"
+            if (Test-Path $path) {
+              $hash = (Get-FileHash $path -Algorithm SHA256).Hash.ToLower()
+              $lines += "$hash  $name"
+              Write-Host "SHA256 ($name): $hash"
+            }
+          }
+          $lines | Set-Content -Path ./out/SHA256SUMS.txt -Encoding ascii
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -43,4 +72,5 @@ jobs:
           generate_release_notes: true
           files: |
             ./out/Klever-win-x64.exe
+            ./out/KleverSetup-x64.exe
             ./out/SHA256SUMS.txt

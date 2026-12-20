@@ -1,0 +1,169 @@
+// Google Drive appDataFolder E2E Sync UI (Klever v1.0.36)
+(function(){
+ let syncState = {
+  clientId: "",
+  signedIn: false,
+  email: "",
+  lastSyncUtc: "",
+  lastStatus: "",
+  hasError: false,
+  busy: false,
+  conflict: false,
+  remoteTime: "",
+  hasPassphrase: false,
+  selection: {
+   tabs: true, vault: true, bookmarks: true, settings: true,
+   hotkeys: true, sidebar: true, vpn: false, history: false
+  }
+ };
+
+ function openSyncModal(){
+  let bg = document.getElementById("syncModalBackdrop");
+  if(!bg){
+   bg = document.createElement("div");
+   bg.id = "syncModalBackdrop";
+   bg.className = "v30-modal-bg";
+   bg.innerHTML = `<div class="syncModal" role="dialog" aria-modal="true">
+    <div class="syncHead">
+     <h2>${(window.t?.("sync.title")) || "Синхронизация Google"}</h2>
+     <button type="button" class="syncClose" data-sync="close" aria-label="Закрыть">×</button>
+    </div>
+    <div id="syncBody"></div>
+   </div>`;
+   document.body.appendChild(bg);
+   bg.addEventListener("click", e => {
+    if(e.target === bg) closeSyncModal();
+   });
+  }
+  bg.hidden = false;
+  renderSyncModal();
+  try{ send("sync", { action: "get" }); }catch{}
+ }
+
+ function closeSyncModal(){
+  const bg = document.getElementById("syncModalBackdrop");
+  if(bg) bg.hidden = true;
+ }
+
+ function readSelectionFromUi(){
+  const sel = {};
+  document.querySelectorAll("[data-sync-sel]").forEach(inp => {
+   sel[inp.dataset.syncSel] = !!inp.checked;
+  });
+  return sel;
+ }
+
+ function renderSyncModal(){
+  const body = document.getElementById("syncBody");
+  if(!body) return;
+  const s = syncState;
+  const tt = (k, f) => (window.t ? window.t(k, f) : f);
+  const items = [
+   ["tabs", tt("sync.sel.tabs", "Вкладки и пространства")],
+   ["vault", tt("sync.sel.vault", "Пароли / карты / сессии")],
+   ["bookmarks", tt("sync.sel.bookmarks", "Закладки")],
+   ["settings", tt("sync.sel.settings", "Настройки и темы (вкл. Студию)")],
+   ["hotkeys", tt("sync.sel.hotkeys", "Горячие клавиши и сниппеты")],
+   ["sidebar", tt("sync.sel.sidebar", "Боковая панель и веб-панели")],
+   ["vpn", tt("sync.sel.vpn", "VPN-подписки")],
+   ["history", tt("sync.sel.history", "История")]
+  ];
+  const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const lastText = s.lastSyncUtc ? new Date(s.lastSyncUtc).toLocaleString() : "—";
+
+  body.innerHTML = `
+   <p class="syncNote">E2E-шифрование выполняется локально (<b>PBKDF2-SHA256 310 000 + AES-256-GCM</b>). Файл хранится только в скрытой папке <code>appDataFolder</code> вашего Google Диска.</p>
+   <label class="syncLabel">${tt("sync.clientId", "Google OAuth Client ID (Desktop)")}
+    <input class="syncInput" id="syncClientId" value="${esc(s.clientId)}" placeholder="123456-xxxx.apps.googleusercontent.com" autocomplete="off">
+   </label>
+   <label class="syncLabel">${tt("sync.passphrase", "Кодовая фраза E2E (не уходит в Google)")}
+    <input class="syncInput" id="syncPassphrase" type="password" placeholder="${s.hasPassphrase ? "•••••••• (введена на сессию)" : "Придумайте надёжную фразу"}" autocomplete="new-password">
+   </label>
+   <div class="syncAccount">
+    <span>${s.signedIn ? `Подключено: <b>${esc(s.email || "Google Account")}</b>` : "Не подключено"}</span>
+    ${s.signedIn
+      ? `<button type="button" class="syncBtn ghost" data-sync="signOut">${tt("sync.signOut", "Выйти")}</button>`
+      : `<button type="button" class="syncBtn primary" data-sync="signIn">${tt("sync.signIn", "Войти через Google")}</button>`}
+   </div>
+   <div class="syncChecks">
+    ${items.map(([k, lbl]) => `<label class="syncCheck"><input type="checkbox" data-sync-sel="${k}"${s.selection?.[k] ? " checked" : ""}><span>${esc(lbl)}</span></label>`).join("")}
+   </div>
+   ${s.conflict ? `<div class="syncStatus err">На Google найдена более новая копия (${esc(s.remoteTime)}). Выберите <b>Отправить</b> (перезаписать облако) или <b>Скачать</b> (применить облако).</div>` : ""}
+   ${s.lastStatus ? `<div class="syncStatus${s.hasError ? " err" : " ok"}">${esc(s.lastStatus)}</div>` : ""}
+   <div class="syncMeta">Последняя синхронизация: <b>${esc(lastText)}</b></div>
+   <div class="syncActions">
+    <button type="button" class="syncBtn primary" data-sync="sync"${s.busy ? " disabled" : ""}>${tt("sync.syncNow", "Синхронизировать")}</button>
+    <button type="button" class="syncBtn" data-sync="push"${s.busy ? " disabled" : ""}>${tt("sync.push", "Отправить на Google")}</button>
+    <button type="button" class="syncBtn" data-sync="pull"${s.busy ? " disabled" : ""}>${tt("sync.pull", "Скачать с Google")}</button>
+   </div>
+  `;
+ }
+
+ document.addEventListener("click", e => {
+  const b = e.target.closest?.("[data-sync]");
+  if(!b) return;
+  const act = b.dataset.sync;
+  if(act === "open") return openSyncModal();
+  if(act === "close") return closeSyncModal();
+  const clientId = document.getElementById("syncClientId")?.value?.trim() || "";
+  const passphrase = document.getElementById("syncPassphrase")?.value || "";
+  const selection = readSelectionFromUi();
+  try{
+   send("sync", { action: "saveConfig", clientId, passphrase, selection });
+   if(act !== "save"){
+    send("sync", { action: act, clientId, passphrase, selection });
+   }
+  }catch{}
+ });
+
+ document.addEventListener("change", e => {
+  if(!e.target.matches?.("[data-sync-sel]")) return;
+  const clientId = document.getElementById("syncClientId")?.value?.trim() || syncState.clientId;
+  try{ send("sync", { action: "saveConfig", clientId, selection: readSelectionFromUi() }); }catch{}
+ });
+
+ window.receiveSyncMessage = function(m){
+  if(!m || !m.sync) return;
+  syncState = Object.assign({}, syncState, m.sync);
+  if(document.getElementById("syncModalBackdrop") && !document.getElementById("syncModalBackdrop").hidden){
+   renderSyncModal();
+  }
+ };
+ window.openSyncModal = openSyncModal;
+ window.closeSyncModal = closeSyncModal;
+})();
+
+
+ // Add quick entry buttons in Command Palette / Ctrl+K & Settings rail
+ document.addEventListener("keydown", e => {
+  if (e.ctrlKey && e.altKey && e.code === "KeyS") { e.preventDefault(); window.openSyncModal?.(); }
+  if (e.ctrlKey && e.altKey && e.code === "KeyM") { e.preventDefault(); window.openMarketplace?.(); }
+ });
+ function injectSettingsLinks(){
+  if(document.getElementById("kleverV35Bar")) return;
+  const host = document.getElementById("content");
+  if(!host || typeof panel === "undefined" || panel !== "settings") return;
+  const bar = document.createElement("div");
+  bar.id = "kleverV35Bar";
+  bar.className = "featBox";
+  bar.style.cssText = "display:flex;flex-direction:column;gap:8px;margin-top:12px";
+  bar.innerHTML = `
+   <button type="button" class="row" data-sync="open">Синхронизация Google (E2E)</button>
+   <button type="button" class="row" data-mkt="open">Маркетплейс и шейдеры</button>
+   <button type="button" class="row" data-ctr="open">Контейнеры вкладок</button>
+   <button type="button" class="row" data-focus="open">Режим фокуса и Pomodoro</button>
+   <button type="button" class="row" data-pdfa="open">Подписать / разметить PDF</button>
+   <button type="button" class="row" data-cap="open">Живые субтитры</button>
+   <button type="button" class="row" data-onb="open">Мастер первого запуска</button>
+   <div style="display:flex;gap:8px">
+    <button type="button" class="syncBtn" style="flex:1" data-lang-sw="ru">Русский</button>
+    <button type="button" class="syncBtn" style="flex:1" data-lang-sw="en">English</button>
+   </div>
+  `;
+  host.appendChild(bar);
+ }
+ document.addEventListener("click", e => {
+  const lb = e.target.closest?.("[data-lang-sw]");
+  if(lb && window.kleverI18n){ window.kleverI18n.setLang(lb.dataset.langSw); return; }
+  setTimeout(injectSettingsLinks, 60);
+ });

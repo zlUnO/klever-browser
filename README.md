@@ -1,3 +1,5 @@
+> **Klever — A fast, lightweight, hyper-customizable Windows browser with an encrypted password & session vault, isolated containers, and zero telemetry.**
+
 # Клевер — браузер для Windows (форк `zlUnO/klever-browser`, v1.0.27)
 
 Быстрый портативный браузер для Windows 10/11 на базе **Microsoft WebView2** и **.NET 10** с акцентом на приватность, плавный интерфейс, встроенный VPN-роутер, зашифрованное хранилище паролей/сессий, рабочие пространства, режим чтения, AI-помощник и автообновление через GitHub Releases.

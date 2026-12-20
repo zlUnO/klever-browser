@@ -1,0 +1,9 @@
+PackageIdentifier: zlUnO.Klever
+PackageVersion: 1.0.38
+InstallerType: inno
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/zlUnO/klever-browser/releases/download/v1.0.38/KleverSetup-x64.exe
+    InstallerSha256: REPLACE_WITH_RELEASE_SHA256
+ManifestType: installer
+ManifestVersion: 1.6.0

@@ -21,8 +21,17 @@ const BUILTIN_SIDEBAR = [
  {key:"vault",label:"Пароли и сессии"},
  {key:"ai",label:"AI-помощник"},
  {key:"game",label:"Режим Game"},
- {key:"theme",label:"Оформление"}
+ {key:"theme",label:"Оформление"},
+ {key:"settings",label:"Настройки"}
 ];
+
+const SB_ICONS = [
+ ["globe","Глобус"],["audio","Музыка"],["play","Видео"],["code","Код"],
+ ["star","Избранное"],["bookmark","Закладка"],["folder","Папка"],["zap","Молния"],
+ ["sparkles","AI"],["image","Медиа"],["bookOpen","Чтение"],["briefcase","Работа"],
+ ["game","Игры"],["shieldCheck","Защита"],["key","Ключ"],["layers","Слои"],["tools","Инструменты"]
+];
+let sbEditingId = "";
 
 const WP_PRESETS = [
  {title:"Telegram Web",url:"https://web.telegram.org",icon:"globe",color:"#2aabee"},
@@ -309,7 +318,7 @@ function renderSidebarCustom(){
   }
  }
 
- const html = sbState.customItems.map(item=>{
+ const html = sbState.customItems.filter(item=>!item.hidden).map(item=>{
   const active = item.id===activeWpId;
   const valid = !!v30Url(item.url);
 
@@ -357,6 +366,10 @@ function v30Duplicate(url,mode){
  );
 }
 
+function v30IconOptions(selected){
+ return SB_ICONS.map(([k,lbl])=>`<option value="${k}"${k===selected?" selected":""}>${esc(lbl)}</option>`).join("");
+}
+
 function renderSidebarCfgPanel(){
  const hidden = new Set(sbState.hiddenBuiltins);
 
@@ -366,11 +379,14 @@ function renderSidebarCfgPanel(){
     <h3>Популярные сайты</h3>
     <div class="sbPresetGrid" id="sbPresets"></div>
 
-    <h3 id="sbItemsTitle">Мои панели</h3>
+    <div class="sbSectionHead">
+     <h3 id="sbItemsTitle">Мои панели</h3>
+     <button type="button" class="secondary sbMiniBtn" data-sb-focus-add="1">+ Добавить пункт</button>
+    </div>
     <div class="featBox" id="sbItems"></div>
 
-    <h3>Добавить сайт</h3>
-    <div class="featBox">
+    <h3 id="sbAddHeading">Добавить сайт / веб-панель</h3>
+    <div class="featBox" id="sbAddBox">
      <button type="button" class="secondary" data-sb-current="1">
       Использовать текущую страницу
      </button>
@@ -387,12 +403,17 @@ function renderSidebarCfgPanel(){
        placeholder="Определить автоматически">
      </label>
 
-     <label class="fieldLabel">Открывать как
-      <select class="field" id="sbAddMode">
-       <option value="panel">Боковая веб-панель</option>
-       <option value="tab">Обычная вкладка</option>
-      </select>
-     </label>
+     <div class="sbFormRow2">
+      <label class="fieldLabel">Открывать как
+       <select class="field" id="sbAddMode">
+        <option value="panel">Боковая веб-панель</option>
+        <option value="tab">Обычная вкладка</option>
+       </select>
+      </label>
+      <label class="fieldLabel">Иконка
+       <select class="field" id="sbAddIcon">${v30IconOptions("globe")}</select>
+      </label>
+     </div>
 
      <div class="sbItemRow">
       <span class="trim">Цвет индикатора</span>
@@ -401,17 +422,20 @@ function renderSidebarCfgPanel(){
      </div>
 
      <button type="button" class="primary" data-sb-add="1">
-      Добавить сайт
+      + Добавить пункт
      </button>
     </div>
 
     <h3>Видимые разделы</h3>
     <div class="featBox" id="sbBuiltins"></div>
+    <p class="sbSafeNote">Настройки всегда доступны через <b>Ctrl+K</b> или меню браузера, даже если скрыть иконку.</p>
 
-    <h3>Быстрый доступ</h3>
-    <div class="featBox">
+    <div class="featBox sbActionsBox">
      <button type="button" class="row" data-go="quickSnippets">
       ${icon("copy")} Буфер и сниппеты
+     </button>
+     <button type="button" class="secondary sbResetBtn" data-sb-reset="1">
+      Сбросить панель по умолчанию
      </button>
     </div>
    </div>`;
@@ -435,15 +459,49 @@ function renderSidebarCfgPanel(){
  v30Id("sbItems").innerHTML =
   sbState.customItems.map((item,index,list)=>{
    const id = esc(item.id);
+   const visible = !item.hidden;
    let domain = "Неверный адрес";
 
    try{
     domain = new URL(v30Url(item.url)).hostname;
    }catch{}
 
-   return `<div class="sbItemRow">
+   if(sbEditingId===item.id){
+    return `<div class="sbEditForm" data-sb-edit-row="${id}">
+     <label class="fieldLabel">Название
+      <input class="field" id="sbEditTitle" maxlength="60" value="${esc(item.title)}">
+     </label>
+     <label class="fieldLabel">Адрес сайта
+      <input class="field" id="sbEditUrl" maxlength="4096" spellcheck="false" value="${esc(item.url)}">
+     </label>
+     <div class="sbFormRow2">
+      <label class="fieldLabel">Режим
+       <select class="field" id="sbEditMode">
+        <option value="panel"${item.mode!=="tab"?" selected":""}>Боковая веб-панель</option>
+        <option value="tab"${item.mode==="tab"?" selected":""}>Обычная вкладка</option>
+       </select>
+      </label>
+      <label class="fieldLabel">Иконка
+       <select class="field" id="sbEditIcon">${v30IconOptions(item.icon||"globe")}</select>
+      </label>
+     </div>
+     <div class="sbItemRow">
+      <span class="trim">Цвет индикатора</span>
+      <input type="color" id="sbEditColor" value="${v30Color(item.color)}">
+     </div>
+     <div class="sbEditBtns">
+      <button type="button" class="primary" data-sb-edit-save="${id}">Сохранить</button>
+      <button type="button" class="secondary" data-sb-edit-cancel="1">Отмена</button>
+     </div>
+    </div>`;
+   }
+
+   return `<div class="sbItemRow${visible?"":" isHiddenItem"}">
+    <label class="sbCheckWrap" title="${visible?"Показано в панели":"Скрыто из панели"}">
+     <input type="checkbox" class="sbCheck" data-sb-item-toggle="${id}"${visible?" checked":""}>
+    </label>
     <span class="wsMgrDot"
-     style="background:${item.color};flex-shrink:0"></span>
+     style="background:${v30Color(item.color)};flex-shrink:0"></span>
 
     <span class="trim" title="${esc(item.url)}">
      <b>${esc(item.title)}</b>
@@ -452,31 +510,31 @@ function renderSidebarCfgPanel(){
      </small>
     </span>
 
+    ${v30Button(`data-sb-edit="${id}"`,icon("edit"),"Редактировать")}
     ${v30Button(
      `data-sb-move="${id}" data-dir="-1" ${index===0?"disabled":""}`,
      "↑","Выше"
     )}
-
     ${v30Button(
      `data-sb-move="${id}" data-dir="1" ${index===list.length-1?"disabled":""}`,
      "↓","Ниже"
     )}
-
     ${v30Button(`data-sb-del="${id}"`,icon("x"),"Удалить","danger")}
    </div>`;
   }).join("") ||
   `<div class="muted" style="font-size:12px;line-height:1.6">
-    Здесь появятся добавленные сайты.
+    Здесь появятся добавленные сайты. Выберите пресет выше или добавьте свой адрес.
    </div>`;
 
  v30Id("sbBuiltins").innerHTML = BUILTIN_SIDEBAR
   .filter(item=>v30Builtin(item.key))
-  .map(item=>`
-   <button type="button" class="row shieldToggle"
-    data-sb-toggle="${item.key}"
-    role="switch" aria-checked="${!hidden.has(item.key)}">
-    ${esc(item.label)}<i></i>
-   </button>`).join("");
+  .map(item=>{
+   const checked = !hidden.has(item.key);
+   return `<label class="sbBuiltinCheckRow${checked?"":" isHiddenItem"}">
+    <input type="checkbox" class="sbCheck" data-sb-toggle="${item.key}"${checked?" checked":""}>
+    <span class="trim">${esc(item.label)}</span>
+   </label>`;
+  }).join("");
 }
 
 function v30SaveSidebarItem(preset=null){
@@ -507,7 +565,7 @@ function v30SaveSidebarItem(preset=null){
   title,
   url,
   mode,
-  icon:preset?.icon||"globe",
+  icon:preset?.icon||v30Id("sbAddIcon")?.value||"globe",
   color:v30Color(preset?.color ?? v30Id("sbAddColor")?.value)
  })){
   if(!preset){
@@ -516,6 +574,25 @@ function v30SaveSidebarItem(preset=null){
   }
  }else{
   toast("Не удалось отправить команду");
+ }
+}
+
+function v30SaveEditedSidebarItem(id){
+ const url = v30Url(v30Id("sbEditUrl")?.value);
+ if(!url){
+  toast("Введите корректный адрес сайта");
+  v30Id("sbEditUrl")?.focus();
+  return;
+ }
+ const title = (v30Id("sbEditTitle")?.value.trim() || new URL(url).hostname.replace(/^www\./,"")).slice(0,60);
+ const mode = v30Id("sbEditMode")?.value==="tab"?"tab":"panel";
+ const ic = v30Id("sbEditIcon")?.value||"globe";
+ const color = v30Color(v30Id("sbEditColor")?.value);
+ if(v30Send("sidebarSaveItem",{id,title,url,mode,icon:ic,color})){
+  sbEditingId = "";
+  renderSidebarCfgPanel();
+ }else{
+  toast("Не удалось сохранить изменения");
  }
 }
 
@@ -2245,61 +2322,64 @@ function v30CloseMenu(restore=false){
  v30MenuFocus = null;
 }
 
+function receiveSbMenuAction(msg){
+ if(!msg||!msg.action)return;
+ const act=msg.action,id=msg.id||"";
+ if(act==="openGo"&&id){
+  const btn=document.querySelector(`#rail [data-go="${CSS.escape(id)}"]`);
+  if(btn)btn.click();else show(id);
+ }
+ else if(act==="openWp"&&id){v30Send("wpToggle",{id});}
+ else if(act==="openWpTab"&&id){send("newUrl",id);}
+ else if(act==="editWp"&&id){sbEditingId=id;show("sidebarCfg");}
+ else if(act==="hideWp"&&id){v30Send("sidebarToggleItem",{id});}
+ else if(act==="delWp"&&id){v30Send("sidebarDeleteItem",{id});}
+ else if(act==="hideBuiltin"&&id){v30Send("sidebarToggleBuiltin",{key:id});}
+ else if(act==="cfg"){show("sidebarCfg");}
+ else if(act==="snips"){show("quickSnippets");}
+ else if(act==="shot"){send("features",{action:"screenshot"});}
+ else if(act==="studio"){if(typeof openStudio==="function")openStudio();else send("studio",{action:"get"});}
+ else if(act==="cmd"){if(typeof openCmdPalette==="function")openCmdPalette();else document.dispatchEvent(new KeyboardEvent("keydown",{key:"k",ctrlKey:true,bubbles:true}));}
+}
+
 document.addEventListener("contextmenu",e=>{
  if(e.defaultPrevented ||
     !e.target.closest?.("#rail") ||
-    e.target.closest?.("#pins,#pinAdd") ||
     v30AnnotOpen() ||
     (typeof uiModalOpen==="function" && uiModalOpen())){
   return;
  }
-
  e.preventDefault();
-
- const target = e.target.closest?.("[data-sb-id]");
-
- v30MenuTarget = target?.dataset.sbId || "";
- v30MenuFocus = target || document.activeElement;
-
- let menu = v30Id("sbMenu");
-
- if(!menu){
-  menu = document.createElement("div");
-  menu.id = "sbMenu";
-  menu.setAttribute("role","menu");
-  document.body.append(menu);
+ const btn = e.target.closest?.("button");
+ const light = document.body.dataset.theme==="tgweb-light";
+ const items = [];
+ if(btn){
+  const label=(btn.getAttribute("title")||btn.getAttribute("aria-label")||btn.textContent||"").trim().replace(/\s+/g," ");
+  const go=btn.dataset.go||"";
+  const sbId=btn.dataset.sbId||"";
+  const sbUrl=btn.dataset.sbUrl||"";
+  if(sbId){
+   items.push({action:"openWp",id:sbId,label:"Открыть в панели"});
+   if(sbUrl)items.push({action:"openWpTab",id:sbUrl,label:"Открыть в новой вкладке"});
+   items.push({action:"editWp",id:sbId,label:"Изменить пункт..."});
+   items.push({action:"hideWp",id:sbId,label:"Скрыть с панели"});
+   items.push({action:"delWp",id:sbId,label:"Удалить с панели"});
+   items.push({sep:true});
+  }else if(go && go!=="sidebarCfg"){
+   if(label)items.push({action:"openGo",id:go,label:`Открыть: ${label}`});
+   if(BUILTIN_SIDEBAR.some(b=>b.key===go)){
+    items.push({action:"hideBuiltin",id:go,label:"Скрыть иконку с панели"});
+   }
+   items.push({sep:true});
+  }
  }
-
- const entry = (key,glyph,label,cls="")=>
-  v30Button(
-   `data-sb-menu="${key}" role="menuitem"`,
-   icon(glyph)+esc(label),"",cls
-  );
-
- menu.innerHTML =
-  (v30MenuTarget
-   ?entry("open","arrow","Открыть во вкладке")+
-    entry("remove","x","Удалить с панели","warn")+"<hr>"
-   :"")+
-  entry("cfg","settings","Настроить панель")+
-  entry("snips","copy","Буфер и сниппеты")+
-  entry("shot","image","Скриншот области");
-
- menu.hidden = false;
-
- const r = target?.getBoundingClientRect();
- const x = e.clientX || r?.right || 8;
- const y = e.clientY || r?.top || 8;
-
- menu.style.left = v30Clamp(
-  x+4,8,Math.max(8,innerWidth-menu.offsetWidth-8)
- )+"px";
-
- menu.style.top = v30Clamp(
-  y+4,8,Math.max(8,innerHeight-menu.offsetHeight-8)
- )+"px";
-
- menu.querySelector("button")?.focus({preventScroll:true});
+ items.push({action:"cfg",label:"Настроить панель"});
+ items.push({action:"snips",label:"Буфер и сниппеты"});
+ items.push({action:"shot",label:"Скриншот области"});
+ items.push({action:"studio",label:"Студия кастомизации"});
+ items.push({sep:true});
+ items.push({action:"cmd",label:"Палитра команд",shortcut:"Ctrl+K"});
+ send("rail-context-menu",{light,items});
 });
 
 document.addEventListener("pointerdown",e=>{
@@ -2342,7 +2422,23 @@ document.addEventListener("click",e=>{
   v30MenuAction(d.sbMenu,button);
  }else if(d.sbId){
   v30OpenSidebarItem(d.sbId,e.ctrlKey || e.metaKey);
- }else if(d.sbToggle){
+ }else if(d.sbFocusAdd){
+  v30Id("sbAddHeading")?.scrollIntoView({behavior:"smooth",block:"start"});
+  v30Id("sbAddUrl")?.focus();
+ }else if(d.sbEdit){
+  sbEditingId = d.sbEdit;
+  renderSidebarCfgPanel();
+ }else if(d.sbEditCancel){
+  sbEditingId = "";
+  renderSidebarCfgPanel();
+ }else if(d.sbEditSave){
+  v30SaveEditedSidebarItem(d.sbEditSave);
+ }else if(d.sbReset){
+  if(v30Confirm(button,"Сбросить?")){
+   sbEditingId = "";
+   v30Send("sidebarReset");
+  }
+ }else if(d.sbToggle && button.tagName!=="INPUT"){
   v30Send("sidebarToggleBuiltin",{key:d.sbToggle});
  }else if(d.sbPreset!=null){
   const preset = WP_PRESETS[Number(d.sbPreset)];
@@ -2774,3 +2870,13 @@ if(document.readyState==="loading"){
 }else{
  v30Init();
 }
+
+document.addEventListener("change",e=>{
+ const inp = e.target;
+ if(!inp || inp.tagName!=="INPUT" || inp.type!=="checkbox") return;
+ if(inp.dataset.sbToggle){
+  v30Send("sidebarToggleBuiltin",{key:inp.dataset.sbToggle});
+ }else if(inp.dataset.sbItemToggle){
+  v30Send("sidebarToggleItem",{id:inp.dataset.sbItemToggle});
+ }
+});

@@ -63,3 +63,19 @@ body.klv-video-heavy,body.klv-video-heavy *{backdrop-filter:none!important;-webk
 .v31-note{margin-top:6px;font-size:11px;line-height:1.35;opacity:.68}
 .v31-mini-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:11px;cursor:pointer;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:inherit}
 .v31-mini-pill.on{background:var(--accent,#8774e1);border-color:transparent;color:#fff}
+
+
+/* v1.0.34 / v1.0.35: Light-mode contrast & 1024x680 viewport clamping */
+body[data-theme="tgweb-light"] #transPopover,
+body[data-theme="tgweb-light"] #smartDrop,
+body[data-theme="tgweb-light"] #sbMenu,
+body[data-theme="tgweb-light"] #tabHoverCard,
+body[data-theme="tgweb-light"] #mediaMini {
+  background: rgba(248, 250, 254, .94) !important;
+  color: #181d27 !important;
+  border-color: rgba(15, 23, 42, .14) !important;
+  box-shadow: 0 16px 42px rgba(15, 23, 42, .18) !important;
+}
+#transPopover { max-height: calc(100vh - 104px); overflow: auto; }
+#smartDrop { max-width: calc(100vw - 72px); }
+#cmdPalette { max-width: calc(100vw - 32px); max-height: calc(100vh - 80px); }

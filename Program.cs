@@ -126,6 +126,9 @@ static class Program
 
 sealed class Tab(int id)
 {
+    public string ContainerId = "default";
+    public string ContainerColor = "#8774e1";
+    public string ContainerName = "Личный";
     public readonly int Id = id;
     public string Url = "", Title = "";
     public WebView2? View;

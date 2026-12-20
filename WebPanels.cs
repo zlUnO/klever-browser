@@ -108,6 +108,7 @@ sealed class SidebarCustomItem
     public string icon { get; set; } = "globe";
     public string color { get; set; } = "#8774e1";
     public string mode { get; set; } = "panel";
+    public bool hidden { get; set; } = false;
 }
 
 sealed class SidebarConfig
@@ -203,7 +204,8 @@ sealed partial class Browser
             "vault",
             "ai",
             "game",
-            "theme"
+            "theme",
+            "settings"
         };
 
     static readonly Dictionary<string, string> V30DefaultHotkeys =
@@ -440,7 +442,16 @@ sealed partial class Browser
         {
             panelWidth = sidebarCfg.panelWidth,
             hiddenBuiltins = [.. sidebarCfg.hiddenBuiltins],
-            customItems = [.. sidebarCfg.customItems]
+            customItems = sidebarCfg.customItems.Select(x => new SidebarCustomItem
+            {
+                id = x.id,
+                title = x.title,
+                url = x.url,
+                icon = x.icon,
+                color = x.color,
+                mode = x.mode,
+                hidden = x.hidden
+            }).ToList()
         };
     }
 
@@ -1118,6 +1129,7 @@ sealed partial class Browser
         if (existing != null)
         {
             item.id = existing.id;
+            item.hidden = arg.TryGetProperty("hidden", out var hidEl) && (hidEl.ValueKind is JsonValueKind.True or JsonValueKind.False) ? hidEl.GetBoolean() : existing.hidden;
             next.customItems[index] = item;
         }
         else
@@ -2009,6 +2021,44 @@ sealed partial class Browser
             case "sidebarMoveItem":
                 V30MoveSidebarItem(arg);
                 break;
+
+            case "sidebarToggleItem":
+            {
+                string id = V30String(arg, "id");
+
+                if (string.IsNullOrWhiteSpace(id))
+                    return;
+
+                var next = V30CopySidebar();
+                var target = next.customItems.Find(x => x.id == id);
+
+                if (target == null)
+                    return;
+
+                target.hidden = !target.hidden;
+
+                if (V30SaveSidebar(next))
+                    PublishV30State();
+
+                break;
+            }
+
+            case "sidebarReset":
+            {
+                var next = V30CopySidebar();
+                next.hiddenBuiltins.Clear();
+
+                foreach (var it in next.customItems)
+                    it.hidden = false;
+
+                if (V30SaveSidebar(next))
+                {
+                    PublishV30State();
+                    Notify("Боковая панель сброшена по умолчанию.");
+                }
+
+                break;
+            }
 
             // Веб-панели
 

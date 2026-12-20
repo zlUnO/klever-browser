@@ -160,7 +160,8 @@ sealed partial class Browser
             }
             else
             {
-                await view.EnsureCoreWebView2Async(engine);
+                var targetEnv = await GetContainerEnvironmentAsync(t.ContainerId);
+                await view.EnsureCoreWebView2Async(targetEnv);
             }
             if (exiting || view.IsDisposed) return;
             var page = view.CoreWebView2;
@@ -244,6 +245,12 @@ sealed partial class Browser
             {
                 if (TryHandleKleverProtocol(e.Uri)) { e.Cancel = true; return; }
                 if (!Web(e.Uri)) { e.Cancel = true; if (selected == t) Notify("Этот тип ссылки не поддерживается"); return; }
+                if (ShouldFocusBlock(e.Uri))
+                {
+                    e.Cancel = true;
+                    page.NavigateToString(BuildFocusBlockHtml(e.Uri));
+                    return;
+                }
                 var hg = CheckHomograph(e.Uri); t.HomographWarn = hg.suspicious; t.HomographReason = hg.reason;
                 if (hg.suspicious && selected == t) Notify(hg.reason);
                 string target = e.Uri;

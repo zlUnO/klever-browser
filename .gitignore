@@ -45,3 +45,17 @@
 !/.github/workflows/
 /.github/workflows/*
 !/.github/workflows/*.yml
+!/marketplace/
+/marketplace/*
+!/marketplace/*.json
+!/installer/
+/installer/*
+!/installer/*.iss
+!/site/
+/site/*
+!/site/*.html
+!/site/*.css
+!/site/*.js
+!/packaging/
+/packaging/*
+!/packaging/**

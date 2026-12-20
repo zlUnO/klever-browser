@@ -106,6 +106,9 @@ sealed partial class Browser : Form
         InitV27();
         InitStudio();
         InitV30();
+        InitGoogleSync();
+        InitContainers();
+        InitFocusMode();
 
         Text = "Клевер";
 
@@ -268,14 +271,14 @@ sealed partial class Browser : Form
         [
             "ui", "style", "chrome", "sites", "design", "widgets",
             "extensions", "vpn", "features", "v10", "polish2026",
-            "vault", "tgweb", "v27", "v30", "v31"
+            "vault", "tgweb", "v27", "v30", "v31", "sync", "marketplace", "containers", "focus", "v37", "onboarding", "v37", "onboarding"
         ];
 
         string[] scripts =
         [
             "ui", "chrome", "sites", "design", "widgets",
             "extensions", "vpn", "features", "v10", "style",
-            "polish2026", "vault", "v27", "v30", "v31"
+            "polish2026", "vault", "v27", "v30", "v31", "i18n", "sync", "marketplace", "containers", "focus"
         ];
 
         using var css = new MemoryStream(256 * 1024);
@@ -940,6 +943,10 @@ sealed partial class Browser : Form
             case "v27": HandleV27(arg.Clone()); break;
             case "ai": HandleAi(arg.Clone()); break;
             case "v30": HandleV30(arg.Clone()); break;
+            case "sync": HandleSync(arg.Clone()); break;
+            case "containers": HandleContainers(arg.Clone()); break;
+            case "focus": HandleFocus(arg.Clone()); break;
+            case "rail-context-menu": HandleRailContextMenu(arg.Clone()); break;
             case "studio": HandleStudio(arg.Clone()); break;
             case "translate": HandleTranslate(arg.Clone()); break;
             case "smartSearch": HandleSmartSearch(arg.Clone()); break;

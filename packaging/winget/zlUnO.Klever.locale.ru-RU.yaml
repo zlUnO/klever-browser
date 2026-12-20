@@ -1,0 +1,10 @@
+PackageIdentifier: zlUnO.Klever
+PackageVersion: 1.0.38
+PackageLocale: ru-RU
+Publisher: zlUnO
+PackageName: Клевер
+License: MIT
+ShortDescription: Быстрый, лёгкий и настраиваемый браузер для Windows с шифрованным хранилищем, контейнерами и без телеметрии.
+PackageUrl: https://github.com/zlUnO/klever-browser
+ManifestType: locale
+ManifestVersion: 1.6.0

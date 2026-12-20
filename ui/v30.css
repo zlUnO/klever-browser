@@ -1457,3 +1457,85 @@ body.eco #sbMenu {
     border-color:Highlight;
   }
 }
+
+/* v1.0.35: Fully editable sidebar rows, checkboxes, inline edit & reset */
+.sbSectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sbSectionHead h3 { margin: 0; }
+.sbMiniBtn {
+  padding: 4px 10px !important;
+  font-size: 11.5px !important;
+  border-radius: 8px !important;
+  white-space: nowrap;
+}
+.sbFormRow2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.sbCheckWrap {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.sbCheck {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent, #8774e1);
+  cursor: pointer;
+  margin: 0;
+}
+.sbBuiltinCheckRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 13px;
+  transition: background .15s ease, opacity .15s ease;
+}
+.sbBuiltinCheckRow:hover {
+  background: rgba(255, 255, 255, .07);
+}
+body[data-theme="tgweb-light"] .sbBuiltinCheckRow:hover {
+  background: rgba(15, 23, 42, .06);
+}
+.isHiddenItem {
+  opacity: .56;
+}
+.sbEditForm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(135, 116, 225, .42);
+  background: rgba(135, 116, 225, .08);
+}
+.sbEditBtns {
+  display: flex;
+  gap: 8px;
+}
+.sbEditBtns button {
+  flex: 1 1 0;
+}
+.sbSafeNote {
+  margin: 6px 2px 10px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  opacity: .72;
+}
+.sbActionsBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sbResetBtn {
+  width: 100%;
+}

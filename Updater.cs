@@ -857,3 +857,25 @@ rmdir /s /q "{tempDir.Replace("\"", "")}" >NUL 2>&1
         try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch { }
     }
 }
+
+
+sealed partial class Browser
+{
+    // Checks a release assets array for an optional lightweight klever-ui-patch.zip delta patch.
+    static bool TryFindDeltaPatchAsset(System.Text.Json.JsonElement releaseRoot, out string url)
+    {
+        url = "";
+        if (!releaseRoot.TryGetProperty("assets", out var assets) || assets.ValueKind != System.Text.Json.JsonValueKind.Array)
+            return false;
+        foreach (var a in assets.EnumerateArray())
+        {
+            string name = a.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
+            if (name.Equals("klever-ui-patch.zip", StringComparison.OrdinalIgnoreCase))
+            {
+                url = a.TryGetProperty("browser_download_url", out var u) ? u.GetString() ?? "" : "";
+                return url.Length > 0;
+            }
+        }
+        return false;
+    }
+}

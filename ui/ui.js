@@ -2365,6 +2365,16 @@ function uiModalOpen() {
     "#cmdPaletteBackdrop",
     "#updateModalBackdrop",
     "#vaultModal",
+    "#syncModalBackdrop",
+    "#marketModalBackdrop",
+    "#containersModalBackdrop",
+    "#focusModalBackdrop",
+    "#pdfAnnotBackdrop",
+    "#onboardingBackdrop",
+    "#pdfAnnotBackdrop",
+    "#onboardingBackdrop",
+    "#containersModalBackdrop",
+    "#focusModalBackdrop",
     "#v27CmdOverlay",
     "#studioModal",
     "#v31StudioOverlay",
@@ -2787,6 +2797,22 @@ function uiReceiveMessage(m) {
     uiReceiveModule("V30", receiveV30Message, m);
   }
 
+  if (m.containers && typeof receiveContainersMessage === "function") {
+    uiReceiveModule("Контейнеры", receiveContainersMessage, m);
+  }
+
+  if (m.focus && typeof receiveFocusMessage === "function") {
+    uiReceiveModule("Фокус", receiveFocusMessage, m);
+  }
+
+  if (m.sync && typeof receiveSyncMessage === "function") {
+    uiReceiveModule("Синхронизация", receiveSyncMessage, m);
+  }
+
+  if (m.sbMenuAction && typeof receiveSbMenuAction === "function") {
+    uiReceiveModule("Меню панели", receiveSbMenuAction, m.sbMenuAction);
+  }
+
   if (typeof receiveV31Message === "function") {
     uiReceiveModule("V31", receiveV31Message, m);
   }
@@ -2964,16 +2990,26 @@ if (typeof ResizeObserver !== "undefined") {
 (() => {
   const selectors = [
     "#updateModalBackdrop",
+    "#cmdPaletteBackdrop",
     "#cmdPalette",
     "#v27CmdOverlay",
+    "#readerOverlay",
+    "#v27ReaderOverlay",
+    "#crashCard",
+    "#syncModalBackdrop",
+    "#marketModalBackdrop",
+    "#annotBackdrop",
+    "#transPopover",
+    "#translatePop",
+    "#v31TransPop",
+    "#smartDrop",
+    "#tabHoverCard",
+    "#mediaMini",
+    "#sbMenu",
     "#studioModal",
     "#v31StudioOverlay",
     "#shotEditor",
     "#v30ShotOverlay",
-    "#readerOverlay",
-    "#v27ReaderOverlay",
-    "#translatePop",
-    "#v31TransPop",
     "#vaultModal",
     ".v27-modal-bg",
     ".v30-modal-bg",
@@ -3149,3 +3185,31 @@ if (typeof ResizeObserver !== "undefined") {
     start();
   }
 })();
+
+/* Единый обработчик Escape для закрытия верхнего оверлея или меню */
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  const order = [
+    "#annotBackdrop",
+    "#updateModalBackdrop",
+    "#cmdPaletteBackdrop",
+    "#transPopover",
+    "#smartDrop",
+    "#sbMenu",
+    "#readerOverlay"
+  ];
+  for (const sel of order) {
+    const el = document.querySelector(sel);
+    if (!el || el.hidden) continue;
+    const st = getComputedStyle(el);
+    if (st.display === "none" || st.visibility === "hidden" || Number(st.opacity) === 0) continue;
+    const closeBtn = el.querySelector?.("[data-close],[data-upd='close'],.close,button[aria-label*='Закрыть']");
+    if (closeBtn) {
+      closeBtn.click();
+    } else {
+      el.hidden = true;
+    }
+    e.stopPropagation();
+    return;
+  }
+});

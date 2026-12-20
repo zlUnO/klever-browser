@@ -1,0 +1,50 @@
+#syncModalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 980;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 10, 18, .66);
+  backdrop-filter: blur(10px);
+}
+#syncModalBackdrop[hidden] { display: none; }
+.syncModal {
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+  overflow: auto;
+  padding: 20px 22px;
+  border-radius: 16px;
+  background: rgba(20, 24, 34, .96);
+  border: 1px solid rgba(255, 255, 255, .12);
+  color: #edf1f8;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .48);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+body[data-theme="tgweb-light"] .syncModal {
+  background: rgba(248, 250, 254, .97);
+  color: #181d27;
+  border-color: rgba(15, 23, 42, .14);
+}
+.syncHead { display: flex; align-items: center; justify-content: space-between; }
+.syncHead h2 { margin: 0; font-size: 18px; }
+.syncClose { width: 32px; height: 32px; border-radius: 8px; border: 0; background: rgba(255,255,255,.08); color: inherit; font-size: 20px; cursor: pointer; }
+.syncNote { margin: 0; font-size: 12px; line-height: 1.48; opacity: .82; }
+.syncLabel { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 600; margin-top: 6px; }
+.syncInput { padding: 8px 10px; border-radius: 9px; border: 1px solid rgba(255,255,255,.15); background: rgba(0,0,0,.22); color: inherit; font: inherit; }
+body[data-theme="tgweb-light"] .syncInput { background: rgba(15,23,42,.05); border-color: rgba(15,23,42,.16); }
+.syncAccount { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 10px; background: rgba(255,255,255,.05); font-size: 12.5px; margin-top: 6px; }
+.syncChecks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin-top: 8px; }
+.syncCheck { display: flex; align-items: center; gap: 7px; font-size: 12.5px; cursor: pointer; }
+.syncCheck input { accent-color: var(--accent, #8774e1); width: 15px; height: 15px; }
+.syncStatus { margin-top: 6px; padding: 8px 10px; border-radius: 9px; font-size: 12px; }
+.syncStatus.ok { background: rgba(16,185,129,.14); color: #34d399; }
+.syncStatus.err { background: rgba(239,68,68,.15); color: #f87171; }
+.syncMeta { font-size: 12px; opacity: .75; }
+.syncActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.syncBtn { padding: 8px 13px; border-radius: 10px; border: 1px solid rgba(255,255,255,.15); background: rgba(255,255,255,.08); color: inherit; cursor: pointer; font-weight: 600; font-size: 12.5px; }
+.syncBtn.primary { background: var(--accent, #8774e1); border-color: transparent; color: #fff; }
+.syncBtn.ghost { background: transparent; }
+.syncBtn:disabled { opacity: .55; cursor: default; }

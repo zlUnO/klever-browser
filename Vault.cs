@@ -1738,3 +1738,20 @@ sealed partial class Browser
 """;
     }
 }
+
+
+// Passkeys / WebAuthn metadata entries (synced via Google Drive E2E Sync; OS-bound TPM keys stay local).
+sealed class VaultPasskey
+{
+    public string id { get; set; } = "pk-" + Guid.NewGuid().ToString("N")[..12];
+    public string title { get; set; } = "";
+    public string rpId { get; set; } = "";
+    public string origin { get; set; } = "";
+    public string userName { get; set; } = "";
+    public string userHandle { get; set; } = "";
+    public string credentialId { get; set; } = "";
+    public string publicKeyPem { get; set; } = "";
+    public string note { get; set; } = "";
+    public string createdAt { get; set; } = DateTime.UtcNow.ToString("O");
+    public string lastUsedAt { get; set; } = "";
+}

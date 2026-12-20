@@ -1,0 +1,21 @@
+#containersModalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 980;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 10, 18, .66);
+  backdrop-filter: blur(10px);
+}
+#containersModalBackdrop[hidden] { display: none; }
+.ctrList { display: flex; flex-direction: column; gap: 7px; margin: 8px 0; }
+.ctrRow { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.05); }
+.ctrDot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+.ctrName { flex: 1; font-weight: 600; font-size: 13px; }
+.ctrName small { opacity: .65; font-weight: 400; }
+.ctrAddRow { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.ctrAddRow .syncInput { flex: 1; }
+.ctrAddRow input[type="color"] { width: 38px; height: 34px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; }
+.tab[data-container-color] { box-shadow: inset 0 2px 0 var(--ctr-c, #8774e1); }
+.tabContainerDot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 5px; flex-shrink: 0; }

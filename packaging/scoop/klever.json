@@ -1,0 +1,18 @@
+{
+  "version": "1.0.38",
+  "description": "Klever — A fast, lightweight, hyper-customizable Windows browser with an encrypted password & session vault, isolated containers, and zero telemetry.",
+  "homepage": "https://github.com/zlUnO/klever-browser",
+  "license": "MIT",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/zlUnO/klever-browser/releases/download/v1.0.38/Klever-win-x64.exe",
+      "hash": "REPLACE_WITH_RELEASE_SHA256"
+    }
+  },
+  "bin": [
+    ["Klever-win-x64.exe", "klever"]
+  ],
+  "shortcuts": [
+    ["Klever-win-x64.exe", "Klever"]
+  ]
+}

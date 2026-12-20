@@ -1,0 +1,19 @@
+#focusModalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 980;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 10, 18, .66);
+  backdrop-filter: blur(10px);
+}
+#focusModalBackdrop[hidden] { display: none; }
+.focusTimerBox { text-align: center; padding: 14px; border-radius: 14px; background: rgba(135,116,225,.09); border: 1px solid rgba(135,116,225,.28); }
+.focusPhase { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; opacity: .8; }
+.focusClock { font-size: 46px; font-weight: 800; margin: 6px 0 10px; letter-spacing: .04em; }
+.focusPresets { display: flex; justify-content: center; gap: 8px; margin-bottom: 10px; }
+.focusDomainHead { margin-top: 8px; font-size: 12.5px; font-weight: 600; opacity: .85; }
+.focusDomains { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.focusChip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.08); font-size: 12px; }
+.focusChip button { border: 0; background: transparent; color: inherit; cursor: pointer; font-size: 14px; padding: 0; opacity: .75; }

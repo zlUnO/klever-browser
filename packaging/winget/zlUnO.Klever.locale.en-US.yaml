@@ -1,0 +1,10 @@
+PackageIdentifier: zlUnO.Klever
+PackageVersion: 1.0.38
+PackageLocale: en-US
+Publisher: zlUnO
+PackageName: Klever
+License: MIT
+ShortDescription: A fast, lightweight, hyper-customizable Windows browser with encrypted vault, isolated containers, and zero telemetry.
+PackageUrl: https://github.com/zlUnO/klever-browser
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0
