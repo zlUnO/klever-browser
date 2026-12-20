@@ -391,3 +391,99 @@ body[data-theme="winter"] #klvNyCountdown.show { display: inline-flex; align-ite
  body[data-theme="winter"] #searchForm::before { animation: none !important; }
  #klvSnowCanvas { display: none !important; }
 }
+
+
+/* === Klever v2.2.3 Winter Z-Index & Visual Polish === */
+body[data-theme="winter"] #start {
+ isolation: isolate;
+ position: relative;
+ z-index: 1;
+}
+body[data-theme="winter"] #start::before,
+body[data-theme="winter"] #klvHorizon,
+body[data-theme="winter"] #klvSleigh {
+ z-index: 0 !important;
+ pointer-events: none !important;
+}
+body[data-theme="winter"] #klvSnowCanvas {
+ z-index: 1 !important;
+ pointer-events: none !important;
+}
+body[data-theme="winter"] #center {
+ position: relative !important;
+ z-index: 20 !important;
+}
+body[data-theme="winter"] #rail,
+body[data-theme="winter"] header,
+body[data-theme="winter"] #strip,
+body[data-theme="winter"] #tabs,
+body[data-theme="winter"] #bar {
+ position: relative !important;
+ z-index: 40 !important;
+}
+
+/* Crisp smooth rounded active tab pill (removes octagonal/beveled edges) */
+body[data-theme="winter"] .tab.active,
+body[data-theme="winter"] .tab[aria-selected="true"] {
+ border-radius: 10px !important;
+ clip-path: none !important;
+ border: 1px solid rgba(138, 232, 255, 0.34) !important;
+ background: rgba(18, 34, 58, 0.9) !important;
+ box-shadow: 0 0 12px rgba(138, 232, 255, 0.16) !important;
+}
+
+/* Non-overlapping bottom-right Blizzard button + Customize button */
+body[data-theme="winter"] #klvBlizzardBtn {
+ right: 168px !important;
+ bottom: 18px !important;
+ z-index: 30 !important;
+ white-space: nowrap !important;
+}
+body[data-theme="winter"] #themeBtn {
+ z-index: 30 !important;
+}
+
+/* Larger, crisper Snowman perched cleanly on right-lower snow horizon */
+body[data-theme="winter"] #klvSnowman {
+ left: auto !important;
+ right: 32px !important;
+ bottom: 76px !important;
+ width: 88px !important;
+ height: 112px !important;
+ z-index: 18 !important;
+}
+
+/* Larger, crisper Gift Box on bottom-left next to cabin/horizon */
+body[data-theme="winter"] #klvGift {
+ left: 76px !important;
+ bottom: 24px !important;
+ width: 54px !important;
+ height: 54px !important;
+ z-index: 18 !important;
+}
+
+/* New Year Countdown pill integrated cleanly below Clock */
+body[data-theme="winter"] #klvNyCountdown {
+ position: static !important;
+ transform: none !important;
+ margin: 4px auto 0 !important;
+ z-index: 21 !important;
+}
+
+/* Crisp delicate fairy-light garland bulbs */
+body[data-theme="winter"] #klvGarland {
+ z-index: 12 !important;
+ height: 34px !important;
+}
+body[data-theme="winter"] .klv-bulb {
+ width: 6px !important;
+ height: 8px !important;
+ box-shadow: 0 0 6px 1px currentColor !important;
+}
+body[data-theme="winter"] .klv-bulb.gold { color: #ffd875; }
+body[data-theme="winter"] .klv-bulb.ice { color: #8ae8ff; }
+
+/* Never let frost-wipe overlay accidentally stay visible */
+#klvFrostWipe:not(.active) {
+ display: none !important;
+}

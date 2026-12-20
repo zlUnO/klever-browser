@@ -329,7 +329,7 @@ sealed partial class Browser
             if (!document.getElementById('klv-winter-glow')) {
               const g = document.createElement('div');
               g.id = 'klv-winter-glow';
-              g.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483638;background:linear-gradient(180deg,rgba(138,232,255,0.09) 0%,transparent 76px),radial-gradient(circle at 0 0,rgba(224,247,255,0.22),transparent 120px),radial-gradient(circle at 100% 0,rgba(224,247,255,0.22),transparent 120px);';
+              g.style.cssText = 'position:fixed;left:0;right:0;top:0;height:14px;pointer-events:none;z-index:2147483638;background:linear-gradient(180deg,rgba(138,232,255,0.12) 0%,transparent 100%);';
               document.documentElement.appendChild(g);
             }
 

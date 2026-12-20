@@ -210,13 +210,19 @@
    });
    document.body.appendChild(bb);
   }
-  if (!document.getElementById("klvNyCountdown")) {
-   const ny = document.createElement("div");
+  let ny = document.getElementById("klvNyCountdown");
+  if (!ny) {
+   ny = document.createElement("div");
    ny.id = "klvNyCountdown";
    ny.setAttribute("aria-hidden", "true");
-   document.body.appendChild(ny);
-   updateCountdown();
   }
+  const centerHost = document.getElementById("center");
+  if (centerHost && ny.parentElement !== centerHost) {
+   centerHost.appendChild(ny);
+  } else if (!ny.parentElement) {
+   document.body.appendChild(ny);
+  }
+  updateCountdown();
  }
 
  function updateCountdown() {

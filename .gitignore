@@ -65,3 +65,5 @@
 !/server/
 /server/*
 !/server/**
+!tools/
+!RELEASE_NOTES.md

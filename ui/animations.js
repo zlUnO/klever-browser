@@ -94,7 +94,7 @@
  // 2. Falling-Leaf Typing Letters
  function spawnLeaf(ch, x, y) {
   if (!active("leafTyping") || !ch || ch.length > 2) return;
-  const drop = 64 + Math.random() * 44;
+  const drop = 104 + Math.random() * 68;
   leaves.push({
    ch,
    tx: x,
@@ -102,7 +102,7 @@
    sx: x + (Math.random() - 0.5) * 26,
    sy: y - drop,
    t: 0,
-   dur: 420 + Math.random() * 140,
+   dur: 1120 + Math.random() * 340,
    amp: 8 + Math.random() * 14,
    freq: 2.2 + Math.random() * 1.4,
    rot: (Math.random() - 0.5) * 0.9,

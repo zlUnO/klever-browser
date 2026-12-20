@@ -878,4 +878,7 @@ sealed partial class Browser
         }
         return false;
     }
+
+    static DeltaPatcher.Result ApplyDeltaPatchToNewExe(string baseExePath, string patchPath, string outputExePath) =>
+        DeltaPatcher.ApplyPatch(baseExePath, patchPath, outputExePath);
 }
