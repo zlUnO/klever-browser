@@ -2383,7 +2383,12 @@ document.addEventListener("click", e => {
   if (d.go) action(d.go);
 });
 
-$("#panelClose").onclick = () => show("");
+$("#panelClose").onclick = e => { e?.stopPropagation?.(); show(""); };
+document.addEventListener("pointerdown", e => {
+  if (!panel) return;
+  if (e.target.closest?.("#panel, #themeBtn, #rail, #tools, #tabs, #bar, #smartDrop, .syncModal, #updateModal, #cmdPalette")) return;
+  show("");
+}, { passive: true });
 
 /* Горячие клавиши */
 

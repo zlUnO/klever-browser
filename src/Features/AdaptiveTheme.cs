@@ -10,7 +10,17 @@ sealed partial class Browser
 
     sealed record AdaptivePalette(string Bg, string Surface, string Border, string Accent, string Accent2, string Glow);
 
+    const int MaxThemeCacheEntries = 100;
     readonly ConcurrentDictionary<string, AdaptivePalette> adaptiveCache = new(StringComparer.OrdinalIgnoreCase);
+    readonly ConcurrentDictionary<string, string> winterCssCache = new(StringComparer.OrdinalIgnoreCase);
+    readonly ConcurrentDictionary<int, string> winterTabAppliedSig = new();
+
+    void ClearThemeCaches()
+    {
+        adaptiveCache.Clear();
+        winterCssCache.Clear();
+        winterTabAppliedSig.Clear();
+    }
     bool adaptiveThemeEnabled;
     bool winterThemeActive;
     bool winterSiteThemeEnabled = true;
@@ -59,6 +69,7 @@ sealed partial class Browser
             adaptiveThemeEnabled = en.GetBoolean();
             if (!adaptiveThemeEnabled)
             {
+                ClearThemeCaches();
                 ApplyDwmCaptionTint(null);
                 Send(new { adaptiveTheme = new { reset = true } });
             }
@@ -105,6 +116,19 @@ sealed partial class Browser
         const string extractJs = """
         (() => {
           try {
+            const cacheKey = '__klvAdaptPal:' + location.origin;
+            try {
+              const cached = JSON.parse(sessionStorage.getItem(cacheKey) || 'null');
+              if (cached && Date.now() - cached.ts < 600000 && cached.data) return JSON.stringify(cached.data);
+            } catch {}
+            const styleCache = new WeakMap();
+            const seen = new WeakSet();
+            const getCS = el => {
+              if (!el) return null;
+              let cs = styleCache.get(el);
+              if (!cs) { cs = getComputedStyle(el); styleCache.set(el, cs); }
+              return cs;
+            };
             const parseRgb = str => {
               if (!str) return null;
               str = str.trim();
@@ -131,15 +155,18 @@ sealed partial class Browser
             if (metaRgb) candidates.push({ rgb: metaRgb, w: 4 });
 
             for (const el of [document.querySelector('header'), document.querySelector('nav'), document.body, document.documentElement]) {
-              if (!el) continue;
-              const cs = getComputedStyle(el);
+              if (!el || seen.has(el)) continue;
+              seen.add(el);
+              const cs = getCS(el);
               const bg = parseRgb(cs.backgroundColor);
               if (bg) candidates.push({ rgb: bg, w: el.tagName === 'HEADER' ? 2 : 1 });
             }
 
             const accents = [];
-            for (const el of Array.from(document.querySelectorAll('a, button, [role="button"], .btn')).slice(0, 45)) {
-              const cs = getComputedStyle(el);
+            for (const el of Array.from(document.querySelectorAll('header a, header button, nav a, main a, button, [role="button"], .btn')).slice(0, 30)) {
+              if (seen.has(el) || el.closest?.('pre,code,.monaco-editor,.cm-editor')) continue;
+              seen.add(el);
+              const cs = getCS(el);
               for (const c of [parseRgb(cs.backgroundColor), parseRgb(cs.color), parseRgb(cs.borderColor)]) {
                 if (c && sat(c) > 0.28 && lum(c) > 0.15 && lum(c) < 0.9) accents.push(c);
               }
@@ -171,12 +198,14 @@ sealed partial class Browser
             const secondAccent = accents.find(c => bestAccent && Math.abs(c[0]-bestAccent[0])+Math.abs(c[1]-bestAccent[1])+Math.abs(c[2]-bestAccent[2]) > 90) || bestAccent;
             const base = candidates.sort((a,b) => b.w - a.w)[0]?.rgb || [20, 22, 29];
 
-            return JSON.stringify({
+            const out = {
               primary: toHex(base),
               accent: bestAccent ? toHex(bestAccent) : null,
               accent2: secondAccent ? toHex(secondAccent) : null,
               isDark: lum(base) < 0.5
-            });
+            };
+            try { sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data: out })); } catch {}
+            return JSON.stringify(out);
           } catch {
             return '{}';
           }
@@ -202,7 +231,7 @@ sealed partial class Browser
             }
 
             var palette = BuildDarkMattePalette(primaryHex, accentHex, accent2Hex ?? accentHex);
-            if (adaptiveCache.Count > 128) adaptiveCache.Clear();
+            if (adaptiveCache.Count >= MaxThemeCacheEntries) adaptiveCache.Clear();
             adaptiveCache[origin] = palette;
             ApplyDwmCaptionTint(palette.Bg);
             Send(new
@@ -358,6 +387,7 @@ sealed partial class Browser
                 if (set.Remove(host)) { SaveWinterExcludedHosts(set); dirty = true; }
             }
         }
+        if (dirty) { winterCssCache.Clear(); winterTabAppliedSig.Clear(); }
         if (dirty && ready && !incognitoMode && !secondaryWindow)
         {
             try { Save(); } catch { }
@@ -380,6 +410,7 @@ sealed partial class Browser
             const string removeJs = """
             (() => {
               try {
+                window.__klvWinterAppliedSig = null;
                 if (window.__klvWinterCleanup) { window.__klvWinterCleanup(); window.__klvWinterCleanup = null; }
                 for (const id of ['klv-winter-site','klv-winter-specks','klv-winter-snow','klv-winter-glow','klv-winter-sleigh','klv-winter-corners']) {
                   document.getElementById(id)?.remove();
@@ -397,23 +428,36 @@ sealed partial class Browser
         bool showGarland = prefs.winterSiteGarland;
         bool showSleigh = prefs.winterSiteSleigh;
 
-        string cfgJson = JsonSerializer.Serialize(new
+        string sig = $"{(prefs.winterSiteAccent ?? "cyan")}|{snowLevel}|{(showGarland ? 1 : 0)}|{(showSleigh ? 1 : 0)}";
+        string tabKey = $"{host}|{sig}";
+        if (winterTabAppliedSig.TryGetValue(tab.Id, out var prevSig) && prevSig == tabKey) return;
+
+        if (!winterCssCache.TryGetValue(sig, out var cfgJson))
         {
-            accent = pal.accent,
-            hover = pal.hover,
-            border = pal.border,
-            glow = pal.glow,
-            thumb = pal.thumb,
-            snowLevel,
-            flakeCount,
-            garland = showGarland,
-            sleigh = showSleigh
-        });
+            cfgJson = JsonSerializer.Serialize(new
+            {
+                sig,
+                accent = pal.accent,
+                hover = pal.hover,
+                border = pal.border,
+                glow = pal.glow,
+                thumb = pal.thumb,
+                snowLevel,
+                flakeCount,
+                garland = showGarland,
+                sleigh = showSleigh
+            });
+            if (winterCssCache.Count >= MaxThemeCacheEntries) winterCssCache.Clear();
+            winterCssCache[sig] = cfgJson;
+        }
+        winterTabAppliedSig[tab.Id] = tabKey;
 
         string injectJs = $$"""
         (() => {
           try {
             const cfg = {{cfgJson}};
+            if (window.__klvWinterAppliedSig === cfg.sig && document.getElementById('klv-winter-site')) return;
+            window.__klvWinterAppliedSig = cfg.sig;
             if (window.__klvWinterCleanup) { window.__klvWinterCleanup(); window.__klvWinterCleanup = null; }
             for (const id of ['klv-winter-specks','klv-winter-snow','klv-winter-glow','klv-winter-sleigh','klv-winter-corners']) {
               document.getElementById(id)?.remove();
@@ -481,7 +525,7 @@ sealed partial class Browser
             if (cfg.garland) {
               const g = document.createElement('div');
               g.id = 'klv-winter-glow';
-              g.style.cssText = `position:fixed;left:0;right:0;top:0;height:12px;pointer-events:none;z-index:2147483638;background:linear-gradient(180deg,${cfg.glow} 0%,transparent 100%);display:flex;justify-content:space-around;align-items:flex-start;padding-top:2px;`;
+              g.style.cssText = `position:fixed;left:0;right:0;top:0;height:12px;pointer-events:none;contain:layout style paint;z-index:2147483638;background:linear-gradient(180deg,${cfg.glow} 0%,transparent 100%);display:flex;justify-content:space-around;align-items:flex-start;padding-top:2px;`;
               const bulbs = ['#7ce2ff','#ffd875','#ff8fb1','#63e6be'];
               let h = '';
               for (let i = 0; i < 18; i++) {
@@ -493,7 +537,7 @@ sealed partial class Browser
 
               const co = document.createElement('div');
               co.id = 'klv-winter-corners';
-              co.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483637;';
+              co.style.cssText = 'position:fixed;inset:0;pointer-events:none;contain:layout style paint;z-index:2147483637;';
               co.innerHTML = `<svg width="46" height="46" viewBox="0 0 46 46" style="position:absolute;top:0;left:0;opacity:0.32"><path d="M2 2 L30 2 M2 2 L2 30 M2 2 L20 20 M14 2 L14 9 M2 14 L9 14" stroke="${cfg.accent}" stroke-width="1.2" fill="none"/></svg>` +
                              `<svg width="46" height="46" viewBox="0 0 46 46" style="position:absolute;top:0;right:0;transform:scaleX(-1);opacity:0.32"><path d="M2 2 L30 2 M2 2 L2 30 M2 2 L20 20 M14 2 L14 9 M2 14 L9 14" stroke="${cfg.accent}" stroke-width="1.2" fill="none"/></svg>`;
               document.documentElement.appendChild(co);
@@ -503,7 +547,7 @@ sealed partial class Browser
             if (cfg.sleigh) {
               const sl = document.createElement('div');
               sl.id = 'klv-winter-sleigh';
-              sl.style.cssText = 'position:fixed;top:6px;left:0;width:96px;height:22px;pointer-events:none;z-index:2147483639;opacity:0;animation:klvSiteSleigh 16s linear 7s infinite;';
+              sl.style.cssText = 'position:fixed;top:6px;left:0;width:96px;height:22px;pointer-events:none;contain:layout style paint;will-change:transform,opacity;z-index:2147483639;opacity:0;animation:klvSiteSleigh 16s linear 7s infinite;';
               sl.innerHTML = '<svg viewBox="0 0 120 28" width="96" height="22"><g fill="rgba(235,247,255,0.78)"><ellipse cx="22" cy="18" rx="10" ry="4"/><rect x="10" y="21" width="24" height="2" rx="1"/><circle cx="20" cy="11" r="3"/><line x1="32" y1="17" x2="72" y2="15" stroke="rgba(255,216,117,0.55)" stroke-width="0.9"/><ellipse cx="66" cy="15" rx="7" ry="3"/><circle cx="74" cy="11" r="2"/><ellipse cx="88" cy="14" rx="7" ry="3"/><circle cx="96" cy="10" r="2"/></g></svg>';
               document.documentElement.appendChild(sl);
             }
@@ -513,7 +557,7 @@ sealed partial class Browser
             if (cfg.flakeCount > 0 && !isHugeCode) {
               const cv = document.createElement('canvas');
               cv.id = 'klv-winter-snow';
-              cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483640;';
+              cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;contain:layout style paint;will-change:contents;z-index:2147483640;';
               document.documentElement.appendChild(cv);
               const ctx = cv.getContext('2d');
               let raf = 0, alive = true, timer = 0;
@@ -598,6 +642,9 @@ sealed partial class Browser
               try {
                 if (window.__klvSiteAnimCleanup) { window.__klvSiteAnimCleanup(); window.__klvSiteAnimCleanup = null; }
                 document.getElementById('klv-site-anim-cv')?.remove();
+                document.getElementById('klv-site-sel-style')?.remove();
+                document.getElementById('klv-site-sel-box')?.remove();
+                document.getElementById('klv-site-sel-glyphs')?.remove();
               } catch {}
             })()
             """;
@@ -636,6 +683,56 @@ sealed partial class Browser
                 return tp !== 'password' && ALLOWED_TYPES.has(tp);
               }
               return false;
+            }
+
+            if (!document.getElementById('klv-site-sel-style')) {
+              const sst = document.createElement('style');
+              sst.id = 'klv-site-sel-style';
+              sst.textContent = `
+                ::selection, *::selection {
+                  background: transparent !important;
+                  background-color: transparent !important;
+                  color: inherit !important;
+                }
+                #klv-site-sel-box {
+                  position: fixed; top: 0; left: 0; width: 0; height: 0;
+                  pointer-events: none; z-index: 2147483644;
+                  border: 1.5px solid rgba(255,255,255,0.9);
+                  border-radius: 7px; background: transparent;
+                  box-shadow: 0 0 8px rgba(255,255,255,0.22);
+                  opacity: 0; transform: translate3d(0,0,0);
+                  transition: transform 0.14s cubic-bezier(0.22,1,0.36,1), width 0.14s cubic-bezier(0.22,1,0.36,1), height 0.14s cubic-bezier(0.22,1,0.36,1), opacity 0.12s ease;
+                  will-change: transform, width, height, opacity;
+                }
+                #klv-site-sel-glyphs {
+                  position: fixed; inset: 0; pointer-events: none;
+                  z-index: 2147483643; overflow: hidden; opacity: 0;
+                  transition: opacity 0.12s ease;
+                }
+                .klv-site-sel-glyph {
+                  position: fixed; margin: 0; padding: 0;
+                  color: transparent !important;
+                  -webkit-text-stroke: 1.35px rgba(255,255,255,0.88);
+                  paint-order: stroke fill;
+                  text-shadow: 0 0 6px rgba(255,255,255,0.34);
+                  white-space: pre; pointer-events: none; user-select: none;
+                }
+              `;
+              (document.head || document.documentElement).appendChild(sst);
+            }
+            let selBox = document.getElementById('klv-site-sel-box');
+            if (!selBox) {
+              selBox = document.createElement('div');
+              selBox.id = 'klv-site-sel-box';
+              selBox.setAttribute('aria-hidden', 'true');
+              document.documentElement.appendChild(selBox);
+            }
+            let selGlyphs = document.getElementById('klv-site-sel-glyphs');
+            if (!selGlyphs) {
+              selGlyphs = document.createElement('div');
+              selGlyphs.id = 'klv-site-sel-glyphs';
+              selGlyphs.setAttribute('aria-hidden', 'true');
+              document.documentElement.appendChild(selGlyphs);
             }
 
             let cv = document.getElementById('klv-site-anim-cv');
@@ -740,45 +837,104 @@ sealed partial class Browser
               schedule();
             }
 
-            function onSelectionChange() {
+            const SITE_GLYPH_CAP = 140;
+            let selRaf = 0;
+            function hideSiteSel() {
+              selRects = [];
+              selBox.style.opacity = '0';
+              selGlyphs.style.opacity = '0';
+              selGlyphs.textContent = '';
+            }
+            function renderSiteSel() {
+              selRaf = 0;
               const cfg = window.__klvSiteAnimCfg;
-              if (!cfg || !cfg.master || !cfg.ice || document.hidden) { selRects = []; return; }
-              const now = performance.now();
-              if (now - lastSelAt < 60) return;
-              lastSelAt = now;
+              if (!cfg || !cfg.master || !cfg.ice || document.hidden) { hideSiteSel(); return; }
               const sel = window.getSelection();
-              if (!sel || sel.isCollapsed || !sel.rangeCount) { selRects = []; return; }
+              if (!sel || sel.isCollapsed || !sel.rangeCount) { hideSiteSel(); return; }
               const range = sel.getRangeAt(0);
               const node = range.commonAncestorContainer;
               const hostEl = node.nodeType === 1 ? node : node.parentElement;
               if (hostEl && hostEl.closest && hostEl.closest('pre, code, .monaco-editor, .cm-editor')) {
-                selRects = []; return;
+                hideSiteSel(); return;
               }
-              const rects = [];
+              const boxes = [];
+              for (const r of range.getClientRects()) {
+                if (r.width > 0.5 && r.height > 0.5) boxes.push(r);
+              }
+              try {
+                const imgs = hostEl && hostEl.querySelectorAll ? hostEl.querySelectorAll('img') : [];
+                for (const img of imgs) {
+                  if (range.intersectsNode(img)) {
+                    const ir = img.getBoundingClientRect();
+                    if (ir.width > 2 && ir.height > 2) boxes.push(ir);
+                  }
+                }
+              } catch {}
+              if (!boxes.length) { hideSiteSel(); return; }
+              let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+              for (const b of boxes) {
+                if (b.left < minX) minX = b.left;
+                if (b.top < minY) minY = b.top;
+                if (b.right > maxX) maxX = b.right;
+                if (b.bottom > maxY) maxY = b.bottom;
+              }
+              const pad = 3;
+              selBox.style.transform = `translate3d(${(minX - pad).toFixed(1)}px, ${(minY - pad).toFixed(1)}px, 0)`;
+              selBox.style.width = `${Math.max(4, maxX - minX + pad * 2).toFixed(1)}px`;
+              selBox.style.height = `${Math.max(4, maxY - minY + pad * 2).toFixed(1)}px`;
+              selBox.style.opacity = '1';
+
               const text = sel.toString();
-              if (text.length > 0 && text.length <= 80) {
+              selGlyphs.textContent = '';
+              if (text.length > 0 && text.length <= SITE_GLYPH_CAP) {
+                const frag = document.createDocumentFragment();
                 const walker = document.createTreeWalker(range.commonAncestorContainer, NodeFilter.SHOW_TEXT);
                 let cur = range.commonAncestorContainer.nodeType === 3 ? range.commonAncestorContainer : walker.nextNode();
-                while (cur && rects.length < 80) {
-                  if (range.intersectsNode(cur)) {
+                let rendered = 0;
+                while (cur && rendered < SITE_GLYPH_CAP) {
+                  if (range.intersectsNode(cur) && cur.textContent) {
+                    const pEl = cur.parentElement;
+                    const cs = pEl ? getComputedStyle(pEl) : null;
                     const start = (cur === range.startContainer) ? range.startOffset : 0;
                     const end = (cur === range.endContainer) ? range.endOffset : cur.textContent.length;
-                    for (let i = start; i < end && rects.length < 80; i++) {
+                    for (let i = start; i < end && rendered < SITE_GLYPH_CAP; i++) {
+                      const ch = cur.textContent[i];
+                      if (!ch || !ch.trim()) continue;
                       try {
                         const cr = document.createRange();
                         cr.setStart(cur, i);
                         cr.setEnd(cur, i + 1);
                         const b = cr.getBoundingClientRect();
-                        if (b.width > 0.5 && b.height > 0.5) rects.push({ x: b.left, y: b.top, w: b.width, h: b.height });
+                        if (b.width <= 0.5 || b.height <= 0.5) continue;
+                        const sp = document.createElement('span');
+                        sp.className = 'klv-site-sel-glyph';
+                        sp.textContent = ch;
+                        sp.style.left = b.left.toFixed(1) + 'px';
+                        sp.style.top = b.top.toFixed(1) + 'px';
+                        sp.style.lineHeight = b.height.toFixed(1) + 'px';
+                        if (cs) {
+                          sp.style.fontFamily = cs.fontFamily;
+                          sp.style.fontSize = cs.fontSize;
+                          sp.style.fontWeight = cs.fontWeight;
+                          sp.style.fontStyle = cs.fontStyle;
+                          sp.style.letterSpacing = cs.letterSpacing;
+                        }
+                        frag.appendChild(sp);
+                        rendered++;
                       } catch {}
                     }
                   }
                   if (cur === range.commonAncestorContainer) break;
                   cur = walker.nextNode();
                 }
+                selGlyphs.appendChild(frag);
+                selGlyphs.style.opacity = rendered ? '1' : '0';
+              } else {
+                selGlyphs.style.opacity = '0';
               }
-              selRects = rects;
-              if (selRects.length) schedule();
+            }
+            function onSelectionChange() {
+              if (!selRaf) selRaf = requestAnimationFrame(renderSiteSel);
             }
 
             function onVis() {
@@ -792,20 +948,7 @@ sealed partial class Browser
               const cfg = window.__klvSiteAnimCfg;
               ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
 
-              if (cfg && cfg.master && cfg.ice && selRects.length) {
-                const pulse = 0.5 + 0.35 * Math.sin(now * 0.004);
-                ctx.save();
-                ctx.strokeStyle = cfg.winter ? `rgba(195,244,255,${pulse})` : `rgba(182,224,255,${pulse * 0.85})`;
-                ctx.fillStyle = `rgba(138,232,255,${pulse * 0.14})`;
-                ctx.lineWidth = 1.1;
-                for (const r of selRects) {
-                  ctx.beginPath();
-                  ctx.roundRect(r.x - 1, r.y - 1, r.w + 2, r.h + 2, 3);
-                  ctx.fill();
-                  ctx.stroke();
-                }
-                ctx.restore();
-              }
+              // Selection is rendered cleanly via #klv-site-sel-box + #klv-site-sel-glyphs
 
               leaves = leaves.filter(l => {
                 l.t += 16.6;
@@ -858,7 +1001,7 @@ sealed partial class Browser
                 return p < 1;
               });
 
-              if (leaves.length || particles.length || ripples.length || (cfg && cfg.master && cfg.ice && selRects.length)) {
+              if (leaves.length || particles.length || ripples.length) {
                 raf = requestAnimationFrame(tick);
               }
             }
@@ -880,6 +1023,11 @@ sealed partial class Browser
               document.removeEventListener('pointerdown', onPointerDown, { capture: true });
               document.removeEventListener('selectionchange', onSelectionChange);
               document.removeEventListener('visibilitychange', onVis);
+              if (selRaf) cancelAnimationFrame(selRaf);
+              selRaf = 0;
+              document.getElementById('klv-site-sel-style')?.remove();
+              document.getElementById('klv-site-sel-box')?.remove();
+              document.getElementById('klv-site-sel-glyphs')?.remove();
               window.__klvSiteAnimReady = false;
             };
           } catch {}

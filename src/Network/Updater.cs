@@ -424,14 +424,14 @@ sealed partial class Browser
             updaterStatus = $"Доступна версия v{normVer}.";
             updaterStatusKind = "available";
 
+            updaterChecking = false;
             bool skipped = !manual && string.Equals(updaterCfg.skippedVersion, normVer, StringComparison.OrdinalIgnoreCase);
             bool showPopup = (!skipped || manual) && !exiting && !IsDisposed;
             StartupLog($"[updater] latestTag={tag} remote={remoteVer} local={localVer} skipped={skipped} status=available popupShown={showPopup}");
             if (showPopup)
-            {
                 PublishUpdaterState(openModal: true);
-                ShowNativeUpdateDialog(availableRelease);
-            }
+            else if (!exiting && !IsDisposed)
+                PublishUpdaterState();
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or IOException)
         {
@@ -452,7 +452,7 @@ sealed partial class Browser
         finally
         {
             updaterChecking = false;
-            if (manual && !exiting && !IsDisposed) PublishUpdaterState();
+            if (!exiting && !IsDisposed) PublishUpdaterState();
         }
     }
 
@@ -503,23 +503,40 @@ sealed partial class Browser
             }
             catch { }
 
+            string notesText = "Найдена новая версия на GitHub Releases.";
+            try
+            {
+                string rnUrl = $"https://raw.githubusercontent.com/{repo}/{Uri.EscapeDataString(tag)}/RELEASE_NOTES.md";
+                using var rnCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                rnCts.CancelAfter(TimeSpan.FromSeconds(3));
+                using var rnReq = new HttpRequestMessage(HttpMethod.Get, rnUrl);
+                rnReq.Headers.UserAgent.ParseAdd($"KleverBrowser/{CurrentAppVersion}");
+                using var rnResp = await sharedUpdaterHttp.SendAsync(rnReq, rnCts.Token);
+                if (rnResp.IsSuccessStatusCode)
+                {
+                    string body = (await rnResp.Content.ReadAsStringAsync(rnCts.Token)).Trim();
+                    if (body.Length > 0) notesText = body;
+                }
+            }
+            catch { }
+
             string htmlUrl = $"https://github.com/{repo}/releases/tag/{Uri.EscapeDataString(tag)}";
             string sumsUrl = $"{baseDl}/SHA256SUMS.txt";
             availableRelease = new ReleaseInfo(
                 tag, normVer, $"Клевер {tag}",
-                "Найдена новая версия на GitHub Releases (проверка без лимитов API).",
+                notesText,
                 htmlUrl, assetName, assetUrl, 0, "", sumsUrl);
             updaterStatus = $"Доступна версия v{normVer}.";
             updaterStatusKind = "available";
+            updaterChecking = false;
 
             bool skipped = !manual && string.Equals(updaterCfg.skippedVersion, normVer, StringComparison.OrdinalIgnoreCase);
             bool showPopup = (!skipped || manual) && !exiting && !IsDisposed;
             StartupLog($"[updater] fallback latestTag={tag} remote={remoteVer} local={localVer} skipped={skipped} status=available popupShown={showPopup}");
             if (showPopup)
-            {
                 PublishUpdaterState(openModal: true);
-                ShowNativeUpdateDialog(availableRelease);
-            }
+            else if (!exiting && !IsDisposed)
+                PublishUpdaterState();
             return true;
         }
         catch { return false; }

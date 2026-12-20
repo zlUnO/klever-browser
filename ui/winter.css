@@ -556,3 +556,23 @@ body[data-theme="winter"] #klvNyCountdown {
  transform: none !important;
  margin: 6px auto 4px !important;
 }
+
+/* === Klever v2.2.8 Panel Z-Index & Close-Button Fix === */
+#panel {
+ z-index: 60 !important;
+ pointer-events: auto !important;
+}
+#panelClose {
+ position: relative !important;
+ z-index: 62 !important;
+ pointer-events: auto !important;
+}
+body.klv-panel-open #klvSnowman,
+body.klv-panel-open #klvBlizzardBtn,
+body.klv-panel-open #klvGarland .klv-orn,
+body:has(#panel:not([hidden])) #klvSnowman,
+body:has(#panel:not([hidden])) #klvBlizzardBtn,
+body:has(#panel:not([hidden])) #klvGarland .klv-orn {
+ opacity: 0 !important;
+ pointer-events: none !important;
+}

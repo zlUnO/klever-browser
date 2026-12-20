@@ -183,23 +183,7 @@
   const w = window.innerWidth, h = window.innerHeight;
   ctx.clearRect(0, 0, w, h);
 
-  // Per-character ice/snow selection outline
-  if (active("iceSelection") && selRects.length) {
-   const pulse = 0.55 + 0.35 * Math.sin(now * 0.004);
-   ctx.save();
-   ctx.strokeStyle = isWinter()
-    ? `rgba(195, 244, 255, ${pulse})`
-    : `rgba(182, 224, 255, ${pulse * 0.85})`;
-   ctx.lineWidth = 1.2;
-   ctx.fillStyle = `rgba(138, 232, 255, ${pulse * 0.14})`;
-   for (const r of selRects) {
-    ctx.beginPath();
-    ctx.roundRect(r.x - 1, r.y - 1, r.w + 2, r.h + 2, 3);
-    ctx.fill();
-    ctx.stroke();
-   }
-   ctx.restore();
-  }
+  // Selection is rendered cleanly via #klvSelBox + #klvSelGlyphs (no square boxes)
 
   // Leaves
   leaves = leaves.filter(l => {
@@ -276,7 +260,7 @@
    return p < 1;
   });
 
-  if (leaves.length || particles.length || ripples.length || sparkles.length || (active("iceSelection") && selRects.length)) {
+  if (leaves.length || particles.length || ripples.length || sparkles.length) {
    raf = requestAnimationFrame(tick);
   } else {
    raf = 0;
@@ -345,20 +329,123 @@
   }
  });
 
- document.addEventListener("selectionchange", () => {
-  if (!active("iceSelection")) { selRects = []; return; }
+ let _selRaf = 0, _selBox = null, _selGlyphs = null;
+ const SEL_GLYPH_CAP = 140;
+ function ensureSelLayers() {
+  if (!_selBox) {
+   _selBox = document.createElement("div");
+   _selBox.id = "klvSelBox";
+   _selBox.setAttribute("aria-hidden", "true");
+   document.body.appendChild(_selBox);
+  }
+  if (!_selGlyphs) {
+   _selGlyphs = document.createElement("div");
+   _selGlyphs.id = "klvSelGlyphs";
+   _selGlyphs.setAttribute("aria-hidden", "true");
+   document.body.appendChild(_selGlyphs);
+  }
+ }
+ function hideSelLayers() {
+  if (_selBox) _selBox.style.opacity = "0";
+  if (_selGlyphs) { _selGlyphs.style.opacity = "0"; _selGlyphs.textContent = ""; }
+  selRects = [];
+ }
+ function updateSelLayers() {
+  _selRaf = 0;
+  if (!active("iceSelection")) { hideSelLayers(); return; }
   const sel = window.getSelection();
-  if (!sel || sel.isCollapsed || !sel.rangeCount) { selRects = []; return; }
-  const text = sel.toString();
-  if (!text || text.length > 80) { selRects = []; return; }
-  if (sel.anchorNode?.parentElement?.closest?.('pre,code,.monaco-editor,.cm-editor,[contenteditable="true"]')) { selRects = []; return; }
+  if (!sel || sel.isCollapsed || !sel.rangeCount) { hideSelLayers(); return; }
+  const range = sel.getRangeAt(0);
+  const host = range.commonAncestorContainer.nodeType === 1
+   ? range.commonAncestorContainer
+   : range.commonAncestorContainer.parentElement;
+  if (host && host.closest && host.closest('pre,code,.monaco-editor,.cm-editor,[contenteditable="true"]')) {
+   hideSelLayers(); return;
+  }
+  const boxes = [];
+  for (const r of range.getClientRects()) {
+   if (r.width > 0.5 && r.height > 0.5) boxes.push(r);
+  }
   try {
-   const range = sel.getRangeAt(0);
-   const rects = Array.from(range.getClientRects()).slice(0, 60);
-   selRects = rects.filter(r => r.width > 1 && r.height > 1).map(r => ({ x: r.left, y: r.top, w: r.width, h: r.height }));
-   if (selRects.length) schedule();
-  } catch { selRects = []; }
- });
+   const imgs = host?.querySelectorAll ? host.querySelectorAll("img") : [];
+   for (const img of imgs) {
+    if (range.intersectsNode(img)) {
+     const ir = img.getBoundingClientRect();
+     if (ir.width > 2 && ir.height > 2) boxes.push(ir);
+    }
+   }
+  } catch {}
+  if (!boxes.length) { hideSelLayers(); return; }
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const b of boxes) {
+   if (b.left < minX) minX = b.left;
+   if (b.top < minY) minY = b.top;
+   if (b.right > maxX) maxX = b.right;
+   if (b.bottom > maxY) maxY = b.bottom;
+  }
+  ensureSelLayers();
+  const pad = 3;
+  _selBox.style.transform = `translate3d(${(minX - pad).toFixed(1)}px, ${(minY - pad).toFixed(1)}px, 0)`;
+  _selBox.style.width = `${Math.max(4, maxX - minX + pad * 2).toFixed(1)}px`;
+  _selBox.style.height = `${Math.max(4, maxY - minY + pad * 2).toFixed(1)}px`;
+  _selBox.style.opacity = "1";
+
+  const text = sel.toString();
+  _selGlyphs.textContent = "";
+  if (text.length > 0 && text.length <= SEL_GLYPH_CAP) {
+   const frag = document.createDocumentFragment();
+   const walker = document.createTreeWalker(range.commonAncestorContainer, NodeFilter.SHOW_TEXT);
+   let cur = range.commonAncestorContainer.nodeType === 3 ? range.commonAncestorContainer : walker.nextNode();
+   let rendered = 0;
+   while (cur && rendered < SEL_GLYPH_CAP) {
+    if (range.intersectsNode(cur) && cur.textContent) {
+     const pEl = cur.parentElement;
+     const cs = pEl ? getComputedStyle(pEl) : null;
+     const start = cur === range.startContainer ? range.startOffset : 0;
+     const end = cur === range.endContainer ? range.endOffset : cur.textContent.length;
+     for (let i = start; i < end && rendered < SEL_GLYPH_CAP; i++) {
+      const ch = cur.textContent[i];
+      if (!ch || !ch.trim()) continue;
+      try {
+       const cr = document.createRange();
+       cr.setStart(cur, i);
+       cr.setEnd(cur, i + 1);
+       const b = cr.getBoundingClientRect();
+       if (b.width <= 0.5 || b.height <= 0.5) continue;
+       const sp = document.createElement("span");
+       sp.className = "klv-sel-glyph";
+       sp.textContent = ch;
+       sp.style.left = b.left.toFixed(1) + "px";
+       sp.style.top = b.top.toFixed(1) + "px";
+       sp.style.lineHeight = b.height.toFixed(1) + "px";
+       if (cs) {
+        sp.style.fontFamily = cs.fontFamily;
+        sp.style.fontSize = cs.fontSize;
+        sp.style.fontWeight = cs.fontWeight;
+        sp.style.fontStyle = cs.fontStyle;
+        sp.style.letterSpacing = cs.letterSpacing;
+       }
+       frag.appendChild(sp);
+       rendered++;
+      } catch {}
+     }
+    }
+    if (cur === range.commonAncestorContainer) break;
+    cur = walker.nextNode();
+   }
+   _selGlyphs.appendChild(frag);
+   _selGlyphs.style.opacity = rendered ? "1" : "0";
+  } else {
+   _selGlyphs.style.opacity = "0";
+  }
+ }
+ document.addEventListener("selectionchange", () => {
+  if (_selRaf) return;
+  _selRaf = requestAnimationFrame(updateSelLayers);
+ }, { passive: true });
+ window.addEventListener("scroll", () => {
+  if (_selBox && _selBox.style.opacity === "1" && !_selRaf) _selRaf = requestAnimationFrame(updateSelLayers);
+ }, { passive: true, capture: true });
 
  document.addEventListener("drag", e => {
   if (e.clientX || e.clientY) spawnSparkle(e.clientX, e.clientY);
