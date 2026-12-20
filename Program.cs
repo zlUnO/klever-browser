@@ -134,6 +134,7 @@ sealed class Tab(int id)
     public bool Pinned;
     public string Group = "";
     public string StackId = "";
+    public string WsId = "default";
     public int Gain = 100;
     public int EqLow, EqMid, EqHigh;
     public int ScrollY;
@@ -158,7 +159,7 @@ sealed class UserSnippet
     public bool enabled { get; set; } = true;
 }
 
-sealed record TabSessionItem(string url, string title, bool pinned, string group, string stackId);
+sealed record TabSessionItem(string url, string title, bool pinned, string group, string stackId, string wsId = "default");
 
 sealed class TextTemplate
 {

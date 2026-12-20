@@ -26,6 +26,16 @@ const paths={
  logOut:"M9 21H5Q3 21 3 19V5Q3 3 5 3H9M16 17L21 12L16 7M21 12H9",
  archive:"M3 4H21V8H3ZM5 8V20H19V8M10 12H14",
  image:"M4 5H20V19H4ZM8.5 10A1.5 1.5 0 1 1 8.5 7A1.5 1.5 0 0 1 8.5 10ZM4 16L9 11L13 15L16 12L20 16",
+ moon:"M21 12.8A9 9 0 1 1 11.2 3A7 7 0 0 0 21 12.8Z",
+ sun:"M12 3V5M12 19V21M3 12H5M19 12H21M5.6 5.6L7 7M17 17L18.4 18.4M18.4 5.6L17 7M7 17L5.6 18.4M16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12Z",
+ bookOpen:"M2 5Q7 3 12 6Q17 3 22 5V19Q17 17 12 20Q7 17 2 19ZM12 6V20",
+ sparkles:"M12 3L13.8 8.2L19 10L13.8 11.8L12 17L10.2 11.8L5 10L10.2 8.2ZM19 16L19.8 18.2L22 19L19.8 19.8L19 22L18.2 19.8L16 19L18.2 18.2Z",
+ pip:"M3 5H21V19H3ZM12 11H19V16H12Z",
+ layoutSidebar:"M3 4H21V20H3ZM9 4V20",
+ briefcase:"M3 8H21V20H3ZM8 8V5Q8 4 9 4H15Q16 4 16 5V8",
+ shieldAlert:"M12 2L20 6V12C20 17.5 16.5 21 12 22C7.5 21 4 17.5 4 12V6ZM12 8V13M12 16.5H12.01",
+ skipBack:"M19 20L9 12L19 4ZM5 19V5",
+ skipFwd:"M5 4L15 12L5 20ZM19 5V19",
  star:"M12 2L15.1 8.5 22 9.4 17 14.4 18.2 21.4 12 18 5.8 21.4 7 14.4 2 9.4 8.9 8.5Z",
  sidebar:"M3 6Q3 4 5 4H19Q21 4 21 6V18Q21 20 19 20H5Q3 20 3 18ZM9 4V20",
  menu:"M3 6H21M3 12H21M3 18H21",search:"M17.5 10.5A7 7 0 1 1 3.5 10.5 7 7 0 1 1 17.5 10.5M16 16L21 21",
@@ -327,7 +337,7 @@ function render(){
     '<h3>Производительность</h3>'+
     toggle("eco","Лёгкий интерфейс")+
     '<div class="muted">Убирает размытие, свечение и анимации.</div>'+
-    select("sleep","Сон вкладок",{0:"Никогда",1:"Через 1 мин",5:"Через 5 мин",15:"Через 15 мин",30:"Через 30 мин"})+
+    select("sleep","Сон вкладок",{0:"Выкл",1:"Через 1 мин",5:"Через 5 мин",15:"Через 15 мин",30:"Через 30 мин",60:"Через 60 мин"})+
     '<div id="memoryControls"></div>'+toggle("motion","Анимации")+toggle("sfx","Тактильные звуки интерфейса")+
     '<h3>Загрузки и данные</h3>'+
     '<div class="group">'+
@@ -469,6 +479,7 @@ chrome.webview.addEventListener("message",({data:m})=>{
  if(m.downloadStarted&&typeof showDownloadToast==="function")showDownloadToast(m.downloadStarted);
  if(m.gameMetrics&&typeof updateGameMetrics==="function")updateGameMetrics(m.gameMetrics);
  if(typeof receiveUpdaterMessage==="function")receiveUpdaterMessage(m);
+ if(typeof receiveV27Message==="function")receiveV27Message(m);
  if(m.openPanel){show(m.openPanel);}
  if(m.shield){shieldState=m.shield;updateShield();if(panel==="shield")renderShield()}
  if(m.extensions)receiveExtensions(m.extensions);

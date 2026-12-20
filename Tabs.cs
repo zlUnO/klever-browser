@@ -43,6 +43,7 @@ sealed partial class Browser
                 pinned = t.Pinned,
                 group = t.Group,
                 stackId = t.StackId,
+                wsId = string.IsNullOrEmpty(t.WsId) ? "default" : t.WsId,
                 homographWarn = t.HomographWarn,
                 homographReason = t.HomographReason,
                 gain = t.Gain
@@ -350,8 +351,11 @@ sealed partial class Browser
             page.ProcessFailed += (_, e) =>
             {
                 if (exiting || view.IsDisposed) return;
-                if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited)
-                    Notify("Страница остановлена. Обновите вкладку.");
+                if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)
+                {
+                    if (selected == t) Send(new { tabCrashed = new { tabId = t.Id, reason = e.ProcessFailedKind.ToString() } });
+                    else Notify("Фоновая вкладка остановлена.");
+                }
             };
             ApplyUserAgent(t, page, t.Url);
             if (t.Zoom != 1) view.ZoomFactor = t.Zoom;
