@@ -677,7 +677,9 @@ sealed partial class Browser
 
         try
         {
-            } // end if (!usedDelta)
+            string currentExe = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName ?? "";
+            if (string.IsNullOrEmpty(currentExe) || !File.Exists(currentExe))
+                throw new InvalidOperationException("Не удалось определить путь к текущему Klever.exe.");
 
             string newExePath = "";
             bool usedDelta = false;
@@ -896,10 +898,7 @@ sealed partial class Browser
                 if (foundExe == null) throw new InvalidDataException("В архиве не найден исполняемый файл .exe.");
                 newExePath = foundExe;
             }
-
-            string currentExe = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName ?? "";
-            if (string.IsNullOrEmpty(currentExe) || !File.Exists(currentExe))
-                throw new InvalidOperationException("Не удалось определить путь к текущему Klever.exe.");
+            } // end if (!usedDelta)
 
             // Write detached .cmd updater script (never touches Profile\ or cores\)
             int pid = Environment.ProcessId;
