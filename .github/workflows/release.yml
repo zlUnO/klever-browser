@@ -5,6 +5,12 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      skip_installer:
+        description: "Пропустить сборку Inno Setup (быстрый патч-релиз)"
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -12,21 +18,58 @@ permissions:
 jobs:
   build-and-release:
     runs-on: windows-latest
+    if: >-
+      !contains(github.event.head_commit.message, '[skip ci]') &&
+      !contains(github.event.head_commit.message, '[ui-only]') &&
+      !contains(github.ref_name, '-ui')
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Inspect commit markers
+        id: meta
+        shell: pwsh
+        run: |
+          $msg = ""
+          try {
+            $msg = (git log -1 --pretty=%B).Trim()
+          } catch {}
+          $ver = "${{ github.ref_name }}".TrimStart('v', 'V')
+          if (-not $ver -or $ver -notmatch '^\d+\.\d+\.\d+$') {
+            $csproj = Get-Content Klever.csproj -Raw
+            $ver = [regex]::Match($csproj, '<Version>(.*?)</Version>').Groups[1].Value
+          }
+          $skipInst = $false
+          if ("${{ inputs.skip_installer }}" -eq "true") {
+            $skipInst = $true
+          } elseif ($msg -match '\[skip-installer\]|\[fast\]') {
+            $skipInst = $true
+          } elseif ($ver -match '^\d+\.\d+\.[1-9]\d*$') {
+            # Default: skip Inno Setup on patch releases (X.Y.Z where Z > 0)
+            $skipInst = $true
+          }
+          $uiOnly = ($msg -match '\[ui-only\]')
+          "version=$ver" >> $env:GITHUB_OUTPUT
+          "skip_installer=$($skipInst.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          "ui_only=$($uiOnly.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          Write-Host "version=$ver skip_installer=$skipInst ui_only=$uiOnly"
 
       - name: Setup .NET 10
+        if: steps.meta.outputs.ui_only != 'true'
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
 
       - name: Setup Python
+        if: steps.meta.outputs.ui_only != 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Cache NuGet packages
+        if: steps.meta.outputs.ui_only != 'true'
         uses: actions/cache@v4
         with:
           path: ~/.nuget/packages
@@ -35,6 +78,7 @@ jobs:
             ${{ runner.os }}-nuget-
 
       - name: Cache incremental obj/ build output
+        if: steps.meta.outputs.ui_only != 'true'
         uses: actions/cache@v4
         with:
           path: obj
@@ -43,6 +87,7 @@ jobs:
             ${{ runner.os }}-obj-
 
       - name: Cache previous release EXE for delta patch
+        if: steps.meta.outputs.ui_only != 'true'
         uses: actions/cache@v4
         id: prev-exe-cache
         with:
@@ -52,12 +97,15 @@ jobs:
             ${{ runner.os }}-prev-exe-
 
       - name: Restore (locked mode)
+        if: steps.meta.outputs.ui_only != 'true'
         run: dotnet restore Klever.csproj -r win-x64 --locked-mode
 
       - name: Publish single-file win-x64
+        if: steps.meta.outputs.ui_only != 'true'
         run: dotnet publish Klever.csproj -c Release -r win-x64 --self-contained true --no-restore -o ./out
 
       - name: Prepare EXE
+        if: steps.meta.outputs.ui_only != 'true'
         shell: pwsh
         run: |
           $exe = Get-ChildItem ./out/*.exe | Select-Object -First 1
@@ -65,6 +113,7 @@ jobs:
           Copy-Item $exe.FullName ./out/Klever-win-x64.exe -Force
 
       - name: Build Windows Installer (Inno Setup)
+        if: steps.meta.outputs.ui_only != 'true' && steps.meta.outputs.skip_installer != 'true'
         shell: pwsh
         run: |
           $iscc = Get-Command iscc -ErrorAction SilentlyContinue
@@ -83,44 +132,57 @@ jobs:
           }
 
       - name: Generate binary delta patch (KLVDIFF1)
+        if: steps.meta.outputs.ui_only != 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           try {
-            $newVer = "${{ github.ref_name }}".TrimStart('v', 'V')
-            if (-not $newVer -or $newVer -notmatch '^\d+\.\d+\.\d+$') {
-              $csproj = Get-Content Klever.csproj -Raw
-              $newVer = [regex]::Match($csproj, '<Version>(.*?)</Version>').Groups[1].Value
-            }
-            $prevJson = Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/releases/latest" -Headers @{ Authorization = "Bearer $env:GH_TOKEN"; "User-Agent" = "klever-ci" }
-            $prevVer = $prevJson.tag_name.TrimStart('v', 'V')
+            $newVer = "${{ steps.meta.outputs.version }}"
+            $currentTag = "v$newVer"
+            $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/releases?per_page=15" -Headers @{ Authorization = "Bearer $env:GH_TOKEN"; "User-Agent" = "klever-ci" }
+            # Pick strictly previous release (tag_name != currentTag) that has Klever-win-x64.exe
+            $prevRel = $releases | Where-Object {
+              $_.tag_name -and $_.tag_name -ne $currentTag -and -not $_.draft -and -not $_.prerelease -and
+              ($_.assets | Where-Object { $_.name -eq "Klever-win-x64.exe" })
+            } | Select-Object -First 1
+
             $cachedExe = ".ci-cache/prev-release/prev-Klever-win-x64.exe"
             $cachedVerFile = ".ci-cache/prev-release/prev-version.txt"
             $cachedVer = if (Test-Path $cachedVerFile) { (Get-Content $cachedVerFile -Raw).Trim() } else { "" }
 
             $prevPath = "./out/prev-Klever-win-x64.exe"
             $havePrev = $false
-            if ($prevVer -and $prevVer -ne $newVer -and (Test-Path $cachedExe) -and $cachedVer -eq $prevVer) {
+            $prevVer = ""
+
+            if ($prevRel) {
+              $prevVer = $prevRel.tag_name.TrimStart('v', 'V')
+              if ($prevVer -and (Test-Path $cachedExe) -and $cachedVer -eq $prevVer) {
+                Copy-Item $cachedExe $prevPath -Force
+                $havePrev = $true
+                Write-Host "Using cached previous EXE for v$prevVer (skipped 117 MB download)."
+              } else {
+                $asset = $prevRel.assets | Where-Object { $_.name -eq "Klever-win-x64.exe" } | Select-Object -First 1
+                if ($asset) {
+                  Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $prevPath -UseBasicParsing
+                  $havePrev = $true
+                  Write-Host "Downloaded strictly previous EXE for v$prevVer from GitHub Releases."
+                }
+              }
+            } elseif ((Test-Path $cachedExe) -and $cachedVer -and $cachedVer -ne $newVer) {
+              $prevVer = $cachedVer
               Copy-Item $cachedExe $prevPath -Force
               $havePrev = $true
-              Write-Host "Using cached previous EXE for v$prevVer (skipped 117 MB download)."
-            } else {
-              $asset = $prevJson.assets | Where-Object { $_.name -eq "Klever-win-x64.exe" } | Select-Object -First 1
-              if ($asset -and $prevVer -and $prevVer -ne $newVer) {
-                Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $prevPath -UseBasicParsing
-                $havePrev = $true
-                Write-Host "Downloaded previous EXE for v$prevVer from GitHub Releases."
-              }
+              Write-Host "Using cached EXE for v$prevVer as fallback."
             }
 
-            if ($havePrev) {
+            if ($havePrev -and $prevVer -and $prevVer -ne $newVer) {
               $deltaName = "klever-delta-$prevVer-to-$newVer.bin"
               python tools/make_delta.py $prevPath ./out/Klever-win-x64.exe "./out/$deltaName"
               Remove-Item $prevPath -Force -ErrorAction SilentlyContinue
               Write-Host "Generated delta patch: $deltaName"
             } else {
-              Write-Host "No previous release EXE found; skipping delta patch."
+              Write-Host "No strictly previous release EXE found; skipping delta patch."
             }
 
             # Store freshly built EXE for the next release run cache
@@ -133,10 +195,11 @@ jobs:
           }
 
       - name: Compute SHA-256 checksums
+        if: steps.meta.outputs.ui_only != 'true'
         shell: pwsh
         run: |
           $lines = @()
-          foreach ($item in Get-ChildItem ./out -File | Where-Object { $_.Name -like "Klever-*.exe" -or $_.Name -like "klever-delta-*.bin" }) {
+          foreach ($item in Get-ChildItem ./out -File | Where-Object { $_.Name -like "Klever-*.exe" -or $_.Name -like "klever-delta-*.bin" -or $_.Name -like "klever-ui-*.zip" }) {
             $hash = (Get-FileHash $item.FullName -Algorithm SHA256).Hash.ToLower()
             $lines += "$hash  $($item.Name)"
             Write-Host "SHA256 ($($item.Name)): $hash"
@@ -144,12 +207,15 @@ jobs:
           $lines | Set-Content -Path ./out/SHA256SUMS.txt -Encoding ascii
 
       - name: Create GitHub Release
+        if: steps.meta.outputs.ui_only != 'true'
         uses: softprops/action-gh-release@v2
         with:
           body_path: RELEASE_NOTES.md
           generate_release_notes: true
+          fail_on_unmatched_files: false
           files: |
             ./out/Klever-win-x64.exe
             ./out/KleverSetup-x64.exe
             ./out/klever-delta-*.bin
+            ./out/klever-ui-*.zip
             ./out/SHA256SUMS.txt

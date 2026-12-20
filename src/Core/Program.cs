@@ -12,8 +12,117 @@ static class Program
     internal static int StartupAgentPort;
     internal static string StartupAgentToken = "";
 
-    internal static Stream Resource(string file) =>
-        Assembly.GetExecutingAssembly().GetManifestResourceStream(file) ?? throw new FileNotFoundException(file);
+    internal static string UiOverrideDir = "";
+    internal static string UiOverrideVersion = "";
+
+    static readonly HashSet<string> UiOverrideExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".html", ".css", ".js", ".jpg", ".jpeg", ".png", ".svg",
+        ".ico", ".ttf", ".woff2", ".json", ".txt"
+    };
+
+    static string CurrentExeSemVer()
+    {
+        var v = Assembly.GetExecutingAssembly().GetName().Version;
+        if (v == null) return "0.0.0";
+        return $"{Math.Max(0, v.Major)}.{Math.Max(0, v.Minor)}.{Math.Max(0, v.Build)}";
+    }
+
+    static bool TryParseVer3(string raw, out Version parsed)
+    {
+        parsed = new Version(0, 0, 0);
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+        string s = raw.Trim().TrimStart('v', 'V');
+        int dash = s.IndexOf('-');
+        if (dash >= 0) s = s[..dash];
+        var parts = s.Split('.');
+        if (parts.Length < 2) return false;
+        int major = int.TryParse(parts[0], out var ma) && ma >= 0 ? ma : -1;
+        int minor = int.TryParse(parts[1], out var mi) && mi >= 0 ? mi : -1;
+        int patch = parts.Length >= 3 && int.TryParse(parts[2], out var pa) && pa >= 0 ? pa : 0;
+        if (major < 0 || minor < 0) return false;
+        parsed = new Version(major, minor, patch);
+        return true;
+    }
+
+    internal static void InitUiOverride(string profileDir)
+    {
+        UiOverrideDir = "";
+        UiOverrideVersion = "";
+        if (string.IsNullOrWhiteSpace(profileDir)) return;
+        try
+        {
+            string dir = Path.Combine(profileDir, "ui-override");
+            if (!Directory.Exists(dir)) return;
+
+            string ovRaw = "";
+            string verTxt = Path.Combine(dir, "version.txt");
+            string manifestJson = Path.Combine(dir, "manifest.json");
+            if (File.Exists(verTxt))
+            {
+                ovRaw = File.ReadAllText(verTxt).Trim();
+            }
+            else if (File.Exists(manifestJson))
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(manifestJson));
+                if (doc.RootElement.TryGetProperty("version", out var vEl))
+                    ovRaw = vEl.GetString()?.Trim() ?? "";
+            }
+
+            if (!TryParseVer3(ovRaw, out var ovVer)) return;
+            if (!TryParseVer3(CurrentExeSemVer(), out var exeVer)) exeVer = new Version(0, 0, 0);
+
+            // Use override only when its version is >= the running EXE version
+            if (ovVer >= exeVer)
+            {
+                UiOverrideDir = Path.GetFullPath(dir);
+                UiOverrideVersion = $"{ovVer.Major}.{ovVer.Minor}.{ovVer.Build}";
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            UiOverrideDir = "";
+            UiOverrideVersion = "";
+        }
+    }
+
+    internal static string EffectiveVersion(string exeVersion)
+    {
+        if (!string.IsNullOrWhiteSpace(UiOverrideVersion)
+            && TryParseVer3(UiOverrideVersion, out var ov)
+            && TryParseVer3(exeVersion, out var ev)
+            && ov > ev)
+        {
+            return UiOverrideVersion;
+        }
+        return exeVersion;
+    }
+
+    internal static Stream Resource(string file)
+    {
+        if (!string.IsNullOrEmpty(UiOverrideDir)
+            && !string.IsNullOrWhiteSpace(file)
+            && string.Equals(Path.GetFileName(file), file, StringComparison.Ordinal)
+            && UiOverrideExtensions.Contains(Path.GetExtension(file)))
+        {
+            try
+            {
+                string candidate = Path.GetFullPath(Path.Combine(UiOverrideDir, file));
+                if (candidate.StartsWith(UiOverrideDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+                    && File.Exists(candidate))
+                {
+                    var info = new FileInfo(candidate);
+                    if (info.Length > 0)
+                        return File.OpenRead(candidate);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                // Fall back to embedded resource
+            }
+        }
+        return Assembly.GetExecutingAssembly().GetManifestResourceStream(file) ?? throw new FileNotFoundException(file);
+    }
 
     internal static string Read(string file)
     {
@@ -85,6 +194,7 @@ static class Program
         {
             string sharedProfile = ResolveDefaultProfile(args);
             Directory.CreateDirectory(sharedProfile);
+            InitUiOverride(sharedProfile);
             try
             {
                 using var browser = new Browser(sharedProfile, false, secondaryWindow: true);
@@ -110,6 +220,7 @@ static class Program
             if (args.Contains("--startup-check") && Guid.TryParse(args.Last(), out var checkId))
                 profile = Path.Combine(Path.GetTempPath(), "Klever-launch-check-" + checkId);
             Directory.CreateDirectory(profile);
+            if (!test) InitUiOverride(profile);
             using var browser = new Browser(profile, test);
             var listener = ThreadPool.RegisterWaitForSingleObject(wake, (_, _) =>
             {

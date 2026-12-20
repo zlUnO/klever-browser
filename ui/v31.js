@@ -221,6 +221,13 @@ function ensureTransPopover(){
    send("translate",{action:"quick",text:val,sl:document.getElementById("trSl")?.value||"auto",tl:document.getElementById("trTl")?.value||"ru"});
   },250);
  });
+ pop.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){
+   e.stopPropagation();
+   pop.hidden=true;
+   send("shell-overlay",{id:"#transPopover",open:false});
+  }
+ });
  return pop;
 }
 function updateTranslatorPopoverStatus(){
@@ -371,7 +378,7 @@ document.addEventListener("click",e=>{
   const u=studioSoundUrls[b.dataset.stSndTest];
   if(u){try{const a=new Audio(u);a.volume=(studioState.masterVolume||60)/100;a.play().catch(()=>{})}catch{}}
   else if(typeof playSfx==="function")playSfx(b.dataset.stSndTest==="tab"?"tab":"toggle");
- }else if(b.dataset.trClose){const pop=document.getElementById("transPopover");if(pop)pop.hidden=true}
+ }else if(b.dataset.trClose){const pop=document.getElementById("transPopover");if(pop){pop.hidden=true;send("shell-overlay",{id:"#transPopover",open:false});}}
  else if(b.dataset.trSwap){
   const sl=document.getElementById("trSl"),tl=document.getElementById("trTl");
   if(sl&&tl&&sl.value!=="auto"){const tmp=sl.value;sl.value=tl.value;tl.value=tmp}

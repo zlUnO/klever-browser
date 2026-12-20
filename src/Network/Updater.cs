@@ -60,7 +60,9 @@ sealed record ReleaseInfo(
     string expectedSha256,
     string sumsUrl,
     string deltaUrl = "",
-    long deltaSize = 0
+    long deltaSize = 0,
+    string uiPatchUrl = "",
+    long uiPatchSize = 0
 );
 
 sealed partial class Browser
@@ -354,22 +356,25 @@ sealed partial class Browser
 
             updaterCfg.lastLatestTag = normVer;
             try { updaterCfg.Save(UpdaterFile); } catch (IOException) { }
-            TryParseReleaseVersion(CurrentAppVersion, out var localVer, out _);
+            string effectiveVer = Program.EffectiveVersion(CurrentAppVersion);
+            TryParseReleaseVersion(effectiveVer, out var localVer, out _);
             if (remoteVer <= localVer)
             {
                 availableRelease = null;
                 if (manual)
                 {
-                    updaterStatus = $"У вас последняя версия (v{CurrentAppVersion}).";
+                    updaterStatus = $"У вас последняя версия (v{effectiveVer}).";
                     updaterStatusKind = "uptodate";
                 }
                 return;
             }
 
             // Pick best Windows x64 asset (.exe or .zip) and matching binary delta patch if present
-            string assetName = "", assetUrl = "", expectedSha = "", sumsUrl = "", deltaUrl = "";
-            long assetSize = 0, deltaSize = 0;
-            string expectedDeltaName = $"klever-delta-{NormalizeSemVer3(CurrentAppVersion)}-to-{NormalizeSemVer3(normVer)}.bin";
+            string assetName = "", assetUrl = "", expectedSha = "", sumsUrl = "", deltaUrl = "", uiPatchUrl = "";
+            long assetSize = 0, deltaSize = 0, uiPatchSize = 0;
+            string normVer3 = NormalizeSemVer3(normVer);
+            string expectedDeltaName = $"klever-delta-{NormalizeSemVer3(CurrentAppVersion)}-to-{normVer3}.bin";
+            string expectedUiPatchName = $"klever-ui-{normVer3}.zip";
             int bestScore = -1;
             if (root.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
             {
@@ -393,6 +398,21 @@ sealed partial class Browser
                     {
                         deltaUrl = au;
                         deltaSize = sz;
+                        continue;
+                    }
+
+                    if (an.Equals(expectedUiPatchName, StringComparison.OrdinalIgnoreCase)
+                        || (uiPatchUrl.Length == 0 && an.Equals("klever-ui-patch.zip", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        uiPatchUrl = au;
+                        uiPatchSize = sz;
+                        if (bestScore < 0)
+                        {
+                            assetName = an;
+                            expectedSha = digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)
+                                ? digest[7..].Trim().ToLowerInvariant()
+                                : "";
+                        }
                         continue;
                     }
 
@@ -420,7 +440,7 @@ sealed partial class Browser
             string relBody = root.TryGetProperty("body", out var rb) ? rb.GetString() ?? "" : "";
             string htmlUrl = root.TryGetProperty("html_url", out var hu) ? hu.GetString() ?? "" : "";
 
-            availableRelease = new ReleaseInfo(tag, normVer, relName, relBody, htmlUrl, assetName, assetUrl, assetSize, expectedSha, sumsUrl, deltaUrl, deltaSize);
+            availableRelease = new ReleaseInfo(tag, normVer, relName, relBody, htmlUrl, assetName, assetUrl, assetSize, expectedSha, sumsUrl, deltaUrl, deltaSize, uiPatchUrl, uiPatchSize);
             updaterStatus = $"Доступна версия v{normVer}.";
             updaterStatusKind = "available";
 
@@ -475,30 +495,44 @@ sealed partial class Browser
             updaterCfg.lastCheckedUtc = DateTime.UtcNow;
             try { updaterCfg.Save(UpdaterFile); } catch (IOException) { }
 
-            TryParseReleaseVersion(CurrentAppVersion, out var localVer, out _);
+            string effectiveVer = Program.EffectiveVersion(CurrentAppVersion);
+            TryParseReleaseVersion(effectiveVer, out var localVer, out _);
             if (remoteVer <= localVer)
             {
                 availableRelease = null;
                 if (manual)
                 {
-                    updaterStatus = $"У вас последняя версия (v{CurrentAppVersion}).";
+                    updaterStatus = $"У вас последняя версия (v{effectiveVer}).";
                     updaterStatusKind = "uptodate";
                 }
                 return true;
             }
 
-            // Probe direct asset download URL (Klever-win-x64.exe -> fallback Klever.exe)
+            // Probe direct asset download URL (Klever-win-x64.exe -> Klever.exe -> UI-only patch klever-ui-{ver}.zip)
             string baseDl = $"https://github.com/{repo}/releases/latest/download";
             string assetName = "Klever-win-x64.exe";
             string assetUrl = $"{baseDl}/{assetName}";
+            string uiPatchUrl = "";
             try
             {
                 using var probeReq = new HttpRequestMessage(HttpMethod.Head, assetUrl);
                 using var probeResp = await sharedRedirectHttp.SendAsync(probeReq, ct);
                 if (probeResp.StatusCode == System.Net.HttpStatusCode.NotFound)
                 {
-                    assetName = "Klever.exe";
-                    assetUrl = $"{baseDl}/{assetName}";
+                    string uiName = $"klever-ui-{NormalizeSemVer3(normVer)}.zip";
+                    using var uiReq = new HttpRequestMessage(HttpMethod.Head, $"{baseDl}/{uiName}");
+                    using var uiResp = await sharedRedirectHttp.SendAsync(uiReq, ct);
+                    if (uiResp.StatusCode == System.Net.HttpStatusCode.OK || uiResp.StatusCode == System.Net.HttpStatusCode.Redirect || uiResp.StatusCode == System.Net.HttpStatusCode.Found)
+                    {
+                        assetName = uiName;
+                        assetUrl = "";
+                        uiPatchUrl = $"{baseDl}/{uiName}";
+                    }
+                    else
+                    {
+                        assetName = "Klever.exe";
+                        assetUrl = $"{baseDl}/{assetName}";
+                    }
                 }
             }
             catch { }
@@ -525,7 +559,7 @@ sealed partial class Browser
             availableRelease = new ReleaseInfo(
                 tag, normVer, $"Клевер {tag}",
                 notesText,
-                htmlUrl, assetName, assetUrl, 0, "", sumsUrl);
+                htmlUrl, assetName, assetUrl, 0, "", sumsUrl, "", 0, uiPatchUrl, 0);
             updaterStatus = $"Доступна версия v{normVer}.";
             updaterStatusKind = "available";
             updaterChecking = false;
@@ -672,7 +706,9 @@ sealed partial class Browser
 
     async Task DownloadAndInstallUpdateAsync(ReleaseInfo rel)
     {
-        if (string.IsNullOrEmpty(rel.assetUrl) || !IsAllowedHttpsDownload(rel.assetUrl))
+        bool hasExeAsset = !string.IsNullOrEmpty(rel.assetUrl) && IsAllowedHttpsDownload(rel.assetUrl);
+        bool hasUiPatch = !string.IsNullOrEmpty(rel.uiPatchUrl) && IsAllowedHttpsDownload(rel.uiPatchUrl);
+        if (!hasExeAsset && !hasUiPatch)
         {
             if (IsAllowedHttpsDownload(rel.htmlUrl)) NewTab(rel.htmlUrl);
             return;
@@ -701,9 +737,32 @@ sealed partial class Browser
             string newExePath = "";
             bool usedDelta = false;
 
-            // --- Delta-first fast path: klever-delta-{cur}-to-{next}.bin ---
             string curVer3 = NormalizeSemVer3(CurrentAppVersion);
             string nextVer3 = NormalizeSemVer3(rel.version);
+
+            // --- Fastest path: UI-only patch (klever-ui-{next}.zip) when no EXE is provided ---
+            if (hasUiPatch && !hasExeAsset)
+            {
+                bool uiOk = await TryApplyUiPatchAsync(rel, nextVer3, tempDir, ct);
+                if (uiOk)
+                {
+                    updaterDownloading = false;
+                    updaterStatus = $"UI обновлён до v{nextVer3}! Перезапускаем…";
+                    updaterStatusKind = "uptodate";
+                    PublishUpdaterState();
+                    try
+                    {
+                        var psi = new ProcessStartInfo(currentExe) { UseShellExecute = true };
+                        Process.Start(psi);
+                        BeginInvoke(() => { try { Close(); } catch { } });
+                    }
+                    catch (Exception rx) { LogUpdate($"ui-patch restart failed: {rx.Message}"); }
+                    return;
+                }
+                throw new InvalidOperationException("Не удалось применить UI-патч обновления.");
+            }
+
+            // --- Delta-first fast path: klever-delta-{cur}-to-{next}.bin ---
             string deltaName = $"klever-delta-{curVer3}-to-{nextVer3}.bin";
             string deltaPath = Path.Combine(tempDir, deltaName);
             string patchedExePath = Path.Combine(tempDir, "Klever.new.exe");
@@ -1050,6 +1109,112 @@ sealed partial class Browser
             return true;
         }
         return false;
+    }
+
+    async Task<bool> TryApplyUiPatchAsync(ReleaseInfo rel, string nextVer3, string tempDir, CancellationToken ct)
+    {
+        string uiZipName = Path.GetFileName(new Uri(rel.uiPatchUrl).AbsolutePath);
+        if (string.IsNullOrWhiteSpace(uiZipName)) uiZipName = $"klever-ui-{nextVer3}.zip";
+        string zipPath = Path.Combine(tempDir, uiZipName);
+
+        try
+        {
+            updaterStatus = "Скачивание UI-патча…";
+            PublishUpdaterState(openModal: true);
+
+            using (var resp = await sharedUpdaterHttp.GetAsync(rel.uiPatchUrl, HttpCompletionOption.ResponseHeadersRead, ct))
+            {
+                if (!resp.IsSuccessStatusCode)
+                {
+                    LogUpdate($"ui-patch HTTP {(int)resp.StatusCode}: {rel.uiPatchUrl}");
+                    return false;
+                }
+                await using var net = await resp.Content.ReadAsStreamAsync(ct);
+                await using var fs = new FileStream(zipPath, FileMode.Create, FileAccess.Write, FileShare.None);
+                await net.CopyToAsync(fs, ct);
+            }
+
+            // Optional SHA-256 verification via SHA256SUMS.txt
+            if (!string.IsNullOrEmpty(rel.sumsUrl) && IsAllowedHttpsDownload(rel.sumsUrl))
+            {
+                try
+                {
+                    using var sumsResp = await sharedUpdaterHttp.GetAsync(rel.sumsUrl, ct);
+                    if (sumsResp.IsSuccessStatusCode)
+                    {
+                        string sumsText = await sumsResp.Content.ReadAsStringAsync(ct);
+                        foreach (var line in sumsText.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            var m = Regex.Match(line.Trim(), @"^([0-9a-fA-F]{64})\s+\*?(.+)$");
+                            if (m.Success && Path.GetFileName(m.Groups[2].Value.Trim()).Equals(uiZipName, StringComparison.OrdinalIgnoreCase))
+                            {
+                                string expected = m.Groups[1].Value.ToLowerInvariant();
+                                await using var vfs = File.OpenRead(zipPath);
+                                string actual = Convert.ToHexString(await SHA256.HashDataAsync(vfs, ct)).ToLowerInvariant();
+                                if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    LogUpdate($"ui-patch sha256 mismatch: expected={expected} actual={actual}");
+                                    return false;
+                                }
+                                break;
+                            }
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            string targetDir = Path.Combine(profile, "ui-override");
+            string stagingDir = Path.Combine(profile, "ui-override.staging");
+            string backupDir = Path.Combine(profile, "ui-override.bak");
+            if (Directory.Exists(stagingDir)) Directory.Delete(stagingDir, true);
+            Directory.CreateDirectory(stagingDir);
+            string stagingFull = Path.GetFullPath(stagingDir) + Path.DirectorySeparatorChar;
+
+            var allowedExts = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ".html", ".css", ".js", ".jpg", ".jpeg", ".png", ".svg", ".ico", ".ttf", ".woff2", ".json", ".txt"
+            };
+
+            int extracted = 0;
+            using (var archive = ZipFile.OpenRead(zipPath))
+            {
+                foreach (var entry in archive.Entries)
+                {
+                    if (string.IsNullOrEmpty(entry.Name)) continue;
+                    string flatName = Path.GetFileName(entry.FullName);
+                    if (string.IsNullOrWhiteSpace(flatName) || flatName.Contains("..")) continue;
+                    if (!allowedExts.Contains(Path.GetExtension(flatName))) continue;
+                    string destPath = Path.GetFullPath(Path.Combine(stagingDir, flatName));
+                    if (!destPath.StartsWith(stagingFull, StringComparison.OrdinalIgnoreCase)) continue;
+                    entry.ExtractToFile(destPath, overwrite: true);
+                    extracted++;
+                }
+            }
+
+            if (extracted == 0)
+            {
+                LogUpdate("ui-patch empty after filtering");
+                try { Directory.Delete(stagingDir, true); } catch { }
+                return false;
+            }
+
+            File.WriteAllText(Path.Combine(stagingDir, "version.txt"), nextVer3, new UTF8Encoding(false));
+
+            if (Directory.Exists(backupDir)) Directory.Delete(backupDir, true);
+            if (Directory.Exists(targetDir)) Directory.Move(targetDir, backupDir);
+            Directory.Move(stagingDir, targetDir);
+            try { if (Directory.Exists(backupDir)) Directory.Delete(backupDir, true); } catch { }
+
+            Program.InitUiOverride(profile);
+            LogUpdate($"ui-patch applied: v{nextVer3} ({extracted} files)");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            LogUpdate($"ui-patch failed: {ex.Message}");
+            return false;
+        }
     }
 
     static DeltaPatcher.Result ApplyDeltaPatchToNewExe(string baseExePath, string patchPath, string outputExePath) =>

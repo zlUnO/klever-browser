@@ -1624,11 +1624,22 @@ sealed partial class Browser : Form
 
     // HTML-оверлеи должны находиться поверх всех дочерних WebView2.
 
+    bool translatorDocked;
+
     void SetShellOverlay(string name, bool open)
     {
         if (string.IsNullOrWhiteSpace(name) ||
             name.Length > 160 || exiting)
         {
+            return;
+        }
+
+        // Dock translator as a right-hand side strip instead of covering the website
+        if (name is "#transPopover" or "#translatePop" or "#v31TransPop")
+        {
+            if (translatorDocked == open) return;
+            translatorDocked = open;
+            Place();
             return;
         }
 
@@ -1661,8 +1672,9 @@ sealed partial class Browser : Form
         if (exiting || IsDisposed) return;
         try
         {
-            if (openShellOverlays.Count == 0) return;
+            if (openShellOverlays.Count == 0 && !translatorDocked) return;
             openShellOverlays.Clear();
+            translatorDocked = false;
             shell.SendToBack();
             Place();
             if (selected?.View is { IsDisposed: false } v && Web(selected.Url))
@@ -1755,7 +1767,8 @@ sealed partial class Browser : Form
             {
                 int l = Math.Min(rect.Right - 1, rect.Left + Px(left));
                 int t = Math.Min(rect.Bottom - 1, rect.Top + Px(top));
-                int r = Math.Max(l + 1, rect.Right - Px(right));
+                int trWidth = translatorDocked ? Math.Min(Px(340), Math.Max(0, (rect.Right - l) - Px(320))) : 0;
+                int r = Math.Max(l + 1, rect.Right - Px(right) - trWidth);
 
                 rect = Rectangle.FromLTRB(l, t, r, rect.Bottom);
             }
