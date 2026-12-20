@@ -1797,7 +1797,7 @@ sealed partial class Browser
             }
             catch { }
 
-            bool light = prefs?.theme == 1;
+            bool light = prefs.Number("theme", 0) == 1;
             var bg = light ? Color.FromArgb(248, 250, 254) : Color.FromArgb(22, 26, 36);
             var fg = light ? Color.FromArgb(24, 29, 39) : Color.FromArgb(238, 242, 250);
             var sub = light ? Color.FromArgb(88, 96, 114) : Color.FromArgb(164, 174, 194);
