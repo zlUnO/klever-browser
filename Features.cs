@@ -335,7 +335,8 @@ sealed partial class Browser
     {
         string host = CurrentNormalizedHost(url) ?? "";
         if (prefs.darkSites && !prefs.darkExcluded.Contains(host, StringComparer.OrdinalIgnoreCase))
-            await ApplyDarkModeAsync(page, true);
+            await ApplyDarkModeAsync(page, true, prefs);
+        await InjectVideoPerfAsync(t, page, url);
 
         if (host.Length > 0 && prefs.cosmeticRules.TryGetValue(host, out var rules) && rules.Count > 0)
         {
@@ -370,15 +371,121 @@ sealed partial class Browser
         if (selected.View?.CoreWebView2 is not { } page || !Web(selected.Url)) return;
         string host = CurrentNormalizedHost(selected.Url) ?? "";
         bool on = prefs.darkSites && !prefs.darkExcluded.Contains(host, StringComparer.OrdinalIgnoreCase);
-        _ = ApplyDarkModeAsync(page, on);
+        _ = ApplyDarkModeAsync(page, on, prefs);
     }
 
-    static async Task ApplyDarkModeAsync(CoreWebView2 page, bool enable)
+    void ApplyDarkModeToAllTabs()
     {
-        const string css = "html{filter:invert(0.92) hue-rotate(180deg)!important;background:#111!important}img,video,picture,svg,canvas,[style*='background-image']{filter:invert(1) hue-rotate(180deg)!important}";
-        string js = enable
-            ? $"(()=>{{let s=document.getElementById('__kleverDark');if(!s){{s=document.createElement('style');s.id='__kleverDark';(document.head||document.documentElement).append(s);}}s.textContent={JsonSerializer.Serialize(css)};}})()"
-            : "(()=>document.getElementById('__kleverDark')?.remove())()";
+        foreach (var t in tabs)
+        {
+            if (t.View?.CoreWebView2 is not { } page || !Web(t.Url)) continue;
+            string host = CurrentNormalizedHost(t.Url) ?? "";
+            bool on = prefs.darkSites && !prefs.darkExcluded.Contains(host, StringComparer.OrdinalIgnoreCase);
+            _ = ApplyDarkModeAsync(page, on, prefs);
+        }
+    }
+
+    void HandleDarkMode(JsonElement arg)
+    {
+        if (!arg.TryGetProperty("action", out var aEl)) return;
+        string action = aEl.GetString() ?? "";
+        switch (action)
+        {
+            case "get":
+            {
+                string host = CurrentNormalizedHost(selected.Url) ?? "";
+                bool excl = host.Length > 0 && prefs.darkExcluded.Contains(host, StringComparer.OrdinalIgnoreCase);
+                Send(new
+                {
+                    darkState = new
+                    {
+                        enabled = prefs.darkSites,
+                        brightness = prefs.darkBrightness,
+                        contrast = prefs.darkContrast,
+                        tint = prefs.darkTint,
+                        excluded = excl,
+                        host
+                    }
+                });
+                break;
+            }
+            case "set":
+            {
+                if (arg.TryGetProperty("enabled", out var en)) prefs.darkSites = en.GetBoolean();
+                if (arg.TryGetProperty("brightness", out var br) && br.TryGetInt32(out int b)) prefs.darkBrightness = Math.Clamp(b, 70, 120);
+                if (arg.TryGetProperty("contrast", out var ct) && ct.TryGetInt32(out int c)) prefs.darkContrast = Math.Clamp(c, 70, 130);
+                if (arg.TryGetProperty("tint", out var tn) && tn.ValueKind == JsonValueKind.String)
+                {
+                    string v = tn.GetString() ?? "warm";
+                    prefs.darkTint = v is "warm" or "neutral" or "cool" ? v : "warm";
+                }
+                Dirty();
+                ApplyDarkModeToAllTabs();
+                PublishPrivacyState();
+                break;
+            }
+            case "toggleSite":
+            {
+                string host = CurrentNormalizedHost(selected.Url) ?? "";
+                if (host.Length == 0) break;
+                if (prefs.darkExcluded.Contains(host, StringComparer.OrdinalIgnoreCase))
+                    prefs.darkExcluded.RemoveAll(d => d.Equals(host, StringComparison.OrdinalIgnoreCase));
+                else
+                    prefs.darkExcluded.Add(host);
+                Dirty();
+                ApplyDarkModeToActiveTab();
+                PublishPrivacyState();
+                break;
+            }
+        }
+    }
+
+    static async Task ApplyDarkModeAsync(CoreWebView2 page, bool enable, Prefs p)
+    {
+        if (!enable)
+        {
+            const string offJs = "(()=>{document.getElementById('__kleverDark')?.remove();document.documentElement.removeAttribute('data-klv-dark');if(window.__klvOrigCS!==undefined){document.documentElement.style.colorScheme=window.__klvOrigCS;delete window.__klvOrigCS;}})()";
+            try { await page.ExecuteScriptAsync(offJs); } catch { }
+            return;
+        }
+        string br = (Math.Clamp(p.darkBrightness, 70, 120) / 100.0).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+        string ct = (Math.Clamp(p.darkContrast, 70, 130) / 100.0).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+        string hue = p.darkTint == "cool" ? "188deg" : "180deg";
+        string sep = p.darkTint == "warm" ? "0.10" : "0";
+        string mediaSel = "img,picture,video,canvas,iframe,embed,object,[style*='background-image'],.emoji,svg.icon";
+        string guard = ":not(img *):not(picture *):not(video *):not(canvas *):not(iframe *):not(embed *):not(object *):not(.emoji *)";
+        string[] parts = mediaSel.Split(',');
+        string guardedSel = string.Join(",", parts.Select(s => s + guard));
+        string css =
+            $"html[data-klv-dark='1']{{filter:invert(0.92) hue-rotate({hue}) sepia({sep}) brightness({br}) contrast({ct})!important;background:#111!important;color-scheme:light!important}}" +
+            $"{guardedSel}{{filter:invert(1) hue-rotate(180deg)!important}}" +
+            "html[data-klv-dark='1'] picture>img,html[data-klv-dark='1'] [style*='background-image'] img{filter:none!important}";
+        string cssJson = JsonSerializer.Serialize(css);
+        string js =
+            "(()=>{" +
+            "const parseRgb=c=>{const m=c&&c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);if(!m)return null;const a=m[4]!==undefined?parseFloat(m[4]):1;if(a<0.15)return null;return[+m[1],+m[2],+m[3]];};" +
+            "const lum=rgb=>(0.2126*rgb[0]+0.7152*rgb[1]+0.0722*rgb[2])/255;" +
+            "const root=document.documentElement;const body=document.body;" +
+            "const meta=document.querySelector('meta[name="color-scheme"]');" +
+            "const metaDark=meta&&/\bdark\b/i.test(meta.content||'');" +
+            "const bRgb=body?parseRgb(getComputedStyle(body).backgroundColor):null;" +
+            "const hRgb=parseRgb(getComputedStyle(root).backgroundColor);" +
+            "const bg=bRgb||hRgb;" +
+            "const attrDark=/^(dark|night|black)/i.test(root.getAttribute('data-theme')||root.getAttribute('data-color-mode')||(body&&body.getAttribute('data-theme'))||'');" +
+            "const alreadyDark=(bg&&lum(bg)<0.42)||(!bg&&(metaDark||attrDark));" +
+            "if(window.__klvOrigCS===undefined)window.__klvOrigCS=root.style.colorScheme||'';" +
+            "if(alreadyDark){" +
+            "document.getElementById('__kleverDark')?.remove();" +
+            "root.removeAttribute('data-klv-dark');" +
+            "root.style.colorScheme='dark';" +
+            "return 'already-dark';" +
+            "}" +
+            "root.setAttribute('data-klv-dark','1');" +
+            "let s=document.getElementById('__kleverDark');" +
+            "if(!s){s=document.createElement('style');s.id='__kleverDark';(document.head||root).append(s);}" +
+            $"s.textContent={cssJson};" +
+            "return 'applied';" +
+            "})()";
         try { await page.ExecuteScriptAsync(js); } catch { }
     }
 

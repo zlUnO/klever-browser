@@ -180,6 +180,14 @@ sealed class Prefs
     public bool antiClipboardHijack { get; set; } = true;
     public bool autoGameMode { get; set; } = false;
     public bool darkSites { get; set; } = false;
+    public int darkBrightness { get; set; } = 96;
+    public int darkContrast { get; set; } = 98;
+    public string darkTint { get; set; } = "warm";
+    public string videoSmoothMode { get; set; } = "auto";
+    public string videoCodecPref { get; set; } = "auto";
+    public int videoMaxRes { get; set; } = 0;
+    public bool videoAutoStepDown { get; set; } = true;
+    public bool videoGpuLayer { get; set; } = true;
     public bool smartDownloads { get; set; } = false;
     public bool linkPreview { get; set; } = false;
     public bool minerGuard { get; set; } = true;

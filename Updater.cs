@@ -16,6 +16,7 @@ sealed class UpdaterConfig
     public bool autoCheck { get; set; } = true;
     public string skippedVersion { get; set; } = "";
     public string lastEtag { get; set; } = "";
+    public string lastLatestTag { get; set; } = "";
     public DateTime lastCheckedUtc { get; set; } = DateTime.MinValue;
 
     public static UpdaterConfig Load(string path)
@@ -104,7 +105,7 @@ sealed partial class Browser
         get
         {
             var v = typeof(Program).Assembly.GetName().Version;
-            return v == null ? "1.0.30" : $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
+            return v == null ? "1.0.31" : $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
         }
     }
 
@@ -129,8 +130,10 @@ sealed partial class Browser
         {
             try
             {
-                await Task.Delay(2500);
-                if (exiting || IsDisposed) return;
+                await Task.Delay(2000);
+                for (int i = 0; i < 60 && !ready && !exiting && !IsDisposed; i++)
+                    await Task.Delay(250);
+                if (exiting || IsDisposed || !ready) return;
                 await CheckForUpdatesAsync(manual: false);
             }
             catch (Exception ex) { StartupLog("updater startup check error: " + ex.GetType().Name); }
@@ -286,13 +289,6 @@ sealed partial class Browser
             PublishUpdaterState();
         }
 
-        // Short cooldown on automatic startup checks to avoid rapid-restart API spam
-        if (!manual && (DateTime.UtcNow - updaterCfg.lastCheckedUtc).TotalMinutes < 30)
-        {
-            updaterChecking = false;
-            return;
-        }
-
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
@@ -306,6 +302,13 @@ sealed partial class Browser
             {
                 updaterCfg.lastCheckedUtc = DateTime.UtcNow;
                 try { updaterCfg.Save(UpdaterFile); } catch (IOException) { }
+                // Still compare cached latest tag against current version (handles rollback or skipped reset)
+                if (TryParseReleaseVersion(updaterCfg.lastLatestTag, out var cachedVer, out var cachedNorm))
+                {
+                    TryParseReleaseVersion(CurrentAppVersion, out var curVer, out _);
+                    if (cachedVer > curVer && !string.Equals(updaterCfg.skippedVersion, cachedNorm, StringComparison.OrdinalIgnoreCase))
+                        await TryCheckViaRedirectAsync(repo, manual, cts.Token);
+                }
                 return;
             }
 
@@ -344,6 +347,8 @@ sealed partial class Browser
                 return;
             }
 
+            updaterCfg.lastLatestTag = normVer;
+            try { updaterCfg.Save(UpdaterFile); } catch (IOException) { }
             TryParseReleaseVersion(CurrentAppVersion, out var localVer, out _);
             if (remoteVer <= localVer)
             {

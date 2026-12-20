@@ -63,6 +63,7 @@ sealed partial class Browser : Form
         InitVault();
         InitUpdater();
         InitV27();
+        InitStudio();
         InitV30();
         Text = "Клевер";
         using (var icoStream = Program.Resource("clover.ico")) Icon = new Icon(icoStream);
@@ -109,14 +110,14 @@ sealed partial class Browser : Form
         const string style = "/* klever-styles */", script = "<!-- klever-code -->";
         int head = template.IndexOf(style, StringComparison.Ordinal), body = template.IndexOf(script, StringComparison.Ordinal);
         using var cssMs = new MemoryStream(128 * 1024);
-        foreach (string name in new[] { "ui", "style", "chrome", "sites", "design", "widgets", "extensions", "vpn", "features", "v10", "polish2026", "vault", "tgweb", "v27", "v30" })
+        foreach (string name in new[] { "ui", "style", "chrome", "sites", "design", "widgets", "extensions", "vpn", "features", "v10", "polish2026", "vault", "tgweb", "v27", "v30", "v31" })
         {
             using var part = Program.Resource(name + ".css");
             part.CopyTo(cssMs);
             cssMs.WriteByte(10);
         }
         using var jsMs = new MemoryStream(256 * 1024);
-        foreach (string name in new[] { "ui", "chrome", "sites", "design", "widgets", "extensions", "vpn", "features", "v10", "style", "polish2026", "vault", "v27", "v30" })
+        foreach (string name in new[] { "ui", "chrome", "sites", "design", "widgets", "extensions", "vpn", "features", "v10", "style", "polish2026", "vault", "v27", "v30", "v31" })
         {
             using var part = Program.Resource(name + ".js");
             part.CopyTo(jsMs);
@@ -153,7 +154,7 @@ sealed partial class Browser : Form
             if(checkingStartup)_=CheckStartup();
             Place();
             if (prefs.maximized || Width == Screen.FromControl(this).WorkingArea.Width) Maximize();
-            var envOptions = new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled=true, AdditionalBrowserArguments = BuildVpnBrowserArgs() + BuildDohArgs() + (prefs.webrtcProtect ? " --force-webrtc-ip-handling-policy=disable_non_proxied_udp" : "") };
+            var envOptions = new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled=true, AdditionalBrowserArguments = BuildVpnBrowserArgs() + BuildDohArgs() + BuildVideoBrowserArgs() + (prefs.webrtcProtect ? " --force-webrtc-ip-handling-policy=disable_non_proxied_udp" : "") };
             engine = await CoreWebView2Environment.CreateAsync(null, Path.Combine(profile, "WebView"), envOptions);
             if (exiting) return;
             await shell.EnsureCoreWebView2Async(engine);
@@ -314,6 +315,11 @@ sealed partial class Browser : Form
             case "v27":HandleV27(arg.Clone());break;
             case "ai":HandleAi(arg.Clone());break;
             case "v30":HandleV30(arg.Clone());break;
+            case "studio":HandleStudio(arg.Clone());break;
+            case "translate":HandleTranslate(arg.Clone());break;
+            case "smartSearch":HandleSmartSearch(arg.Clone());break;
+            case "darkMode":HandleDarkMode(arg.Clone());break;
+            case "videoPerf":HandleVideoPerf(arg.Clone());break;
             case "importCookies":BeginInvoke(PromptCookieImport);break;
             case "historyImport":BeginInvoke(()=>HandleHistoryImport(arg.Clone()));break;
             case "privacy":HandlePrivacy(arg.Clone());break;

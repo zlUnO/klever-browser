@@ -14,6 +14,7 @@ const paths={
  back:"M20 12H4M11 5 4 12 11 19",forward:"M4 12H20M13 5 20 12 13 19",
  refresh:"M20 4V10H14M20 10A8.3 8.3 0 1 0 20 15",
  qr:"M3 3H10V10H3ZM5 5V8H8V5ZM14 3H21V10H14ZM16 5V8H19V5ZM3 14H10V21H3ZM5 16V19H8V16ZM14 14H17V17H14ZM18 18H21V21H18ZM14 20H16M19 14H21",
+ translate:"M4 6H14M9 4V6M12 6C11 10 8.5 13 5 15M7 10C8.5 12 10.5 13.5 13 15M13 20L16.5 11L20 20M14.2 17H18.8",
  key:"M21 2L19 4M11.4 11.4A5.5 5.5 0 1 1 3.6 19.2A5.5 5.5 0 0 1 11.4 11.4ZM11.4 11.4L21 2M15.5 7.5L18.5 10.5",
  creditCard:"M3 6Q3 4 5 4H19Q21 4 21 6V18Q21 20 19 20H5Q3 20 3 18ZM3 10H21M7 15H11",
  userCard:"M3 6Q3 4 5 4H19Q21 4 21 6V18Q21 20 19 20H5Q3 20 3 18ZM9 11A2 2 0 1 1 9 7A2 2 0 0 1 9 11ZM5.5 16.5C5.8 14.5 7.2 13.5 9 13.5C10.8 13.5 12.2 14.5 12.5 16.5M14.5 10H18.5M14.5 14H18.5",
@@ -481,6 +482,7 @@ chrome.webview.addEventListener("message",({data:m})=>{
  if(typeof receiveUpdaterMessage==="function")receiveUpdaterMessage(m);
  if(typeof receiveV27Message==="function")receiveV27Message(m);
  if(typeof receiveV30Message==="function")receiveV30Message(m);
+ if(typeof receiveV31Message==="function")receiveV31Message(m);
  if(m.openPanel){show(m.openPanel);}
  if(m.shield){shieldState=m.shield;updateShield();if(panel==="shield")renderShield()}
  if(m.extensions)receiveExtensions(m.extensions);

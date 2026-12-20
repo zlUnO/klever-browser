@@ -170,7 +170,7 @@ sealed partial class Browser
             page.Settings.AreHostObjectsAllowed = false;
             page.Settings.IsStatusBarEnabled = true;
             ApplyVaultAutofillSettingsToTab(page);
-            page.WebMessageReceived += (_, ev) => OnVaultWebMessage(page, ev);
+            page.WebMessageReceived += (_, ev) => { OnVaultWebMessage(page, ev); OnVideoPageMessage(ev); };
             if (vaultMeta.autofill)
                 _ = page.AddScriptToExecuteOnDocumentCreatedAsync(BuildVaultContentScript())
                     .ContinueWith(t => { _ = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
@@ -187,6 +187,8 @@ sealed partial class Browser
                 _ = page.AddScriptToExecuteOnDocumentCreatedAsync(MinerGuardScript);
             if (prefs.fingerprint is { enabled: true } fp)
                 _ = page.AddScriptToExecuteOnDocumentCreatedAsync(BuildFingerprintScript(fp));
+            if (prefs.videoSmoothMode != "off" && prefs.videoCodecPref == "h264")
+                _ = page.AddScriptToExecuteOnDocumentCreatedAsync(EarlyH264Script);
 
             page.PermissionRequested += (_, e) => HandlePermissionRequested(t, e);
             page.WebResourceResponseReceived += (_, e) =>
