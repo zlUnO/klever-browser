@@ -22,7 +22,7 @@ sealed class SyncSelection
 
 sealed class SyncConfig
 {
-    public string clientId { get; set; } = "";
+    public string clientId { get; set; } = "358009520144-bv13vn38vfsl5n6r5skl1uviq5i583lp.apps.googleusercontent.com";
     public string email { get; set; } = "";
     public string refreshToken { get; set; } = "";
     public string driveFileId { get; set; } = "";
@@ -72,6 +72,8 @@ sealed partial class Browser
     void InitGoogleSync()
     {
         syncCfg = SyncConfig.Load(SyncConfigFile);
+        if (string.IsNullOrWhiteSpace(syncCfg.clientId))
+            syncCfg.clientId = "358009520144-bv13vn38vfsl5n6r5skl1uviq5i583lp.apps.googleusercontent.com";
     }
 
     void PublishSyncState(string? error = null, bool conflict = false, string? remoteTime = null)
