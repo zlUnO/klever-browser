@@ -207,6 +207,12 @@ sealed class Prefs
     public string dohMode { get; set; } = "system";
     public string dohCustom { get; set; } = "";
     public string translateLang { get; set; } = "ru";
+    public bool winterSiteTheme { get; set; } = true;
+    public int winterSiteSnow { get; set; } = 50;
+    public string winterSiteAccent { get; set; } = "cyan";
+    public bool winterSiteGarland { get; set; } = true;
+    public bool winterSiteSleigh { get; set; } = true;
+    public string winterSiteExcluded { get; set; } = "";
     public string liveWallpaperPath { get; set; } = "";
     public List<string> allowedSites { get; set; } = [];
     public List<string> darkExcluded { get; set; } = [];

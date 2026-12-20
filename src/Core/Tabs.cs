@@ -84,6 +84,7 @@ sealed partial class Browser
         t.CanDrop = false;
         _ = ExtractAndSendAdaptivePaletteAsync(t);
         _ = ApplyWinterSiteThemeAsync(t);
+        _ = ApplySiteAnimationsAsync(t);
         if (t.View != null)
         {
             Place();
@@ -289,7 +290,7 @@ sealed partial class Browser
             page.NavigationCompleted += (_, e) =>
             {
                 t.Busy = false;
-                if (e.IsSuccess && selected == t) { _ = ExtractAndSendAdaptivePaletteAsync(t, true); _ = ApplyWinterSiteThemeAsync(t); }
+                if (e.IsSuccess && selected == t) { _ = ExtractAndSendAdaptivePaletteAsync(t, true); _ = ApplyWinterSiteThemeAsync(t); _ = ApplySiteAnimationsAsync(t); }
                 if (!e.IsSuccess && prefs.httpsUpgrade && t.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) &&
                     Uri.TryCreate(t.Url, UriKind.Absolute, out var fu) && !httpsFallbackHosts.Contains(fu.Host) &&
                     e.WebErrorStatus is CoreWebView2WebErrorStatus.CertificateCommonNameIsIncorrect or CoreWebView2WebErrorStatus.CertificateExpired or CoreWebView2WebErrorStatus.ConnectionReset or CoreWebView2WebErrorStatus.CannotConnect)

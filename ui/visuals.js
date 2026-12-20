@@ -187,7 +187,29 @@
    `<label><input type="checkbox" data-anim-k="${k}"${ac[k]?" checked":""}><span>${lbl}</span></label>`
   ).join("") +
   `<label><input type="checkbox" id="visWinterSound"${wSound?" checked":""}><span>Зимние звуки (тихо)</span></label><label><input type="checkbox" id="visWinterSites"${localStorage.getItem("klever.winterSites")!=="0"?" checked":""}><span>Зимняя тёмная тема сайтов</span></label>` +
-  `<label class="visField" style="grid-column:1/-1;margin-top:4px">Интенсивность снега: <b id="visSnowVal">${ac.snowIntensity}%</b>
+  `<label><input type="checkbox" id="visWinterGarland"${localStorage.getItem("klever.winterGarland")!=="0"?" checked":""}><span>Сайт: гирлянда и морозные углы</span></label>` +
+  `<label><input type="checkbox" id="visWinterSleigh"${localStorage.getItem("klever.winterSleigh")!=="0"?" checked":""}><span>Сайт: пролёт саней Санты</span></label>` +
+  `<label class="visField" style="grid-column:1/-1;margin-top:4px">Сайт: сила снега
+    <select id="visSiteSnow" style="margin-left:8px">
+      <option value="0"${(localStorage.getItem("klever.winterSiteSnow")||"50")==="0"?" selected":""}>Выкл (0)</option>
+      <option value="25"${(localStorage.getItem("klever.winterSiteSnow")||"50")==="25"?" selected":""}>Лёгкий (25)</option>
+      <option value="50"${(localStorage.getItem("klever.winterSiteSnow")||"50")==="50"?" selected":""}>Средний (50)</option>
+      <option value="90"${(localStorage.getItem("klever.winterSiteSnow")||"50")==="90"?" selected":""}>Метель (90)</option>
+    </select>
+   </label>` +
+  `<label class="visField" style="grid-column:1/-1;margin-top:4px">Сайт: новогодний акцент
+    <select id="visSiteAccent" style="margin-left:8px">
+      <option value="cyan"${(localStorage.getItem("klever.winterSiteAccent")||"cyan")==="cyan"?" selected":""}>Арктика (Cyan)</option>
+      <option value="gold"${(localStorage.getItem("klever.winterSiteAccent")||"cyan")==="gold"?" selected":""}>Золотая гирлянда (Gold)</option>
+      <option value="emerald"${(localStorage.getItem("klever.winterSiteAccent")||"cyan")==="emerald"?" selected":""}>Еловый (Emerald)</option>
+      <option value="rose"${(localStorage.getItem("klever.winterSiteAccent")||"cyan")==="rose"?" selected":""}>Клюква (Candy Rose)</option>
+    </select>
+   </label>` +
+  `<div style="grid-column:1/-1;display:flex;gap:8px;align-items:center;margin-top:4px;flex-wrap:wrap">
+     <button type="button" id="visSiteExcludeBtn" style="padding:5px 10px;border-radius:8px;cursor:pointer">Отключить зимний вид на этом сайте</button>
+     <span id="visSiteExcludeList" style="font-size:11px;opacity:0.75"></span>
+   </div>` +
+  `<label class="visField" style="grid-column:1/-1;margin-top:4px">Интенсивность снега (Новая вкладка): <b id="visSnowVal">${ac.snowIntensity}%</b>
     <input type="range" min="10" max="100" step="5" id="visSnowRange" value="${ac.snowIntensity}">
    </label>`;
  }
@@ -203,13 +225,25 @@
  obs.observe(document.body, { childList: true, subtree: true });
  document.addEventListener("change", e => {
   const k = e.target.dataset?.animK;
-  if(k && window.kleverAnim){ window.kleverAnim.setConfig({ [k]: e.target.checked }); return; }
+  if(k && window.kleverAnim){ window.kleverAnim.setConfig({ [k]: e.target.checked }); if(typeof send === "function") send("siteAnim", window.kleverAnim.getConfig()); return; }
   if(e.target.id === "visWinterSound"){
    localStorage.setItem("klever.winterSound", e.target.checked ? "1" : "0");
    window.kleverWinter?.setSound?.(e.target.checked);
   }else if(e.target.id === "visWinterSites"){
    localStorage.setItem("klever.winterSites", e.target.checked ? "1" : "0");
    if(typeof send === "function") send("winterSiteTheme", { enabled: e.target.checked });
+  }else if(e.target.id === "visWinterGarland"){
+   localStorage.setItem("klever.winterGarland", e.target.checked ? "1" : "0");
+   if(typeof send === "function") send("winterSiteTheme", { garland: e.target.checked });
+  }else if(e.target.id === "visWinterSleigh"){
+   localStorage.setItem("klever.winterSleigh", e.target.checked ? "1" : "0");
+   if(typeof send === "function") send("winterSiteTheme", { sleigh: e.target.checked });
+  }else if(e.target.id === "visSiteSnow"){
+   localStorage.setItem("klever.winterSiteSnow", e.target.value);
+   if(typeof send === "function") send("winterSiteTheme", { snow: Number(e.target.value) });
+  }else if(e.target.id === "visSiteAccent"){
+   localStorage.setItem("klever.winterSiteAccent", e.target.value);
+   if(typeof send === "function") send("winterSiteTheme", { accent: e.target.value });
   }
  });
  document.addEventListener("input", e => {
@@ -220,6 +254,12 @@
    window.kleverAnim?.setConfig?.({ snowIntensity: v });
   }
  });
+ document.addEventListener("click", e => {
+  if(e.target && e.target.id === "visSiteExcludeBtn"){
+   if(typeof send === "function") send("winterSiteTheme", { toggleCurrentHost: true });
+  }
+ });
+ if(window.kleverAnim && typeof send === "function"){ try{ send("siteAnim", window.kleverAnim.getConfig()); }catch{} }
  if(localStorage.getItem("klever.winterSound") === "1"){
   window.kleverWinter?.setSound?.(true);
  }

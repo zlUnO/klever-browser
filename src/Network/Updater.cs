@@ -58,7 +58,9 @@ sealed record ReleaseInfo(
     string assetUrl,
     long assetSize,
     string expectedSha256,
-    string sumsUrl
+    string sumsUrl,
+    string deltaUrl = "",
+    long deltaSize = 0
 );
 
 sealed partial class Browser
@@ -364,9 +366,10 @@ sealed partial class Browser
                 return;
             }
 
-            // Pick best Windows x64 asset (.exe or .zip)
-            string assetName = "", assetUrl = "", expectedSha = "", sumsUrl = "";
-            long assetSize = 0;
+            // Pick best Windows x64 asset (.exe or .zip) and matching binary delta patch if present
+            string assetName = "", assetUrl = "", expectedSha = "", sumsUrl = "", deltaUrl = "";
+            long assetSize = 0, deltaSize = 0;
+            string expectedDeltaName = $"klever-delta-{NormalizeSemVer3(CurrentAppVersion)}-to-{NormalizeSemVer3(normVer)}.bin";
             int bestScore = -1;
             if (root.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
             {
@@ -383,6 +386,13 @@ sealed partial class Browser
                         an.Equals("checksums.txt", StringComparison.OrdinalIgnoreCase))
                     {
                         sumsUrl = au;
+                        continue;
+                    }
+
+                    if (an.Equals(expectedDeltaName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        deltaUrl = au;
+                        deltaSize = sz;
                         continue;
                     }
 
@@ -410,7 +420,7 @@ sealed partial class Browser
             string relBody = root.TryGetProperty("body", out var rb) ? rb.GetString() ?? "" : "";
             string htmlUrl = root.TryGetProperty("html_url", out var hu) ? hu.GetString() ?? "" : "";
 
-            availableRelease = new ReleaseInfo(tag, normVer, relName, relBody, htmlUrl, assetName, assetUrl, assetSize, expectedSha, sumsUrl);
+            availableRelease = new ReleaseInfo(tag, normVer, relName, relBody, htmlUrl, assetName, assetUrl, assetSize, expectedSha, sumsUrl, deltaUrl, deltaSize);
             updaterStatus = $"Доступна версия v{normVer}.";
             updaterStatusKind = "available";
 
@@ -667,6 +677,111 @@ sealed partial class Browser
 
         try
         {
+            } // end if (!usedDelta)
+
+            string newExePath = "";
+            bool usedDelta = false;
+
+            // --- Delta-first fast path: klever-delta-{cur}-to-{next}.bin ---
+            string curVer3 = NormalizeSemVer3(CurrentAppVersion);
+            string nextVer3 = NormalizeSemVer3(rel.version);
+            string deltaName = $"klever-delta-{curVer3}-to-{nextVer3}.bin";
+            string deltaPath = Path.Combine(tempDir, deltaName);
+            string patchedExePath = Path.Combine(tempDir, "Klever.new.exe");
+
+            var deltaCandidates = new List<string>();
+            if (!string.IsNullOrEmpty(rel.deltaUrl) && IsAllowedHttpsDownload(rel.deltaUrl))
+                deltaCandidates.Add(rel.deltaUrl);
+            string cleanRepo = updaterCfg.repo.Trim();
+            if (IsValidRepo(cleanRepo))
+            {
+                string directTagUrl = $"https://github.com/{cleanRepo}/releases/download/v{nextVer3}/{deltaName}";
+                if (IsAllowedHttpsDownload(directTagUrl) && !deltaCandidates.Contains(directTagUrl, StringComparer.OrdinalIgnoreCase))
+                    deltaCandidates.Add(directTagUrl);
+            }
+
+            if (deltaCandidates.Count == 0)
+            {
+                LogUpdate($"fallback->full: no valid delta URL for {deltaName} (repo={cleanRepo})");
+            }
+            else
+            {
+                string? lastDeltaReason = null;
+                foreach (var dUrl in deltaCandidates)
+                {
+                    try
+                    {
+                        using var dResp = await sharedUpdaterHttp.GetAsync(dUrl, HttpCompletionOption.ResponseHeadersRead, ct);
+                        if (!dResp.IsSuccessStatusCode)
+                        {
+                            lastDeltaReason = $"delta HTTP {(int)dResp.StatusCode} ({deltaName})";
+                            continue;
+                        }
+
+                        long dTotal = dResp.Content.Headers.ContentLength ?? rel.deltaSize;
+                        long dReceived = 0;
+                        await using (var dNet = await dResp.Content.ReadAsStreamAsync(ct))
+                        await using (var dFs = File.Create(deltaPath))
+                        {
+                            byte[] dBuf = new byte[32 * 1024];
+                            int dn;
+                            while ((dn = await dNet.ReadAsync(dBuf, ct)) > 0)
+                            {
+                                await dFs.WriteAsync(dBuf.AsMemory(0, dn), ct);
+                                dReceived += dn;
+                            }
+                        }
+
+                        if (dReceived <= 0)
+                        {
+                            lastDeltaReason = $"delta empty ({deltaName})";
+                            continue;
+                        }
+
+                        string patchLabel = FormatPatchSize(dReceived);
+                        updaterStatus = $"Применение дельта-патча ({patchLabel})…";
+                        PublishUpdaterState(openModal: true);
+                        Send(new
+                        {
+                            updateProgress = new
+                            {
+                                percent = 100,
+                                downloadedMb = Math.Round(dReceived / 1048576.0, 3),
+                                totalMb = Math.Round(Math.Max(dTotal, dReceived) / 1048576.0, 3),
+                                isDelta = true,
+                                patchLabel
+                            }
+                        });
+
+                        var patchRes = await Task.Run(() => ApplyDeltaPatchToNewExe(currentExe, deltaPath, patchedExePath), ct);
+                        if (patchRes.Ok && File.Exists(patchedExePath))
+                        {
+                            newExePath = patchedExePath;
+                            usedDelta = true;
+                            LogUpdate($"delta OK: {deltaName} ({patchLabel}) applied {curVer3}->{nextVer3}");
+                            updaterStatus = $"Дельта-патч ({patchLabel}) применён. Перезапуск…";
+                            PublishUpdaterState(openModal: true);
+                            break;
+                        }
+                        else
+                        {
+                            lastDeltaReason = $"ApplyPatch failed ({patchRes.Message})";
+                            try { if (File.Exists(patchedExePath)) File.Delete(patchedExePath); } catch { }
+                        }
+                    }
+                    catch (OperationCanceledException) { throw; }
+                    catch (Exception dex)
+                    {
+                        lastDeltaReason = $"delta error ({dex.GetType().Name}: {dex.Message})";
+                    }
+                }
+
+                if (!usedDelta && lastDeltaReason != null)
+                    LogUpdate($"fallback->full: {lastDeltaReason}");
+            }
+
+            if (!usedDelta)
+            {
             // Fetch optional SHA256SUMS.txt if release API didn't include asset digest
             string expectedHash = rel.expectedSha256;
             if (expectedHash.Length == 0 && rel.sumsUrl.Length > 0 && IsAllowedHttpsDownload(rel.sumsUrl))
@@ -744,7 +859,7 @@ sealed partial class Browser
             }
 
             // Extract .exe if downloaded asset is a .zip
-            string newExePath = dlPath;
+            newExePath = dlPath;
             if (dlPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
             {
                 updaterStatus = "Распаковка обновления…";
@@ -861,20 +976,62 @@ rmdir /s /q "{tempDir.Replace("\"", "")}" >NUL 2>&1
 
 sealed partial class Browser
 {
-    // Checks a release assets array for an optional lightweight klever-ui-patch.zip delta patch.
-    static bool TryFindDeltaPatchAsset(System.Text.Json.JsonElement releaseRoot, out string url)
+    static string NormalizeSemVer3(string? raw)
+    {
+        if (TryParseReleaseVersion(raw, out var ver, out _))
+            return $"{ver.Major}.{Math.Max(0, ver.Minor)}.{Math.Max(0, ver.Build)}";
+        if (string.IsNullOrWhiteSpace(raw)) return "0.0.0";
+        string s = raw.Trim().TrimStart('v', 'V');
+        int cut = s.IndexOfAny(['-', '+']);
+        if (cut >= 0) s = s[..cut];
+        return s;
+    }
+
+    static string FormatPatchSize(long bytes)
+    {
+        if (bytes < 1024) return $"{bytes} Б";
+        if (bytes < 1024 * 1024) return $"{bytes / 1024.0:F1} КБ";
+        return $"{bytes / 1048576.0:F2} МБ";
+    }
+
+    void LogUpdate(string line)
+    {
+        try
+        {
+            Directory.CreateDirectory(profile);
+            string logPath = Path.Combine(profile, "update.log");
+            File.AppendAllText(logPath, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}  {line}{Environment.NewLine}", new UTF8Encoding(false));
+        }
+        catch { }
+    }
+
+    // Checks a release assets array for a binary delta patch (klever-delta-{cur}-to-{next}.bin) or legacy klever-ui-patch.zip.
+    static bool TryFindDeltaPatchAsset(System.Text.Json.JsonElement releaseRoot, out string url, string? currentVersion = null, string? targetVersion = null)
     {
         url = "";
         if (!releaseRoot.TryGetProperty("assets", out var assets) || assets.ValueKind != System.Text.Json.JsonValueKind.Array)
             return false;
+        string? exactName = (!string.IsNullOrWhiteSpace(currentVersion) && !string.IsNullOrWhiteSpace(targetVersion))
+            ? $"klever-delta-{NormalizeSemVer3(currentVersion)}-to-{NormalizeSemVer3(targetVersion)}.bin"
+            : null;
+        string fallbackUrl = "";
         foreach (var a in assets.EnumerateArray())
         {
             string name = a.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
-            if (name.Equals("klever-ui-patch.zip", StringComparison.OrdinalIgnoreCase))
+            string au = a.TryGetProperty("browser_download_url", out var u) ? u.GetString() ?? "" : "";
+            if (au.Length == 0) continue;
+            if (exactName != null && name.Equals(exactName, StringComparison.OrdinalIgnoreCase))
             {
-                url = a.TryGetProperty("browser_download_url", out var u) ? u.GetString() ?? "" : "";
-                return url.Length > 0;
+                url = au;
+                return true;
             }
+            if (fallbackUrl.Length == 0 && name.Equals("klever-ui-patch.zip", StringComparison.OrdinalIgnoreCase))
+                fallbackUrl = au;
+        }
+        if (fallbackUrl.Length > 0)
+        {
+            url = fallbackUrl;
+            return true;
         }
         return false;
     }

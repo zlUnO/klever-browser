@@ -14,6 +14,11 @@ sealed partial class Browser
     bool adaptiveThemeEnabled;
     bool winterThemeActive;
     bool winterSiteThemeEnabled = true;
+    bool siteAnimMaster = true;
+    bool siteAnimLeaf = true;
+    bool siteAnimErase = true;
+    bool siteAnimRipple = true;
+    bool siteAnimIce = true;
     long adaptiveSeq;
 
     void InitAdaptiveTheme()
@@ -21,6 +26,7 @@ sealed partial class Browser
         int ti = prefs.Number("theme", 0);
         adaptiveThemeEnabled = ti == 9;
         winterThemeActive = ti == 10;
+        winterSiteThemeEnabled = prefs.winterSiteTheme;
     }
 
     void ApplyDwmCaptionTint(string? hexColor)
@@ -256,12 +262,107 @@ sealed partial class Browser
         return new AdaptivePalette(bg, surface, border, accent, accent2, glow);
     }
 
+    static (string accent, string hover, string border, string glow, string thumb) GetWinterAccentPalette(string? preset) =>
+        (preset ?? "cyan").ToLowerInvariant() switch
+        {
+            "gold" => ("#ffd875", "#ffe8a8", "rgba(255, 216, 117, 0.20)", "rgba(255, 216, 117, 0.14)", "rgba(255, 216, 117, 0.32)"),
+            "emerald" => ("#63e6be", "#9ff2d8", "rgba(99, 230, 190, 0.18)", "rgba(99, 230, 190, 0.13)", "rgba(99, 230, 190, 0.30)"),
+            "rose" => ("#ff8fb1", "#ffb8ce", "rgba(255, 143, 177, 0.18)", "rgba(255, 143, 177, 0.13)", "rgba(255, 143, 177, 0.30)"),
+            _ => ("#7ce2ff", "#a6f0ff", "rgba(138, 232, 255, 0.16)", "rgba(138, 232, 255, 0.12)", "rgba(124, 226, 255, 0.28)")
+        };
+
+    HashSet<string> GetWinterExcludedHosts()
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var raw in (prefs.winterSiteExcluded ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            if (raw.Length > 0) set.Add(raw.ToLowerInvariant());
+        return set;
+    }
+
+    void SaveWinterExcludedHosts(HashSet<string> set)
+    {
+        prefs.winterSiteExcluded = string.Join(",", set.OrderBy(x => x, StringComparer.OrdinalIgnoreCase));
+    }
+
+    void PublishWinterSiteState()
+    {
+        string currentHost = "";
+        if (selected != null && Web(selected.Url) && Uri.TryCreate(selected.Url, UriKind.Absolute, out var u))
+            currentHost = u.Host.ToLowerInvariant();
+        var excluded = GetWinterExcludedHosts();
+        Send(new
+        {
+            winterSiteState = new
+            {
+                active = winterThemeActive,
+                enabled = prefs.winterSiteTheme,
+                snow = Math.Clamp(prefs.winterSiteSnow, 0, 100),
+                accent = string.IsNullOrWhiteSpace(prefs.winterSiteAccent) ? "cyan" : prefs.winterSiteAccent,
+                garland = prefs.winterSiteGarland,
+                sleigh = prefs.winterSiteSleigh,
+                excluded = excluded.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray(),
+                currentHost,
+                currentExcluded = currentHost.Length > 0 && excluded.Contains(currentHost)
+            }
+        });
+    }
+
     void HandleWinterSiteTheme(JsonElement arg)
     {
+        bool dirty = false;
         if (arg.TryGetProperty("active", out var act) && act.ValueKind is JsonValueKind.True or JsonValueKind.False)
             winterThemeActive = act.GetBoolean();
         if (arg.TryGetProperty("enabled", out var en) && en.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        {
             winterSiteThemeEnabled = en.GetBoolean();
+            prefs.winterSiteTheme = winterSiteThemeEnabled;
+            dirty = true;
+        }
+        if (arg.TryGetProperty("snow", out var sn) && sn.TryGetInt32(out int sv))
+        {
+            prefs.winterSiteSnow = sv <= 0 ? 0 : Math.Clamp(sv, 0, 100);
+            dirty = true;
+        }
+        if (arg.TryGetProperty("accent", out var ac) && ac.ValueKind == JsonValueKind.String)
+        {
+            string av = (ac.GetString() ?? "cyan").Trim().ToLowerInvariant();
+            if (av is "cyan" or "gold" or "emerald" or "rose") { prefs.winterSiteAccent = av; dirty = true; }
+        }
+        if (arg.TryGetProperty("garland", out var gl) && gl.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        {
+            prefs.winterSiteGarland = gl.GetBoolean();
+            dirty = true;
+        }
+        if (arg.TryGetProperty("sleigh", out var sl) && sl.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        {
+            prefs.winterSiteSleigh = sl.GetBoolean();
+            dirty = true;
+        }
+        if (arg.TryGetProperty("toggleCurrentHost", out var th) && th.ValueKind == JsonValueKind.True)
+        {
+            if (selected != null && Web(selected.Url) && Uri.TryCreate(selected.Url, UriKind.Absolute, out var u))
+            {
+                string host = u.Host.ToLowerInvariant();
+                var set = GetWinterExcludedHosts();
+                if (!set.Remove(host)) set.Add(host);
+                SaveWinterExcludedHosts(set);
+                dirty = true;
+            }
+        }
+        if (arg.TryGetProperty("removeHost", out var rh) && rh.ValueKind == JsonValueKind.String)
+        {
+            string host = (rh.GetString() ?? "").Trim().ToLowerInvariant();
+            if (host.Length > 0)
+            {
+                var set = GetWinterExcludedHosts();
+                if (set.Remove(host)) { SaveWinterExcludedHosts(set); dirty = true; }
+            }
+        }
+        if (dirty && ready && !incognitoMode && !secondaryWindow)
+        {
+            try { Save(); } catch { }
+        }
+        PublishWinterSiteState();
         if (selected != null)
             _ = ApplyWinterSiteThemeAsync(selected);
     }
@@ -271,14 +372,16 @@ sealed partial class Browser
         if (exiting || IsDisposed || tab == null || tab.View?.CoreWebView2 is not { } page) return;
         if (!Web(tab.Url) || tab.Url.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) return;
 
-        bool enable = winterThemeActive && winterSiteThemeEnabled;
+        string host = Uri.TryCreate(tab.Url, UriKind.Absolute, out var uri) ? uri.Host.ToLowerInvariant() : "";
+        bool excludedHost = host.Length > 0 && GetWinterExcludedHosts().Contains(host);
+        bool enable = winterThemeActive && prefs.winterSiteTheme && !excludedHost;
         if (!enable)
         {
             const string removeJs = """
             (() => {
               try {
                 if (window.__klvWinterCleanup) { window.__klvWinterCleanup(); window.__klvWinterCleanup = null; }
-                for (const id of ['klv-winter-site','klv-winter-specks','klv-winter-snow','klv-winter-glow','klv-winter-sleigh']) {
+                for (const id of ['klv-winter-site','klv-winter-specks','klv-winter-snow','klv-winter-glow','klv-winter-sleigh','klv-winter-corners']) {
                   document.getElementById(id)?.remove();
                 }
               } catch {}
@@ -288,85 +391,155 @@ sealed partial class Browser
             return;
         }
 
-        const string injectJs = """
+        var pal = GetWinterAccentPalette(prefs.winterSiteAccent);
+        int snowLevel = Math.Clamp(prefs.winterSiteSnow, 0, 100);
+        int flakeCount = snowLevel <= 0 ? 0 : Math.Clamp((int)Math.Round(snowLevel * 0.62), 10, 62);
+        bool showGarland = prefs.winterSiteGarland;
+        bool showSleigh = prefs.winterSiteSleigh;
+
+        string cfgJson = JsonSerializer.Serialize(new
+        {
+            accent = pal.accent,
+            hover = pal.hover,
+            border = pal.border,
+            glow = pal.glow,
+            thumb = pal.thumb,
+            snowLevel,
+            flakeCount,
+            garland = showGarland,
+            sleigh = showSleigh
+        });
+
+        string injectJs = $$"""
         (() => {
           try {
-            if (!document.getElementById('klv-winter-site')) {
-              const st = document.createElement('style');
+            const cfg = {{cfgJson}};
+            if (window.__klvWinterCleanup) { window.__klvWinterCleanup(); window.__klvWinterCleanup = null; }
+            for (const id of ['klv-winter-specks','klv-winter-snow','klv-winter-glow','klv-winter-sleigh','klv-winter-corners']) {
+              document.getElementById(id)?.remove();
+            }
+
+            let st = document.getElementById('klv-winter-site');
+            if (!st) {
+              st = document.createElement('style');
               st.id = 'klv-winter-site';
-              st.textContent = `
-                html, body { background-color: #0b1424 !important; color: #eef6ff !important; }
-                header, nav, [role="banner"], [role="navigation"] {
-                  background-color: rgba(11, 20, 36, 0.86) !important;
-                  backdrop-filter: none !important;
-                  border-color: rgba(138, 232, 255, 0.16) !important;
-                }
-                main, article, section, aside, footer, .card, [role="main"] {
-                  background-color: #101d32 !important;
-                  border-color: rgba(138, 232, 255, 0.16) !important;
-                }
-                input, textarea, select, button {
-                  background-color: #162640 !important;
-                  color: #eef6ff !important;
-                  border-color: rgba(138, 232, 255, 0.22) !important;
-                }
-                p, span, li, td, th, label, h1, h2, h3, h4, h5, h6 { color: #eef6ff !important; }
-                small, time, .muted, figcaption { color: #a9c3e0 !important; }
-                a, a:visited { color: #7ce2ff !important; }
-                a:hover { color: #a6f0ff !important; }
-                img, video, canvas, svg, picture { filter: none !important; background-color: transparent !important; }
-                ::-webkit-scrollbar { width: 10px; height: 10px; }
-                ::-webkit-scrollbar-track { background: #0b1424; }
-                ::-webkit-scrollbar-thumb { background: rgba(124, 226, 255, 0.28); border-radius: 999px; border: 2px solid #0b1424; }
-                @keyframes klvSiteSleigh { 0%{transform:translateX(-160px);opacity:0} 10%{opacity:0.45} 90%{opacity:0.4} 100%{transform:translateX(calc(100vw + 180px));opacity:0} }
-              `;
               (document.head || document.documentElement).appendChild(st);
             }
+            st.textContent = `
+              html, body { background-color: #0b1424 !important; color: #eef6ff !important; }
+              header, nav, [role="banner"], [role="navigation"] {
+                background-color: rgba(11, 20, 36, 0.90) !important;
+                backdrop-filter: none !important;
+                border-color: ${cfg.border} !important;
+                box-shadow: inset 0 2px 0 rgba(244,249,255,0.42), 0 1px 0 rgba(124,226,255,0.16) !important;
+              }
+              main, article, section, aside, footer, .card, [role="main"] {
+                background-color: #101d32 !important;
+                border-color: ${cfg.border} !important;
+              }
+              article, .card {
+                box-shadow: inset 0 2px 0 rgba(244,249,255,0.48), 0 6px 20px rgba(3,8,18,0.28) !important;
+              }
+              button, [role="button"], input[type="submit"], input[type="button"] {
+                background-color: #162640 !important;
+                color: #eef6ff !important;
+                border-color: ${cfg.border} !important;
+                box-shadow: inset 0 2px 0 rgba(244,249,255,0.75), 0 0 0 1px rgba(124,226,255,0.14) !important;
+              }
+              button:hover, [role="button"]:hover {
+                border-color: rgba(255,216,117,0.55) !important;
+                box-shadow: inset 0 2px 0 rgba(255,250,235,0.88), 0 0 10px rgba(255,216,117,0.24) !important;
+              }
+              input, textarea, select {
+                background-color: #162640 !important;
+                color: #eef6ff !important;
+                border-color: ${cfg.border} !important;
+                box-shadow: inset 0 2px 0 rgba(244,249,255,0.32) !important;
+              }
+              input:focus, textarea:focus, select:focus {
+                outline: none !important;
+                border-color: ${cfg.accent} !important;
+                box-shadow: inset 0 2px 0 rgba(244,249,255,0.65), 0 0 0 2px rgba(124,226,255,0.28) !important;
+              }
+              p, span, li, td, th, label { color: #eef6ff !important; }
+              h1, h2, h3, h4, h5, h6 {
+                color: #f4faff !important;
+                text-shadow: 0 1px 10px rgba(124,226,255,0.16) !important;
+              }
+              small, time, .muted, figcaption { color: #a9c3e0 !important; }
+              a, a:visited { color: ${cfg.accent} !important; }
+              a:hover, a:focus-visible { color: #ffd875 !important; text-shadow: 0 0 8px rgba(255,216,117,0.32) !important; }
+              pre, code, .monaco-editor, .cm-editor { box-shadow: none !important; text-shadow: none !important; }
+              img, video, canvas, svg, picture { filter: none !important; background-color: transparent !important; }
+              ::-webkit-scrollbar { width: 10px; height: 10px; }
+              ::-webkit-scrollbar-track { background: #0b1424; }
+              ::-webkit-scrollbar-thumb { background: ${cfg.thumb}; border-radius: 999px; border: 2px solid #0b1424; }
+              @keyframes klvSiteSleigh { 0%{transform:translateX(-160px);opacity:0} 10%{opacity:0.52} 88%{opacity:0.46} 100%{transform:translateX(calc(100vw + 180px));opacity:0} }
+            `;
 
-            const __isHuge = document.getElementsByTagName('*').length > 3500 || !!document.querySelector('pre code, .monaco-editor, .cm-editor');
-            if (__isHuge || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-            if (!document.getElementById('klv-winter-glow')) {
+            // Sleek 12px thin top-edge arctic glow + mini garland dots + subtle icy corners
+            if (cfg.garland) {
               const g = document.createElement('div');
               g.id = 'klv-winter-glow';
-              g.style.cssText = 'position:fixed;left:0;right:0;top:0;height:14px;pointer-events:none;z-index:2147483638;background:linear-gradient(180deg,rgba(138,232,255,0.12) 0%,transparent 100%);';
+              g.style.cssText = `position:fixed;left:0;right:0;top:0;height:12px;pointer-events:none;z-index:2147483638;background:linear-gradient(180deg,${cfg.glow} 0%,transparent 100%);display:flex;justify-content:space-around;align-items:flex-start;padding-top:2px;`;
+              const bulbs = ['#7ce2ff','#ffd875','#ff8fb1','#63e6be'];
+              let h = '';
+              for (let i = 0; i < 18; i++) {
+                const c = bulbs[i % bulbs.length];
+                h += `<span style="width:4px;height:4px;border-radius:50%;background:${c};opacity:0.65;display:inline-block;"></span>`;
+              }
+              g.innerHTML = h;
               document.documentElement.appendChild(g);
+
+              const co = document.createElement('div');
+              co.id = 'klv-winter-corners';
+              co.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483637;';
+              co.innerHTML = `<svg width="46" height="46" viewBox="0 0 46 46" style="position:absolute;top:0;left:0;opacity:0.32"><path d="M2 2 L30 2 M2 2 L2 30 M2 2 L20 20 M14 2 L14 9 M2 14 L9 14" stroke="${cfg.accent}" stroke-width="1.2" fill="none"/></svg>` +
+                             `<svg width="46" height="46" viewBox="0 0 46 46" style="position:absolute;top:0;right:0;transform:scaleX(-1);opacity:0.32"><path d="M2 2 L30 2 M2 2 L2 30 M2 2 L20 20 M14 2 L14 9 M2 14 L9 14" stroke="${cfg.accent}" stroke-width="1.2" fill="none"/></svg>`;
+              document.documentElement.appendChild(co);
             }
 
-            if (!document.getElementById('klv-winter-sleigh')) {
+            // Distant Santa sleigh silhouette gliding near the top edge
+            if (cfg.sleigh) {
               const sl = document.createElement('div');
               sl.id = 'klv-winter-sleigh';
-              sl.style.cssText = 'position:fixed;top:6px;left:0;width:96px;height:22px;pointer-events:none;z-index:2147483639;opacity:0;animation:klvSiteSleigh 14s linear 8s infinite;';
-              sl.innerHTML = '<svg viewBox="0 0 120 28" width="96" height="22"><g fill="rgba(235,247,255,0.75)"><ellipse cx="22" cy="18" rx="10" ry="4"/><rect x="10" y="21" width="24" height="2" rx="1"/><circle cx="20" cy="11" r="3"/><line x1="32" y1="17" x2="72" y2="15" stroke="rgba(255,216,117,0.5)" stroke-width="0.8"/><ellipse cx="66" cy="15" rx="7" ry="3"/><circle cx="74" cy="11" r="2"/><ellipse cx="88" cy="14" rx="7" ry="3"/><circle cx="96" cy="10" r="2"/></g></svg>';
+              sl.style.cssText = 'position:fixed;top:6px;left:0;width:96px;height:22px;pointer-events:none;z-index:2147483639;opacity:0;animation:klvSiteSleigh 16s linear 7s infinite;';
+              sl.innerHTML = '<svg viewBox="0 0 120 28" width="96" height="22"><g fill="rgba(235,247,255,0.78)"><ellipse cx="22" cy="18" rx="10" ry="4"/><rect x="10" y="21" width="24" height="2" rx="1"/><circle cx="20" cy="11" r="3"/><line x1="32" y1="17" x2="72" y2="15" stroke="rgba(255,216,117,0.55)" stroke-width="0.9"/><ellipse cx="66" cy="15" rx="7" ry="3"/><circle cx="74" cy="11" r="2"/><ellipse cx="88" cy="14" rx="7" ry="3"/><circle cx="96" cy="10" r="2"/></g></svg>';
               document.documentElement.appendChild(sl);
             }
 
-            if (!document.getElementById('klv-winter-snow')) {
+            // Drifting snowfall overlay + passive click snowflakes (skipped if snowLevel=0 or huge code editor)
+            const isHugeCode = document.getElementsByTagName('*').length > 4500 && !!document.querySelector('.monaco-editor, .cm-editor');
+            if (cfg.flakeCount > 0 && !isHugeCode) {
               const cv = document.createElement('canvas');
               cv.id = 'klv-winter-snow';
               cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483640;';
               document.documentElement.appendChild(cv);
               const ctx = cv.getContext('2d');
-              let raf = 0, alive = true;
+              let raf = 0, alive = true, timer = 0;
               const resize = () => { cv.width = window.innerWidth; cv.height = window.innerHeight; };
               resize();
               window.addEventListener('resize', resize, { passive: true });
-              const flakes = Array.from({ length: 28 }, () => ({
+              const speedMul = 0.65 + (cfg.snowLevel / 100) * 0.7;
+              const flakes = Array.from({ length: cfg.flakeCount }, () => ({
                 x: Math.random() * cv.width, y: Math.random() * cv.height,
-                r: 1 + Math.random() * 1.8, vy: 0.35 + Math.random() * 0.7,
-                vx: (Math.random() - 0.5) * 0.25, a: 0.22 + Math.random() * 0.32
+                r: 0.9 + Math.random() * 1.9, vy: (0.32 + Math.random() * 0.72) * speedMul,
+                vx: (Math.random() - 0.5) * 0.28, a: 0.20 + Math.random() * 0.34
               }));
               const bursts = [];
               const onDown = e => {
-                if (!e.target?.closest?.('a,button,[role="button"]')) return;
+                if (document.hidden || !e.target?.closest?.('a,button,[role="button"]')) return;
                 for (let i = 0; i < 3; i++) {
                   bursts.push({ x: e.clientX, y: e.clientY, vx: (Math.random()-0.5)*2, vy: -1-Math.random(), r: 1.5+Math.random(), t: 0 });
                 }
+                if (bursts.length > 36) bursts.splice(0, bursts.length - 36);
               };
               document.addEventListener('pointerdown', onDown, { passive: true });
               const loop = () => {
                 if (!alive) return;
-                if (document.hidden) { raf = setTimeout(() => { if (alive) raf = requestAnimationFrame(loop); }, 500); return; }
+                if (document.hidden) { timer = setTimeout(() => { if (alive) raf = requestAnimationFrame(loop); }, 500); return; }
                 ctx.clearRect(0, 0, cv.width, cv.height);
                 for (const f of flakes) {
                   f.y += f.vy; f.x += f.vx;
@@ -378,7 +551,7 @@ sealed partial class Browser
                 for (let i = bursts.length - 1; i >= 0; i--) {
                   const b = bursts[i]; b.t++; b.x += b.vx; b.y += b.vy; b.vy += 0.08;
                   if (b.t > 38) { bursts.splice(i, 1); continue; }
-                  ctx.globalAlpha = (1 - b.t / 38) * 0.7; ctx.fillStyle = '#a6f0ff';
+                  ctx.globalAlpha = (1 - b.t / 38) * 0.72; ctx.fillStyle = cfg.accent;
                   ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
                 }
                 raf = requestAnimationFrame(loop);
@@ -386,7 +559,8 @@ sealed partial class Browser
               raf = requestAnimationFrame(loop);
               window.__klvWinterCleanup = () => {
                 alive = false;
-                cancelAnimationFrame(raf);
+                if (raf) cancelAnimationFrame(raf);
+                if (timer) clearTimeout(timer);
                 window.removeEventListener('resize', resize);
                 document.removeEventListener('pointerdown', onDown);
               };
@@ -395,5 +569,324 @@ sealed partial class Browser
         })()
         """;
         try { await page.ExecuteScriptAsync(injectJs); } catch { }
+    }
+
+    void HandleSiteAnim(JsonElement arg)
+    {
+        if (arg.TryGetProperty("master", out var m) && m.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            siteAnimMaster = m.GetBoolean();
+        if (arg.TryGetProperty("leafTyping", out var l) && l.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            siteAnimLeaf = l.GetBoolean();
+        if (arg.TryGetProperty("particleErase", out var e) && e.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            siteAnimErase = e.GetBoolean();
+        if (arg.TryGetProperty("clickRipple", out var r) && r.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            siteAnimRipple = r.GetBoolean();
+        if (arg.TryGetProperty("iceSelection", out var ic) && ic.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            siteAnimIce = ic.GetBoolean();
+        if (selected != null)
+            _ = ApplySiteAnimationsAsync(selected);
+    }
+
+    async Task ApplySiteAnimationsAsync(Tab? tab)
+    {
+        if (exiting || IsDisposed || tab == null || tab.View?.CoreWebView2 is not { } page) return;
+        if (!Web(tab.Url) || tab.Url.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) return;
+
+        bool any = siteAnimMaster && (siteAnimLeaf || siteAnimErase || siteAnimRipple || siteAnimIce);
+        if (!any)
+        {
+            const string offJs = """
+            (() => {
+              try {
+                if (window.__klvSiteAnimCleanup) { window.__klvSiteAnimCleanup(); window.__klvSiteAnimCleanup = null; }
+                document.getElementById('klv-site-anim-cv')?.remove();
+              } catch {}
+            })()
+            """;
+            try { await page.ExecuteScriptAsync(offJs); } catch { }
+            return;
+        }
+
+        string cfgJson = JsonSerializer.Serialize(new
+        {
+            master = siteAnimMaster,
+            leaf = siteAnimLeaf,
+            erase = siteAnimErase,
+            ripple = siteAnimRipple,
+            ice = siteAnimIce,
+            winter = winterThemeActive
+        });
+
+        string injectAnimJs = $$"""
+        (() => {
+          try {
+            window.__klvSiteAnimCfg = {{cfgJson}};
+            if (window.__klvSiteAnimReady) return;
+            if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            window.__klvSiteAnimReady = true;
+
+            const ALLOWED_TYPES = new Set(['text', 'search', 'email', 'url', '']);
+            const SKIP_SELECTOR = 'pre, code, .monaco-editor, .cm-editor, [contenteditable="true"], [contenteditable=""]';
+
+            function isAllowedEditable(el) {
+              if (!el || el.nodeType !== 1) return false;
+              if (el.closest && el.closest(SKIP_SELECTOR)) return false;
+              const tag = el.tagName;
+              if (tag === 'TEXTAREA') return true;
+              if (tag === 'INPUT') {
+                const tp = (el.type || 'text').toLowerCase();
+                return tp !== 'password' && ALLOWED_TYPES.has(tp);
+              }
+              return false;
+            }
+
+            let cv = document.getElementById('klv-site-anim-cv');
+            if (!cv) {
+              cv = document.createElement('canvas');
+              cv.id = 'klv-site-anim-cv';
+              cv.setAttribute('aria-hidden', 'true');
+              cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483645;';
+              document.documentElement.appendChild(cv);
+            }
+            const ctx = cv.getContext('2d');
+            if (!ctx) return;
+
+            let leaves = [], particles = [], ripples = [], selRects = [];
+            let raf = 0, alive = true, lastSelAt = 0;
+
+            function resize() {
+              const dpr = Math.min(window.devicePixelRatio || 1, 2);
+              cv.width = Math.floor(window.innerWidth * dpr);
+              cv.height = Math.floor(window.innerHeight * dpr);
+              ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+            resize();
+
+            function caretCoords(el) {
+              const rect = el.getBoundingClientRect();
+              const pos = el.selectionStart != null ? el.selectionStart : (el.value ? el.value.length : 0);
+              const cs = getComputedStyle(el);
+              const mirror = document.createElement('span');
+              mirror.style.cssText = 'position:fixed;visibility:hidden;white-space:pre;top:-9999px;left:-9999px;font:' + cs.font + ';letter-spacing:' + cs.letterSpacing;
+              mirror.textContent = (el.value || '').slice(0, pos) || ' ';
+              document.body.appendChild(mirror);
+              const w = mirror.getBoundingClientRect().width;
+              mirror.remove();
+              const padL = parseFloat(cs.paddingLeft) || 0;
+              return {
+                x: Math.min(rect.right - 10, Math.max(rect.left + 8, rect.left + padL + w - (el.scrollLeft || 0))),
+                y: rect.top + Math.min(rect.height * 0.52, 24)
+              };
+            }
+
+            function accent() {
+              return (window.__klvSiteAnimCfg && window.__klvSiteAnimCfg.winter) ? '#8ae8ff' : '#8774e1';
+            }
+
+            function schedule() {
+              if (!alive || raf || document.hidden) return;
+              raf = requestAnimationFrame(tick);
+            }
+
+            function onInput(e) {
+              const cfg = window.__klvSiteAnimCfg;
+              if (!cfg || !cfg.master || !cfg.leaf || document.hidden) return;
+              const el = e.target;
+              if (!isAllowedEditable(el)) return;
+              const ch = e.data;
+              if (!ch || ch.length > 2 || !ch.trim()) return;
+              const pt = caretCoords(el);
+              const drop = 104 + Math.random() * 68;
+              leaves.push({
+                ch, tx: pt.x, ty: pt.y,
+                sx: pt.x + (Math.random() - 0.5) * 26, sy: pt.y - drop,
+                t: 0, dur: 1120 + Math.random() * 340,
+                amp: 8 + Math.random() * 14, freq: 2.2 + Math.random() * 1.4,
+                rot: (Math.random() - 0.5) * 0.9,
+                color: cfg.winter ? '#e8f8ff' : '#ffffff',
+                glow: accent()
+              });
+              if (leaves.length > 40) leaves.shift();
+              schedule();
+            }
+
+            function onKeyDown(e) {
+              const cfg = window.__klvSiteAnimCfg;
+              if (!cfg || !cfg.master || !cfg.erase || document.hidden) return;
+              if (e.key !== 'Backspace' && e.key !== 'Delete') return;
+              const el = e.target;
+              if (!isAllowedEditable(el)) return;
+              const pt = caretCoords(el);
+              const col = accent();
+              for (let i = 0; i < 14; i++) {
+                const ang = Math.random() * Math.PI * 2;
+                const spd = 0.8 + Math.random() * 2.4;
+                particles.push({
+                  x: pt.x + (Math.random() - 0.5) * 8,
+                  y: pt.y + (Math.random() - 0.5) * 8,
+                  vx: Math.cos(ang) * spd,
+                  vy: Math.sin(ang) * spd - 0.6,
+                  sz: 1.8 + Math.random() * 2.2,
+                  life: 0, dur: 450 + Math.random() * 200, color: col
+                });
+              }
+              if (particles.length > 140) particles.splice(0, particles.length - 140);
+              schedule();
+            }
+
+            function onPointerDown(e) {
+              const cfg = window.__klvSiteAnimCfg;
+              if (!cfg || !cfg.master || !cfg.ripple || document.hidden) return;
+              ripples.push({ x: e.clientX, y: e.clientY, t: 0, dur: 460, color: accent() });
+              if (ripples.length > 10) ripples.shift();
+              schedule();
+            }
+
+            function onSelectionChange() {
+              const cfg = window.__klvSiteAnimCfg;
+              if (!cfg || !cfg.master || !cfg.ice || document.hidden) { selRects = []; return; }
+              const now = performance.now();
+              if (now - lastSelAt < 60) return;
+              lastSelAt = now;
+              const sel = window.getSelection();
+              if (!sel || sel.isCollapsed || !sel.rangeCount) { selRects = []; return; }
+              const range = sel.getRangeAt(0);
+              const node = range.commonAncestorContainer;
+              const hostEl = node.nodeType === 1 ? node : node.parentElement;
+              if (hostEl && hostEl.closest && hostEl.closest('pre, code, .monaco-editor, .cm-editor')) {
+                selRects = []; return;
+              }
+              const rects = [];
+              const text = sel.toString();
+              if (text.length > 0 && text.length <= 80) {
+                const walker = document.createTreeWalker(range.commonAncestorContainer, NodeFilter.SHOW_TEXT);
+                let cur = range.commonAncestorContainer.nodeType === 3 ? range.commonAncestorContainer : walker.nextNode();
+                while (cur && rects.length < 80) {
+                  if (range.intersectsNode(cur)) {
+                    const start = (cur === range.startContainer) ? range.startOffset : 0;
+                    const end = (cur === range.endContainer) ? range.endOffset : cur.textContent.length;
+                    for (let i = start; i < end && rects.length < 80; i++) {
+                      try {
+                        const cr = document.createRange();
+                        cr.setStart(cur, i);
+                        cr.setEnd(cur, i + 1);
+                        const b = cr.getBoundingClientRect();
+                        if (b.width > 0.5 && b.height > 0.5) rects.push({ x: b.left, y: b.top, w: b.width, h: b.height });
+                      } catch {}
+                    }
+                  }
+                  if (cur === range.commonAncestorContainer) break;
+                  cur = walker.nextNode();
+                }
+              }
+              selRects = rects;
+              if (selRects.length) schedule();
+            }
+
+            function onVis() {
+              if (document.hidden && raf) { cancelAnimationFrame(raf); raf = 0; }
+              else if (!document.hidden && (leaves.length || particles.length || ripples.length || selRects.length)) schedule();
+            }
+
+            function tick(now) {
+              raf = 0;
+              if (!alive || document.hidden) return;
+              const cfg = window.__klvSiteAnimCfg;
+              ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+              if (cfg && cfg.master && cfg.ice && selRects.length) {
+                const pulse = 0.5 + 0.35 * Math.sin(now * 0.004);
+                ctx.save();
+                ctx.strokeStyle = cfg.winter ? `rgba(195,244,255,${pulse})` : `rgba(182,224,255,${pulse * 0.85})`;
+                ctx.fillStyle = `rgba(138,232,255,${pulse * 0.14})`;
+                ctx.lineWidth = 1.1;
+                for (const r of selRects) {
+                  ctx.beginPath();
+                  ctx.roundRect(r.x - 1, r.y - 1, r.w + 2, r.h + 2, 3);
+                  ctx.fill();
+                  ctx.stroke();
+                }
+                ctx.restore();
+              }
+
+              leaves = leaves.filter(l => {
+                l.t += 16.6;
+                const p = Math.min(1, l.t / l.dur);
+                const ease = 1 - Math.pow(1 - p, 3);
+                const sway = Math.sin(p * Math.PI * l.freq) * l.amp * (1 - p);
+                const x = l.sx + (l.tx - l.sx) * ease + sway;
+                const y = l.sy + (l.ty - l.sy) * ease;
+                const rot = l.rot * (1 - p) + Math.sin(p * Math.PI * 2) * 0.25 * (1 - p);
+                const sx = 0.65 + 0.35 * Math.abs(Math.cos(p * Math.PI * 1.5));
+                ctx.save();
+                ctx.translate(x, y); ctx.rotate(rot); ctx.scale(sx, 1);
+                ctx.globalAlpha = Math.min(1, p * 2.2) * (1 - (p > 0.88 ? (p - 0.88) / 0.12 : 0));
+                ctx.font = '600 15px Manrope, Segoe UI, sans-serif';
+                ctx.fillStyle = l.color;
+                ctx.shadowColor = l.glow;
+                ctx.shadowBlur = p > 0.78 ? 10 : 4;
+                ctx.fillText(l.ch, -4, 5);
+                ctx.restore();
+                return p < 1;
+              });
+
+              particles = particles.filter(pt => {
+                pt.life += 16.6;
+                const p = Math.min(1, pt.life / pt.dur);
+                pt.x += pt.vx; pt.y += pt.vy; pt.vx *= 0.96; pt.vy += 0.04;
+                ctx.save();
+                ctx.globalAlpha = 1 - p;
+                ctx.fillStyle = pt.color;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, pt.sz * (1 - p * 0.5), 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+                return p < 1;
+              });
+
+              ripples = ripples.filter(rp => {
+                rp.t += 16.6;
+                const p = Math.min(1, rp.t / rp.dur);
+                const ease = 1 - Math.pow(1 - p, 2.2);
+                const rad = 4 + ease * 38;
+                ctx.save();
+                ctx.globalAlpha = (1 - p) * 0.55;
+                ctx.strokeStyle = rp.color;
+                ctx.lineWidth = Math.max(0.8, 2.2 * (1 - p));
+                ctx.beginPath();
+                ctx.arc(rp.x, rp.y, rad, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+                return p < 1;
+              });
+
+              if (leaves.length || particles.length || ripples.length || (cfg && cfg.master && cfg.ice && selRects.length)) {
+                raf = requestAnimationFrame(tick);
+              }
+            }
+
+            window.addEventListener('resize', resize, { passive: true });
+            document.addEventListener('input', onInput, { passive: true, capture: true });
+            document.addEventListener('keydown', onKeyDown, { passive: true, capture: true });
+            document.addEventListener('pointerdown', onPointerDown, { passive: true, capture: true });
+            document.addEventListener('selectionchange', onSelectionChange, { passive: true });
+            document.addEventListener('visibilitychange', onVis, { passive: true });
+
+            window.__klvSiteAnimCleanup = () => {
+              alive = false;
+              if (raf) cancelAnimationFrame(raf);
+              raf = 0;
+              window.removeEventListener('resize', resize);
+              document.removeEventListener('input', onInput, { capture: true });
+              document.removeEventListener('keydown', onKeyDown, { capture: true });
+              document.removeEventListener('pointerdown', onPointerDown, { capture: true });
+              document.removeEventListener('selectionchange', onSelectionChange);
+              document.removeEventListener('visibilitychange', onVis);
+              window.__klvSiteAnimReady = false;
+            };
+          } catch {}
+        })()
+        """;
+        try { await page.ExecuteScriptAsync(injectAnimJs); } catch { }
     }
 }

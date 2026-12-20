@@ -955,6 +955,7 @@ sealed partial class Browser : Form
             case "darkMode": HandleDarkMode(arg.Clone()); break;
             case "adaptiveTheme": HandleAdaptiveTheme(arg.Clone()); break;
             case "winterSiteTheme": HandleWinterSiteTheme(arg.Clone()); break;
+            case "siteAnim": HandleSiteAnim(arg.Clone()); break;
             case "videoPerf": HandleVideoPerf(arg.Clone()); break;
             case "privacy": HandlePrivacy(arg.Clone()); break;
             case "features": HandleFeatures(arg.Clone()); break;
