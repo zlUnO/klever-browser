@@ -1081,13 +1081,20 @@ sealed partial class Browser
             File.WriteAllText(psPath, psScript, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
             LogUpdate($"launching apply-update.ps1: src={newExePath} dst={currentExe} elevate={needElevation} pid={pid}");
 
-            var psi = new ProcessStartInfo("powershell.exe", $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{psPath}"")
+            var psi = new ProcessStartInfo("powershell.exe")
             {
                 WorkingDirectory = targetDir,
                 UseShellExecute = needElevation,
                 CreateNoWindow = !needElevation,
                 WindowStyle = ProcessWindowStyle.Hidden
             };
+            psi.ArgumentList.Add("-NoProfile");
+            psi.ArgumentList.Add("-ExecutionPolicy");
+            psi.ArgumentList.Add("Bypass");
+            psi.ArgumentList.Add("-WindowStyle");
+            psi.ArgumentList.Add("Hidden");
+            psi.ArgumentList.Add("-File");
+            psi.ArgumentList.Add(psPath);
             if (needElevation) psi.Verb = "runas";
             Process.Start(psi)?.Dispose();
 
