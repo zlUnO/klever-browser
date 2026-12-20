@@ -1484,7 +1484,7 @@ sealed partial class Browser : Form
         {
             try
             {
-                pendingSave.GetAwaiter().GetResult();
+                if (!pendingSave.Wait(TimeSpan.FromSeconds(2))) StartupLog("Previous save timed out on exit");
             }
             catch (Exception ex)
             {
@@ -1653,6 +1653,24 @@ sealed partial class Browser : Form
 
         if (cover is { IsDisposed: false })
             cover.BringToFront();
+    }
+
+    void ResetShellOverlays()
+    {
+        if (exiting || IsDisposed) return;
+        try
+        {
+            if (openShellOverlays.Count == 0) return;
+            openShellOverlays.Clear();
+            shell.SendToBack();
+            Place();
+            if (selected?.View is { IsDisposed: false } v && Web(selected.Url))
+            {
+                v.Visible = true;
+                v.BringToFront();
+            }
+        }
+        catch { }
     }
 
     void QueueBrowserPlace()

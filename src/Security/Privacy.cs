@@ -217,23 +217,7 @@ sealed partial class Browser
         }
 
         e.Handled = true;
-        var res = MessageBox.Show(this,
-            $"Сайт {host} запрашивает разрешение:\n\n«{PermissionLabel(key)}»\n\nРазрешить и запомнить для этого сайта?",
-            "Клевер · Разрешения", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
-        if (res == DialogResult.Yes)
-        {
-            e.State = CoreWebView2PermissionState.Allow;
-            SetSitePermission(host, key, "allow");
-        }
-        else if (res == DialogResult.No)
-        {
-            e.State = CoreWebView2PermissionState.Deny;
-            SetSitePermission(host, key, "block");
-        }
-        else
-        {
-            e.State = CoreWebView2PermissionState.Default;
-        }
+        ShowPermissionToast(host, key, PermissionLabel(key), e);
     }
 
     void SetSitePermission(string host, string key, string value)

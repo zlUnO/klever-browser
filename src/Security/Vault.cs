@@ -1742,14 +1742,19 @@ sealed partial class Browser
 
   // 5) Classic React/Vue/SPA login success: filled password input disappears from DOM
   try {
+    let pwObsTimer = 0;
     const pwObs = new MutationObserver(() => {
-      if (trackedPw && trackedPwVal && !document.contains(trackedPw)) {
-        const u = trackedUserVal;
-        const p = trackedPwVal;
-        trackedPw = null;
-        trackedPwVal = "";
-        emitCaptured(u, p);
-      }
+      if (document.hidden || !trackedPw || !trackedPwVal || pwObsTimer) return;
+      pwObsTimer = setTimeout(() => {
+        pwObsTimer = 0;
+        if (trackedPw && trackedPwVal && !document.contains(trackedPw)) {
+          const u = trackedUserVal;
+          const p = trackedPwVal;
+          trackedPw = null;
+          trackedPwVal = "";
+          emitCaptured(u, p);
+        }
+      }, 400);
     });
     pwObs.observe(document.documentElement, { childList: true, subtree: true });
   } catch {}

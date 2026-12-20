@@ -25,7 +25,7 @@ jobs:
           items = cat.get("items")
           assert isinstance(items, list) and len(items) > 0
           seen = set()
-          allowed = {"theme", "shader", "sound-pack", "plugin"}
+          allowed = {"theme", "shader", "sound-pack", "plugin", "style", "extension"}
           for it in items:
               cid = it["id"]
               assert re.match(r"^[a-z0-9-]+$", cid), f"Bad id: {cid}"

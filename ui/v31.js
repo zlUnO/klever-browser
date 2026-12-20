@@ -554,6 +554,6 @@ document.addEventListener("keydown",e=>{
   }
 
   setTimeout(()=>{ mountSettingsCards(); mountMiniPlayerPill(); }, 800);
-  const obs = new MutationObserver(()=>{ mountSettingsCards(); mountMiniPlayerPill(); });
+  let _v31ObsT=0; const obs = new MutationObserver(()=>{ if(document.hidden||_v31ObsT)return; _v31ObsT=setTimeout(()=>{ _v31ObsT=0; mountSettingsCards(); mountMiniPlayerPill(); },350); });
   obs.observe(document.documentElement, {childList:true, subtree:true});
 })();

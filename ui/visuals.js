@@ -191,8 +191,14 @@
     <input type="range" min="10" max="100" step="5" id="visSnowRange" value="${ac.snowIntensity}">
    </label>`;
  }
+ let _visObsT = 0;
  const obs = new MutationObserver(() => {
-  if(document.getElementById("visAnimPanel") && !document.getElementById("visAnimPanel").children.length) renderAnim();
+  if(document.hidden || _visObsT) return;
+  _visObsT = setTimeout(() => {
+   _visObsT = 0;
+   const p = document.getElementById("visAnimPanel");
+   if(p && !p.children.length) renderAnim();
+  }, 300);
  });
  obs.observe(document.body, { childList: true, subtree: true });
  document.addEventListener("change", e => {

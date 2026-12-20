@@ -8,9 +8,6 @@ sealed partial class Browser
     const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
     const int DWMWCP_ROUND = 2;
 
-    [DllImport("dwmapi.dll", PreserveSig = true)]
-    static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
-
     void ApplyWin11DwmAttributes(bool darkMode)
     {
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)) return;

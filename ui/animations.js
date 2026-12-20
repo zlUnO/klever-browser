@@ -179,7 +179,7 @@
  }
 
  function tick(now) {
-  if (!ctx || !canvas) { raf = 0; return; }
+  if (!ctx || !canvas || document.hidden) { raf = 0; return; }
   const w = window.innerWidth, h = window.innerHeight;
   ctx.clearRect(0, 0, w, h);
 
@@ -330,7 +330,7 @@
  document.addEventListener("keydown", e => {
   const el = document.activeElement;
   if (!el || !(el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
-  if (el.type === "password") return;
+  if (el.type === "password" || el.closest?.('pre,code,.monaco-editor,.cm-editor')) return;
   if (e.key === "Backspace" || e.key === "Delete") {
    const val = el.value || el.textContent || "";
    const pos = el.selectionStart ?? val.length;
@@ -350,7 +350,8 @@
   const sel = window.getSelection();
   if (!sel || sel.isCollapsed || !sel.rangeCount) { selRects = []; return; }
   const text = sel.toString();
-  if (!text || text.length > 160) { selRects = []; return; }
+  if (!text || text.length > 80) { selRects = []; return; }
+  if (sel.anchorNode?.parentElement?.closest?.('pre,code,.monaco-editor,.cm-editor,[contenteditable="true"]')) { selRects = []; return; }
   try {
    const range = sel.getRangeAt(0);
    const rects = Array.from(range.getClientRects()).slice(0, 60);

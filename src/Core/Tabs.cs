@@ -79,6 +79,7 @@ sealed partial class Browser
             if (selected.View != null && selected.Id != splitTabId) selected.View.Hide();
             selected.Inactive = DateTime.UtcNow;
         }
+        ResetShellOverlays();
         selected = t;
         t.CanDrop = false;
         _ = ExtractAndSendAdaptivePaletteAsync(t);
@@ -365,6 +366,7 @@ sealed partial class Browser
                 if (exiting || view.IsDisposed) return;
                 if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)
                 {
+                    ResetShellOverlays();
                     if (selected == t) Send(new { tabCrashed = new { tabId = t.Id, reason = e.ProcessFailedKind.ToString() } });
                     else Notify("Фоновая вкладка остановлена.");
                 }

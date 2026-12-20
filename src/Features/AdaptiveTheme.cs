@@ -298,7 +298,7 @@ sealed partial class Browser
                 html, body { background-color: #0b1424 !important; color: #eef6ff !important; }
                 header, nav, [role="banner"], [role="navigation"] {
                   background-color: rgba(11, 20, 36, 0.86) !important;
-                  backdrop-filter: blur(12px) !important;
+                  backdrop-filter: none !important;
                   border-color: rgba(138, 232, 255, 0.16) !important;
                 }
                 main, article, section, aside, footer, .card, [role="main"] {
@@ -323,7 +323,8 @@ sealed partial class Browser
               (document.head || document.documentElement).appendChild(st);
             }
 
-            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            const __isHuge = document.getElementsByTagName('*').length > 3500 || !!document.querySelector('pre code, .monaco-editor, .cm-editor');
+            if (__isHuge || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
             if (!document.getElementById('klv-winter-glow')) {
               const g = document.createElement('div');
@@ -365,6 +366,7 @@ sealed partial class Browser
               document.addEventListener('pointerdown', onDown, { passive: true });
               const loop = () => {
                 if (!alive) return;
+                if (document.hidden) { raf = setTimeout(() => { if (alive) raf = requestAnimationFrame(loop); }, 500); return; }
                 ctx.clearRect(0, 0, cv.width, cv.height);
                 for (const f of flakes) {
                   f.y += f.vy; f.x += f.vx;

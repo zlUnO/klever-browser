@@ -347,7 +347,7 @@
  }
 
  function tick(now) {
-  if (!ctx || !canvas) { raf = 0; return; }
+  if (!ctx || !canvas || document.hidden) { raf = 0; return; }
   const w = window.innerWidth, h = window.innerHeight;
   ctx.clearRect(0, 0, w, h);
 
@@ -474,3 +474,5 @@
   updateVisibility();
  }
 })();
+
+document.addEventListener('visibilitychange', () => { if (!document.hidden && window.kleverWinter) window.kleverWinter.refresh(); });
