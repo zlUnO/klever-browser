@@ -1,0 +1,72 @@
+/* === Klever v1.0.30: Custom Sidebar, Web Panels, Screenshot Annotator, EQ Presets, Quick Snippets, Custom Hotkeys === */
+
+/* Custom sidebar items & Web Panel header */
+#railCustom{display:flex;flex-direction:column;gap:4px;padding:4px 0;margin:2px 0;border-top:1px solid rgba(255,255,255,.08)}
+body[data-theme="tgweb-light"] #railCustom{border-top-color:rgba(15,23,42,.10)}
+.sbCustomBtn{position:relative;width:34px;height:32px;margin:0 auto;border-radius:10px;border:1px solid transparent;background:transparent;color:inherit;display:grid;place-items:center;cursor:pointer;opacity:.82;transition:transform .14s ease,background .14s ease,opacity .14s ease}
+.sbCustomBtn:hover{opacity:1;background:rgba(255,255,255,.10);transform:translateY(-1px)}
+body[data-theme="tgweb-light"] .sbCustomBtn:hover{background:rgba(15,23,42,.08)}
+.sbCustomBtn.active{opacity:1;background:rgba(135,116,225,.24);border-color:var(--sb-c,#8774e1)}
+.sbCustomBtn svg{width:16px;height:16px}
+.sbDot{position:absolute;right:4px;bottom:4px;width:5px;height:5px;border-radius:50%;background:var(--sb-c,#8774e1)}
+.sbHidden{display:none!important}
+
+/* Web Panel docked header (WinForms sibling WebView2 sits right beneath it) */
+#wpHeader{position:fixed;z-index:35;left:50px;top:40px;height:40px;display:flex;align-items:center;gap:4px;padding:0 8px;border-right:1px solid rgba(255,255,255,.10);border-bottom:1px solid rgba(255,255,255,.10);background:rgba(22,25,34,.92);color:#eef0f6;box-sizing:border-box}
+#wpHeader[hidden]{display:none!important}
+body[data-theme="tgweb-light"] #wpHeader{background:rgba(244,246,251,.96);color:#181a20;border-color:rgba(15,23,42,.12)}
+#wpHeader .wpTitle{flex:1;min-width:0;font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:4px}
+#wpHeader button{width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:inherit;display:grid;place-items:center;cursor:pointer;opacity:.78}
+#wpHeader button:hover{opacity:1;background:rgba(255,255,255,.12)}
+body[data-theme="tgweb-light"] #wpHeader button:hover{background:rgba(15,23,42,.08)}
+#wpHeader button svg{width:14px;height:14px}
+#wpResize{position:fixed;z-index:36;top:40px;bottom:0;width:6px;cursor:col-resize;background:transparent}
+#wpResize[hidden]{display:none!important}
+#wpResize:hover{background:rgba(135,116,225,.45)}
+
+/* Sidebar context menu */
+#sbMenu{position:fixed;z-index:9970;min-width:190px;padding:6px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(22,25,34,.94);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:0 16px 40px rgba(0,0,0,.48);color:#eef0f6}
+#sbMenu[hidden]{display:none!important}
+body[data-theme="tgweb-light"] #sbMenu{background:rgba(248,250,253,.96);color:#181a20;border-color:rgba(15,23,42,.12)}
+#sbMenu button{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;border:0;border-radius:8px;background:transparent;color:inherit;font-size:12.5px;text-align:left;cursor:pointer}
+#sbMenu button:hover{background:rgba(135,116,225,.24)}
+
+/* Sidebar customization drawer rows */
+.sbPresetGrid{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.sbPresetGrid button{font-size:11.5px;padding:5px 9px;border-radius:9px;border:1px solid rgba(135,116,225,.32);background:rgba(135,116,225,.12);color:inherit;cursor:pointer}
+.sbPresetGrid button:hover{background:rgba(135,116,225,.26)}
+.sbItemRow{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);margin-bottom:6px;font-size:12.5px}
+body[data-theme="tgweb-light"] .sbItemRow{background:rgba(15,23,42,.04);border-color:rgba(15,23,42,.09)}
+.sbItemRow .trim{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sbItemRow button{width:26px;height:26px;border:0;border-radius:7px;background:rgba(255,255,255,.08);color:inherit;cursor:pointer;display:grid;place-items:center;padding:0;font-size:12px}
+body[data-theme="tgweb-light"] .sbItemRow button{background:rgba(15,23,42,.08)}
+
+/* Audio EQ preset pills inside Media Mini-Player */
+.mmEqRow{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;padding-top:7px;border-top:1px solid rgba(255,255,255,.10)}
+body[data-theme="tgweb-light"] .mmEqRow{border-top-color:rgba(15,23,42,.10)}
+.mmEqPill{flex:1 0 30%;font-size:10px;font-weight:600;padding:4px 4px;border-radius:7px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:inherit;cursor:pointer;text-align:center}
+.mmEqPill:hover{background:rgba(135,116,225,.24)}
+.mmEqPill.active{background:rgba(135,116,225,.38);border-color:#a78bfa}
+body[data-theme="tgweb-light"] .mmEqPill{border-color:rgba(15,23,42,.12);background:rgba(15,23,42,.05)}
+body[data-theme="tgweb-light"] .mmEqPill.active{background:rgba(123,97,255,.20);border-color:#7b61ff;color:#4c1d95}
+
+/* Screenshot Annotator Liquid Glass Modal */
+#annotBackdrop{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:18px;background:rgba(8,10,16,.76);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+#annotBackdrop[hidden]{display:none!important}
+.annotBar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 12px;border-radius:14px;border:1px solid rgba(255,255,255,.16);background:rgba(24,27,36,.92);color:#eef0f6;max-width:96vw}
+.annotBar button{height:30px;padding:0 10px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.08);color:inherit;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.annotBar button.active{background:rgba(135,116,225,.42);border-color:#a78bfa}
+.annotBar button.primary{background:#8774e1;border-color:#8774e1;color:#fff;font-weight:600}
+.annotSwatch{width:20px!important;height:20px!important;padding:0!important;border-radius:50%!important;border:2px solid rgba(255,255,255,.3)!important}
+.annotSwatch.active{border-color:#fff!important;transform:scale(1.16)}
+.annotStage{max-width:94vw;max-height:74vh;overflow:auto;border-radius:12px;border:1px solid rgba(255,255,255,.16);box-shadow:0 24px 64px rgba(0,0,0,.6);background:#000}
+#annotCanvas{display:block;cursor:crosshair}
+
+/* Hotkeys Editor rows */
+.hkRow{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);margin-bottom:5px;font-size:12px}
+body[data-theme="tgweb-light"] .hkRow{background:rgba(15,23,42,.04);border-color:rgba(15,23,42,.09)}
+.hkRow .hkLbl{flex:1;min-width:0}
+.hkKeyBtn{padding:4px 9px;border-radius:7px;border:1px solid rgba(135,116,225,.35);background:rgba(135,116,225,.14);color:inherit;font-size:11.5px;font-family:ui-monospace,Consolas,monospace;cursor:pointer;white-space:nowrap}
+.hkKeyBtn.rec{background:#f43f5e;border-color:#f43f5e;color:#fff}
+.hkConflict{font-size:11.5px;color:#fda4af;margin:4px 0 8px}
+body[data-theme="tgweb-light"] .hkConflict{color:#b91c1c}

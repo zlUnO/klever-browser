@@ -661,8 +661,10 @@ sealed partial class Browser
             var crop = Rectangle.Intersect(sel, new Rectangle(0, 0, fullBmp.Width, fullBmp.Height));
             if (crop.Width < 2 || crop.Height < 2) return;
             using var cropped = fullBmp.Clone(crop, fullBmp.PixelFormat);
-            Clipboard.SetImage(cropped);
-            Notify($"Скриншот {crop.Width}×{crop.Height} скопирован в буфер обмена.");
+            using var outMs = new MemoryStream();
+            cropped.Save(outMs, System.Drawing.Imaging.ImageFormat.Png);
+            string dataUrl = "data:image/png;base64," + Convert.ToBase64String(outMs.ToArray());
+            Send(new { openAnnotator = new { dataUrl, width = crop.Width, height = crop.Height } });
         }
         catch (Exception ex) { Notify("Ошибка скриншота: " + ex.Message); }
     }

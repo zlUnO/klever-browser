@@ -480,6 +480,7 @@ chrome.webview.addEventListener("message",({data:m})=>{
  if(m.gameMetrics&&typeof updateGameMetrics==="function")updateGameMetrics(m.gameMetrics);
  if(typeof receiveUpdaterMessage==="function")receiveUpdaterMessage(m);
  if(typeof receiveV27Message==="function")receiveV27Message(m);
+ if(typeof receiveV30Message==="function")receiveV30Message(m);
  if(m.openPanel){show(m.openPanel);}
  if(m.shield){shieldState=m.shield;updateShield();if(panel==="shield")renderShield()}
  if(m.extensions)receiveExtensions(m.extensions);

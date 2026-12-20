@@ -63,6 +63,7 @@ sealed partial class Browser : Form
         InitVault();
         InitUpdater();
         InitV27();
+        InitV30();
         Text = "Клевер";
         using (var icoStream = Program.Resource("clover.ico")) Icon = new Icon(icoStream);
         FormBorderStyle = FormBorderStyle.None;
@@ -94,6 +95,7 @@ sealed partial class Browser : Form
             ShutdownFeatures();
             ShutdownVault();
             ShutdownUpdater();
+            ShutdownWebPanels();
             DisposeParkedDownloadHosts();
             StopAgentServer();
         };
@@ -107,14 +109,14 @@ sealed partial class Browser : Form
         const string style = "/* klever-styles */", script = "<!-- klever-code -->";
         int head = template.IndexOf(style, StringComparison.Ordinal), body = template.IndexOf(script, StringComparison.Ordinal);
         using var cssMs = new MemoryStream(128 * 1024);
-        foreach (string name in new[] { "ui", "style", "chrome", "sites", "design", "widgets", "extensions", "vpn", "features", "v10", "polish2026", "vault", "tgweb", "v27" })
+        foreach (string name in new[] { "ui", "style", "chrome", "sites", "design", "widgets", "extensions", "vpn", "features", "v10", "polish2026", "vault", "tgweb", "v27", "v30" })
         {
             using var part = Program.Resource(name + ".css");
             part.CopyTo(cssMs);
             cssMs.WriteByte(10);
         }
         using var jsMs = new MemoryStream(256 * 1024);
-        foreach (string name in new[] { "ui", "chrome", "sites", "design", "widgets", "extensions", "vpn", "features", "v10", "style", "polish2026", "vault", "v27" })
+        foreach (string name in new[] { "ui", "chrome", "sites", "design", "widgets", "extensions", "vpn", "features", "v10", "style", "polish2026", "vault", "v27", "v30" })
         {
             using var part = Program.Resource(name + ".js");
             part.CopyTo(jsMs);
@@ -311,6 +313,7 @@ sealed partial class Browser : Form
             case "updater":HandleUpdater(arg.Clone());break;
             case "v27":HandleV27(arg.Clone());break;
             case "ai":HandleAi(arg.Clone());break;
+            case "v30":HandleV30(arg.Clone());break;
             case "importCookies":BeginInvoke(PromptCookieImport);break;
             case "historyImport":BeginInvoke(()=>HandleHistoryImport(arg.Clone()));break;
             case "privacy":HandlePrivacy(arg.Clone());break;
@@ -544,6 +547,9 @@ sealed partial class Browser : Form
         if(cover!=null)cover.Bounds=rect;
         if (!full) rect = Rectangle.FromLTRB(rect.Left + Px(left), rect.Top + Px(top),
             Math.Max(rect.Left + Px(left + 1), rect.Right - Px(right)), rect.Bottom);
+        PlaceWebPanel(rect);
+        int wpOff = WebPanelOffsetPx(rect.Width);
+        if (wpOff > 0) rect = Rectangle.FromLTRB(rect.Left + wpOff, rect.Top, Math.Max(rect.Left + wpOff + 1, rect.Right), rect.Bottom);
         if (splitTabId >= 0 && !full)
         {
             var applied=(left,top,right);
