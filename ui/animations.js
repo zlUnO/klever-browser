@@ -330,7 +330,7 @@
  });
 
  let _selRaf = 0, _selBox = null, _selGlyphs = null;
- const SEL_GLYPH_CAP = 140;
+ const SEL_GLYPH_CAP = 750;
  function ensureSelLayers() {
   if (!_selBox) {
    _selBox = document.createElement("div");
@@ -346,9 +346,33 @@
   }
  }
  function hideSelLayers() {
-  if (_selBox) _selBox.style.opacity = "0";
+  if (_selBox) { _selBox.style.opacity = "0"; _selBox.textContent = ""; }
   if (_selGlyphs) { _selGlyphs.style.opacity = "0"; _selGlyphs.textContent = ""; }
+  document.documentElement.classList.remove("klv-sel-fallback");
   selRects = [];
+ }
+ function mergeLineRects(raw) {
+  const sorted = raw
+   .filter(r => r.width > 2 && r.height > 2)
+   .map(r => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom }))
+   .sort((a, b) => Math.abs(a.top - b.top) < 6 ? a.left - b.left : a.top - b.top);
+  const lines = [];
+  for (const r of sorted) {
+   const prev = lines[lines.length - 1];
+   if (prev) {
+    const overlapY = Math.min(prev.bottom, r.bottom) - Math.max(prev.top, r.top);
+    const minH = Math.min(prev.bottom - prev.top, r.bottom - r.top);
+    if (overlapY > minH * 0.45 && r.left <= prev.right + 18) {
+     prev.left = Math.min(prev.left, r.left);
+     prev.top = Math.min(prev.top, r.top);
+     prev.right = Math.max(prev.right, r.right);
+     prev.bottom = Math.max(prev.bottom, r.bottom);
+     continue;
+    }
+   }
+   lines.push(r);
+  }
+  return lines;
  }
  function updateSelLayers() {
   _selRaf = 0;
@@ -362,81 +386,101 @@
   if (host && host.closest && host.closest('pre,code,.monaco-editor,.cm-editor,[contenteditable="true"]')) {
    hideSelLayers(); return;
   }
-  const boxes = [];
-  for (const r of range.getClientRects()) {
-   if (r.width > 0.5 && r.height > 0.5) boxes.push(r);
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const rawRects = [];
+  const textNodes = [];
+  const walker = document.createTreeWalker(range.commonAncestorContainer, NodeFilter.SHOW_TEXT);
+  let cur = range.commonAncestorContainer.nodeType === 3 ? range.commonAncestorContainer : walker.nextNode();
+  while (cur) {
+   if (range.intersectsNode(cur) && cur.textContent && cur.textContent.trim().length > 0) {
+    textNodes.push(cur);
+    try {
+     const sr = document.createRange();
+     sr.setStart(cur, cur === range.startContainer ? range.startOffset : 0);
+     sr.setEnd(cur, cur === range.endContainer ? range.endOffset : cur.textContent.length);
+     for (const r of sr.getClientRects()) {
+      if (r.width > 2 && r.height > 2 && r.bottom >= -4 && r.top <= vh + 4) rawRects.push(r);
+     }
+    } catch {}
+   }
+   if (cur === range.commonAncestorContainer) break;
+   cur = walker.nextNode();
   }
   try {
    const imgs = host?.querySelectorAll ? host.querySelectorAll("img") : [];
    for (const img of imgs) {
     if (range.intersectsNode(img)) {
      const ir = img.getBoundingClientRect();
-     if (ir.width > 2 && ir.height > 2) boxes.push(ir);
+     if (ir.width > 4 && ir.height > 4 && ir.bottom >= 0 && ir.top <= vh) rawRects.push(ir);
     }
    }
   } catch {}
-  if (!boxes.length) { hideSelLayers(); return; }
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const b of boxes) {
-   if (b.left < minX) minX = b.left;
-   if (b.top < minY) minY = b.top;
-   if (b.right > maxX) maxX = b.right;
-   if (b.bottom > maxY) maxY = b.bottom;
-  }
+  const lines = mergeLineRects(rawRects);
+  if (!lines.length) { hideSelLayers(); return; }
+
   ensureSelLayers();
-  const pad = 3;
-  _selBox.style.transform = `translate3d(${(minX - pad).toFixed(1)}px, ${(minY - pad).toFixed(1)}px, 0)`;
-  _selBox.style.width = `${Math.max(4, maxX - minX + pad * 2).toFixed(1)}px`;
-  _selBox.style.height = `${Math.max(4, maxY - minY + pad * 2).toFixed(1)}px`;
+  const padX = 4, padY = 2;
+  const boxNodes = _selBox.children;
+  for (let i = 0; i < lines.length; i++) {
+   const b = lines[i];
+   let el = boxNodes[i];
+   if (!el) {
+    el = document.createElement("div");
+    el.className = "klv-sel-line";
+    _selBox.appendChild(el);
+   }
+   el.style.transform = `translate3d(${(b.left - padX).toFixed(1)}px, ${(b.top - padY).toFixed(1)}px, 0)`;
+   el.style.width = `${Math.max(4, b.right - b.left + padX * 2).toFixed(1)}px`;
+   el.style.height = `${Math.max(4, b.bottom - b.top + padY * 2).toFixed(1)}px`;
+  }
+  while (_selBox.children.length > lines.length) _selBox.lastElementChild.remove();
   _selBox.style.opacity = "1";
 
-  const text = sel.toString();
-  _selGlyphs.textContent = "";
-  if (text.length > 0 && text.length <= SEL_GLYPH_CAP) {
-   const frag = document.createDocumentFragment();
-   const walker = document.createTreeWalker(range.commonAncestorContainer, NodeFilter.SHOW_TEXT);
-   let cur = range.commonAncestorContainer.nodeType === 3 ? range.commonAncestorContainer : walker.nextNode();
-   let rendered = 0;
-   while (cur && rendered < SEL_GLYPH_CAP) {
-    if (range.intersectsNode(cur) && cur.textContent) {
-     const pEl = cur.parentElement;
-     const cs = pEl ? getComputedStyle(pEl) : null;
-     const start = cur === range.startContainer ? range.startOffset : 0;
-     const end = cur === range.endContainer ? range.endOffset : cur.textContent.length;
-     for (let i = start; i < end && rendered < SEL_GLYPH_CAP; i++) {
-      const ch = cur.textContent[i];
-      if (!ch || !ch.trim()) continue;
-      try {
-       const cr = document.createRange();
-       cr.setStart(cur, i);
-       cr.setEnd(cur, i + 1);
-       const b = cr.getBoundingClientRect();
-       if (b.width <= 0.5 || b.height <= 0.5) continue;
-       const sp = document.createElement("span");
-       sp.className = "klv-sel-glyph";
-       sp.textContent = ch;
-       sp.style.left = b.left.toFixed(1) + "px";
-       sp.style.top = b.top.toFixed(1) + "px";
-       sp.style.lineHeight = b.height.toFixed(1) + "px";
-       if (cs) {
-        sp.style.fontFamily = cs.fontFamily;
-        sp.style.fontSize = cs.fontSize;
-        sp.style.fontWeight = cs.fontWeight;
-        sp.style.fontStyle = cs.fontStyle;
-        sp.style.letterSpacing = cs.letterSpacing;
-       }
-       frag.appendChild(sp);
-       rendered++;
-      } catch {}
+  const frag = document.createDocumentFragment();
+  let rendered = 0, hitCap = false;
+  for (const tn of textNodes) {
+   if (hitCap) break;
+   const pEl = tn.parentElement;
+   const cs = pEl ? getComputedStyle(pEl) : null;
+   const start = tn === range.startContainer ? range.startOffset : 0;
+   const end = tn === range.endContainer ? range.endOffset : tn.textContent.length;
+   for (let i = start; i < end; i++) {
+    const ch = tn.textContent[i];
+    if (!ch || !ch.trim()) continue;
+    try {
+     const cr = document.createRange();
+     cr.setStart(tn, i);
+     cr.setEnd(tn, i + 1);
+     const b = cr.getBoundingClientRect();
+     if (b.width <= 0.5 || b.height <= 0.5) continue;
+     if (b.bottom < 0 || b.top > vh || b.right < 0 || b.left > vw) continue;
+     if (rendered >= SEL_GLYPH_CAP) { hitCap = true; break; }
+     const sp = document.createElement("span");
+     sp.className = "klv-sel-glyph";
+     sp.textContent = ch;
+     sp.style.left = b.left.toFixed(1) + "px";
+     sp.style.top = b.top.toFixed(1) + "px";
+     sp.style.lineHeight = b.height.toFixed(1) + "px";
+     if (cs) {
+      sp.style.fontFamily = cs.fontFamily;
+      sp.style.fontSize = cs.fontSize;
+      sp.style.fontWeight = cs.fontWeight;
+      sp.style.fontStyle = cs.fontStyle;
+      sp.style.letterSpacing = cs.letterSpacing;
      }
-    }
-    if (cur === range.commonAncestorContainer) break;
-    cur = walker.nextNode();
+     frag.appendChild(sp);
+     rendered++;
+    } catch {}
    }
+  }
+  _selGlyphs.textContent = "";
+  if (hitCap) {
+   document.documentElement.classList.add("klv-sel-fallback");
+   _selGlyphs.style.opacity = "0";
+  } else {
+   document.documentElement.classList.remove("klv-sel-fallback");
    _selGlyphs.appendChild(frag);
    _selGlyphs.style.opacity = rendered ? "1" : "0";
-  } else {
-   _selGlyphs.style.opacity = "0";
   }
  }
  document.addEventListener("selectionchange", () => {

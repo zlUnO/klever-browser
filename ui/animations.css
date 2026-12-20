@@ -123,24 +123,34 @@ body.klv-micro :is(#searchForm:focus-within, #addrWrap:focus-within) {
 }
 #klvSelBox {
  position: fixed;
- top: 0;
- left: 0;
- width: 0;
- height: 0;
+ inset: 0;
  pointer-events: none;
  z-index: 9997;
+ opacity: 0;
+ transition: opacity 0.12s ease;
+}
+.klv-sel-line {
+ position: fixed;
+ top: 0;
+ left: 0;
+ pointer-events: none;
  border: 1.5px solid rgba(255, 255, 255, 0.9);
  border-radius: 7px;
  background: transparent;
  box-shadow: 0 0 8px rgba(255, 255, 255, 0.22);
- opacity: 0;
  transform: translate3d(0, 0, 0);
  transition:
   transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
   width 0.14s cubic-bezier(0.22, 1, 0.36, 1),
-  height 0.14s cubic-bezier(0.22, 1, 0.36, 1),
-  opacity 0.12s ease;
- will-change: transform, width, height, opacity;
+  height 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+ will-change: transform, width, height;
+}
+html.klv-sel-fallback ::selection,
+html.klv-sel-fallback *::selection {
+ background: transparent !important;
+ background-color: transparent !important;
+ color: #ffffff !important;
+ text-shadow: -0.7px 0 0 rgba(255,255,255,0.75), 0.7px 0 0 rgba(255,255,255,0.75), 0 -0.7px 0 rgba(255,255,255,0.75), 0 0.7px 0 rgba(255,255,255,0.75) !important;
 }
 #klvSelGlyphs {
  position: fixed;
