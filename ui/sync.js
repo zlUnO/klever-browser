@@ -1,7 +1,7 @@
 // Google Drive appDataFolder E2E Sync UI (Klever v1.0.36)
 (function(){
  let syncState = {
-  clientId: "",
+  clientId: "358009520144-bv13vn38vfsl5n6r5skl1uviq5i583lp.apps.googleusercontent.com",
   signedIn: false,
   email: "",
   lastSyncUtc: "",
