@@ -327,7 +327,7 @@ try{
 
 
 // === Klever v25: GitHub Releases Auto-Updater UI ===
-let updState={currentVersion:"1.0.31",repo:"zlUnO/klever-browser",autoCheck:true,skippedVersion:"",checking:false,downloading:false,status:"",statusKind:"idle",release:null};
+let updState={currentVersion:"1.0.32",repo:"zlUnO/klever-browser",autoCheck:true,skippedVersion:"",checking:false,downloading:false,status:"",statusKind:"idle",release:null};
 let updProgress={percent:0,downloadedMb:0,totalMb:0};
 
 function receiveUpdaterMessage(m){
@@ -357,7 +357,7 @@ function renderUpdaterSettings(){
  if(!box)return;
  const s=updState;
  const stClass=s.statusKind==="error"?"err":s.statusKind==="uptodate"?"ok":s.statusKind==="available"?"avail":"";
- const curVer=s.currentVersion||"1.0.31";
+ const curVer=s.currentVersion||"1.0.32";
  const curRepo=s.repo||"zlUnO/klever-browser";
  const stText=s.status||("Текущая версия: v"+curVer);
  box.innerHTML=

@@ -105,7 +105,7 @@ sealed partial class Browser
         get
         {
             var v = typeof(Program).Assembly.GetName().Version;
-            return v == null ? "1.0.31" : $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
+            return v == null ? "1.0.32" : $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
         }
     }
 

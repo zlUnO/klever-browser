@@ -493,14 +493,29 @@ sealed partial class Browser
     string vpnStatusText = "Отключён";
     string vpnError = "";
     bool vpnPinging;
+    bool vpnLoading;
     bool? vpnProxyReachable;
+
+    static readonly string[] SubUserAgents =
+    [
+        "Happ/3.4.0 (Windows NT 10.0; Win64; x64)",
+        "v2rayN/6.59",
+        "clash-verge/2.0.3",
+        "KleverBrowser/1.0.32"
+    ];
 
     static readonly HttpClient sharedVpnHttp = BuildVpnHttp();
     static HttpClient BuildVpnHttp()
     {
-        var handler = new HttpClientHandler { AllowAutoRedirect = true, MaxAutomaticRedirections = 5 };
-        var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(25) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Happ/4.3.0 (Windows NT 10.0; Win64; x64)");
+        var handler = new HttpClientHandler
+        {
+            AllowAutoRedirect = true,
+            MaxAutomaticRedirections = 10,
+            AutomaticDecompression = DecompressionMethods.All
+        };
+        var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(20) };
+        client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "*/*");
+        client.DefaultRequestHeaders.TryAddWithoutValidation("Accept-Language", "ru-RU,ru;q=0.9,en;q=0.8");
         return client;
     }
     static HttpClient CreateVpnHttp() => sharedVpnHttp;
@@ -703,6 +718,7 @@ sealed partial class Browser
                 status = vpnStatusText,
                 error = vpnError,
                 pinging = vpnPinging,
+                loading = vpnLoading,
                 proxyReachable = vpnProxyReachable
             }
         });
@@ -767,6 +783,13 @@ sealed partial class Browser
             case "addSub":
                 await RefreshOrAddSubscription(arg.TryGetProperty("url", out var urlEl) ? urlEl.GetString()?.Trim() ?? "" : "", null);
                 break;
+            case "readClipboard":
+            {
+                string clip = "";
+                try { if (Clipboard.ContainsText()) clip = Clipboard.GetText().Trim(); } catch { }
+                Send(new { vpnClipboard = clip });
+                break;
+            }
             case "refreshSub":
                 await RefreshOrAddSubscription("", arg.TryGetProperty("id", out var rsid) ? rsid.GetString() : null);
                 break;
@@ -848,10 +871,124 @@ sealed partial class Browser
             .Take(200)
             .ToList();
 
+    static string UnwrapSubscriptionLink(string raw)
+    {
+        string s = raw.Trim().Trim('﻿', '"', ''');
+        if (s.StartsWith("happ://add/", StringComparison.OrdinalIgnoreCase))
+            return s[11..].Trim();
+        if (s.StartsWith("happ://crypt", StringComparison.OrdinalIgnoreCase) || s.StartsWith("happ://", StringComparison.OrdinalIgnoreCase))
+            return s;
+        if (s.StartsWith("sub://", StringComparison.OrdinalIgnoreCase))
+        {
+            string b64 = s[6..].Split('#', 2)[0].Trim();
+            try
+            {
+                string decoded = Encoding.UTF8.GetString(DecodeBase64Flexible(b64)).Trim();
+                if (decoded.Length > 0) return decoded;
+            }
+            catch (FormatException) { }
+        }
+        return s;
+    }
+
+    static string DetectSafeFormatHint(string body)
+    {
+        string t = body.TrimStart('﻿', ' ', '	', '', '
+');
+        if (t.Length == 0) return "пустой ответ";
+        if (t.StartsWith("<!DOCTYPE", StringComparison.OrdinalIgnoreCase) || t.StartsWith("<html", StringComparison.OrdinalIgnoreCase))
+            return "HTML-страница (возможно, защита или неверная ссылка)";
+        if (t.StartsWith('{') || t.StartsWith('['))
+            return "JSON";
+        if (Regex.IsMatch(t, @"^proxies\s*:", RegexOptions.Multiline))
+            return "YAML (Clash)";
+        if (t.StartsWith("happ://", StringComparison.OrdinalIgnoreCase))
+            return "ссылка happ:// (закрытый формат клиента Happ)";
+        if (!t.Contains("://") && Regex.IsMatch(t[..Math.Min(t.Length, 128)], @"^[A-Za-z0-9+/=_\-\s]+$"))
+            return "Base64";
+        return "неизвестный текстовый формат";
+    }
+
+    static string FormatVpnHttpError(Exception ex)
+    {
+        if (ex is TaskCanceledException)
+            return "Превышено время ожидания ответа от сервера (таймаут 20 сек).";
+        if (ex.InnerException is System.Security.Authentication.AuthenticationException || ex is System.Security.Authentication.AuthenticationException)
+            return "Ошибка TLS/SSL-сертификата сервера подписки.";
+        if (ex.InnerException is SocketException se)
+            return se.SocketErrorCode switch
+            {
+                SocketError.HostNotFound => "Домен сервера подписки не найден (ошибка DNS).",
+                SocketError.ConnectionRefused => "Сервер подписки отклонил соединение.",
+                SocketError.TimedOut => "Сервер подписки не отвечает (таймаут сети).",
+                _ => $"Сетевая ошибка ({se.SocketErrorCode})."
+            };
+        if (ex is HttpRequestException hre)
+        {
+            if (hre.StatusCode is HttpStatusCode code)
+            {
+                return code switch
+                {
+                    HttpStatusCode.Unauthorized => "Ошибка HTTP 401: требуется авторизация или неверный ключ подписки.",
+                    HttpStatusCode.Forbidden => "Ошибка HTTP 403: доступ отклонён (защита WAF или ограничение User-Agent).",
+                    HttpStatusCode.NotFound => "Ошибка HTTP 404: подписка не найдена (ссылка устарела или удалена).",
+                    (HttpStatusCode)429 => "Ошибка HTTP 429: слишком много запросов, попробуйте позже.",
+                    _ when (int)code >= 500 => $"Ошибка сервера подписки (HTTP {(int)code}).",
+                    _ => $"Ошибка HTTP {(int)code}."
+                };
+            }
+            return "Не удалось подключиться к серверу подписки (проверьте интернет или VPN).";
+        }
+        return ex.Message;
+    }
+
     async Task RefreshOrAddSubscription(string url, string? existingId)
     {
+        if (vpnLoading) return;
         var sub = existingId != null ? vpn.subscriptions.FirstOrDefault(s => s.id == existingId) : null;
-        string targetUrl = sub?.url ?? url;
+        string rawInput = sub?.url ?? url;
+        string unwrapped = UnwrapSubscriptionLink(rawInput);
+
+        // Allow pasting a direct node URI or multi-line base64/text payload without HTTP fetch
+        if (sub == null && !Web(unwrapped))
+        {
+            var (directNodes, directSkipped) = ParseSubscriptionPayloadWithStats(unwrapped);
+            if (directNodes.Count > 0)
+            {
+                sub = new VpnSubscription
+                {
+                    title = directNodes.Count == 1 ? directNodes[0].name : $"Импорт ({directNodes.Count})",
+                    url = unwrapped.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? unwrapped : "",
+                    nodes = directNodes,
+                    updatedAt = DateTime.Now.ToString("dd.MM.yyyy HH:mm"),
+                    error = directSkipped > 0 ? $"Пропущено неподдерживаемых строк: {directSkipped}." : ""
+                };
+                vpn.subscriptions.Insert(0, sub);
+                if (string.IsNullOrEmpty(vpn.selectedNodeId))
+                {
+                    vpn.selectedSubId = sub.id;
+                    vpn.selectedNodeId = directNodes[0].id;
+                }
+                vpnError = "";
+                vpnStatusText = vpn.enabled ? "Подключён (только браузер)" : "Отключён";
+                ApplyVpnRuntimeState();
+                vpn.Save(VpnFile);
+                PublishVpn();
+                Notify($"Импортировано серверов: {directNodes.Count}" + (directSkipped > 0 ? $" (пропущено: {directSkipped})" : ""));
+                return;
+            }
+            if (unwrapped.StartsWith("happ://crypt", StringComparison.OrdinalIgnoreCase))
+            {
+                vpnError = "Зашифрованная ссылка happ://crypt поддерживается только в самом приложении Happ. Скопируйте обычную https:// ссылку подписки.";
+                PublishVpn();
+                return;
+            }
+            vpnError = "Укажите корректную ссылку на подписку (https://, http://, sub://) или URI сервера (vless://, vmess://, trojan://, ss://, hy2://).";
+            PublishVpn();
+            return;
+        }
+
+        string targetUrl = Web(unwrapped) ? unwrapped : (sub?.url ?? "");
         if (!Web(targetUrl))
         {
             vpnError = "Укажите корректную ссылку на подписку (http/https).";
@@ -859,46 +996,121 @@ sealed partial class Browser
             return;
         }
 
+        vpnLoading = true;
         vpnError = "";
-        vpnStatusText = "Обновление подписки…";
+        vpnStatusText = "Загрузка подписки…";
         PublishVpn();
 
         try
         {
-            using var req = new HttpRequestMessage(HttpMethod.Get, targetUrl);
-            using var resp = await vpnHttp.SendAsync(req);
-            resp.EnsureSuccessStatusCode();
-            string body = await resp.Content.ReadAsStringAsync();
+            List<VpnNode> parsed = [];
+            int skipped = 0;
+            HttpResponseMessage? bestResp = null;
+            string lastBody = "";
+            Exception? lastEx = null;
+            HttpStatusCode? lastStatus = null;
 
-            var parsed = ParseSubscriptionPayload(body);
-            if (sub == null)
+            foreach (string ua in SubUserAgents)
             {
-                sub = new VpnSubscription { url = targetUrl };
-                vpn.subscriptions.Insert(0, sub);
+                HttpResponseMessage? resp = null;
+                try
+                {
+                    using var req = new HttpRequestMessage(HttpMethod.Get, targetUrl);
+                    req.Headers.TryAddWithoutValidation("User-Agent", ua);
+                    req.Headers.TryAddWithoutValidation("Accept", "*/*");
+                    resp = await vpnHttp.SendAsync(req);
+                    if (!resp.IsSuccessStatusCode)
+                    {
+                        lastStatus = resp.StatusCode;
+                        lastEx = new HttpRequestException($"HTTP {(int)resp.StatusCode}", null, resp.StatusCode);
+                        resp.Dispose();
+                        // Retry with another User-Agent for 400/403/404/406/415/422
+                        if (lastStatus is HttpStatusCode.Forbidden or HttpStatusCode.NotFound or HttpStatusCode.NotAcceptable or HttpStatusCode.BadRequest)
+                            continue;
+                        break;
+                    }
+                    string body = await resp.Content.ReadAsStringAsync();
+                    lastBody = body;
+                    var (nodes, sk) = ParseSubscriptionPayloadWithStats(body);
+                    if (nodes.Count > 0)
+                    {
+                        bestResp?.Dispose();
+                        bestResp = resp;
+                        parsed = nodes;
+                        skipped = sk;
+                        break;
+                    }
+                    // Keep first 2xx response for headers if all UAs yield 0 nodes
+                    if (bestResp == null)
+                    {
+                        bestResp = resp;
+                        skipped = sk;
+                    }
+                    else
+                    {
+                        resp.Dispose();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    resp?.Dispose();
+                    lastEx = ex;
+                    // Network/DNS/TLS/timeout errors won't be solved by changing UA
+                    if (ex is TaskCanceledException || ex.InnerException is SocketException || ex.InnerException is System.Security.Authentication.AuthenticationException)
+                        break;
+                }
             }
 
-            ApplySubscriptionHeaders(sub, resp);
-            sub.nodes = parsed;
-            sub.updatedAt = DateTime.Now.ToString("dd.MM.yyyy HH:mm");
-            sub.error = parsed.Count == 0 ? "Подписка не содержит поддерживаемых серверов." : "";
-
-            if (string.IsNullOrEmpty(vpn.selectedNodeId) && parsed.Count > 0)
+            using (bestResp)
             {
-                vpn.selectedSubId = sub.id;
-                vpn.selectedNodeId = parsed[0].id;
-            }
+                if (bestResp == null && lastEx != null)
+                    throw lastEx;
 
-            vpnStatusText = vpn.enabled ? "Подключён (только браузер)" : "Отключён";
-            ApplyVpnRuntimeState();
-            vpn.Save(VpnFile);
-            PublishVpn();
-            Notify($"Профиль обновлён · серверов: {parsed.Count}");
+                if (parsed.Count == 0)
+                {
+                    string hint = DetectSafeFormatHint(lastBody);
+                    string msg = lastBody.Trim().Length == 0
+                        ? "Сервер вернул пустой ответ (попробуйте обновить подписку в панели)."
+                        : $"Серверы не распознаны (формат ответа: {hint}" + (skipped > 0 ? $", пропущено строк: {skipped}" : "") + ").";
+                    if (sub != null) sub.error = msg;
+                    vpnError = msg;
+                    vpnStatusText = vpn.enabled ? "Подключён (только браузер)" : "Отключён";
+                    return;
+                }
+
+                if (sub == null)
+                {
+                    sub = new VpnSubscription { url = targetUrl };
+                    vpn.subscriptions.Insert(0, sub);
+                }
+
+                if (bestResp != null) ApplySubscriptionHeaders(sub, bestResp);
+                sub.nodes = parsed;
+                sub.updatedAt = DateTime.Now.ToString("dd.MM.yyyy HH:mm");
+                sub.error = skipped > 0 ? $"Часть записей пропущена ({skipped}): неподдерживаемый формат." : "";
+
+                if (string.IsNullOrEmpty(vpn.selectedNodeId) && parsed.Count > 0)
+                {
+                    vpn.selectedSubId = sub.id;
+                    vpn.selectedNodeId = parsed[0].id;
+                }
+
+                vpnStatusText = vpn.enabled ? "Подключён (только браузер)" : "Отключён";
+                ApplyVpnRuntimeState();
+                vpn.Save(VpnFile);
+                Notify($"Подписка обновлена · серверов: {parsed.Count}" + (skipped > 0 ? $" (пропущено: {skipped})" : ""));
+            }
         }
         catch (Exception ex)
         {
-            if (sub != null) sub.error = ex.Message;
-            vpnError = "Не удалось обновить подписку: " + ex.Message;
+            string friendly = FormatVpnHttpError(ex);
+            if (sub != null) sub.error = friendly;
+            vpnError = "Не удалось добавить подписку: " + friendly;
             vpnStatusText = vpn.enabled ? "Подключён (только браузер)" : "Отключён";
+        }
+        finally
+        {
+            vpnLoading = false;
             PublishVpn();
         }
     }
@@ -951,32 +1163,141 @@ sealed partial class Browser
         return (up, down, total, exp);
     }
 
-    internal static List<VpnNode> ParseSubscriptionPayload(string body)
-    {
-        string text = body.Trim();
-        if (text.Length == 0) return [];
+    internal static List<VpnNode> ParseSubscriptionPayload(string body) =>
+        ParseSubscriptionPayloadWithStats(body).nodes;
 
-        if (!text.Contains("://") && !text.StartsWith('{') && !text.StartsWith('['))
+    internal static (List<VpnNode> nodes, int skipped) ParseSubscriptionPayloadWithStats(string body)
+    {
+        string text = body.Trim().TrimStart('﻿').Trim();
+        if (text.Length == 0) return ([], 0);
+
+        // Decode Base64 if payload doesn't already look like URIs, JSON, YAML, or HTML
+        if (!text.Contains("://") && !text.StartsWith('{') && !text.StartsWith('[') &&
+            !text.StartsWith('<') && !Regex.IsMatch(text, @"^proxies\s*:", RegexOptions.Multiline))
         {
-            try { text = Encoding.UTF8.GetString(DecodeBase64Flexible(text)); }
+            try
+            {
+                string decoded = Encoding.UTF8.GetString(DecodeBase64Flexible(text)).TrimStart('﻿').Trim();
+                if (decoded.Length > 0) text = decoded;
+            }
             catch (FormatException) { }
         }
 
         var nodes = new List<VpnNode>();
-        if (text.TrimStart().StartsWith('{') || text.TrimStart().StartsWith('['))
+        int skipped = 0;
+
+        // JSON (sing-box / Xray outbounds)
+        if (text.StartsWith('{') || text.StartsWith('['))
         {
             nodes.AddRange(ParseJsonNodes(text));
-            if (nodes.Count > 0) return nodes;
+            if (nodes.Count > 0) return (nodes, 0);
         }
 
-        foreach (string rawLine in text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        // Clash / Mihomo YAML (lightweight proxies: section parser)
+        if (Regex.IsMatch(text, @"^proxies\s*:", RegexOptions.Multiline))
         {
-            string line = rawLine.Trim();
-            if (line.Length == 0) continue;
+            var yamlNodes = ParseClashYamlNodes(text);
+            if (yamlNodes.Count > 0) return (yamlNodes, 0);
+        }
+
+        // Plain URI lines (supports vless/vmess/trojan/ss/hy2/hysteria2/tuic/socks/socks5/http/https)
+        foreach (string rawLine in text.Split(['', '
+'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            string line = rawLine.Trim().TrimStart('﻿');
+            if (line.Length == 0 || line.StartsWith('#') || line.StartsWith("//")) continue;
+            if (line.StartsWith("sub://", StringComparison.OrdinalIgnoreCase))
+            {
+                string unwrapped = UnwrapSubscriptionLink(line);
+                if (unwrapped != line)
+                {
+                    var subRes = ParseSubscriptionPayloadWithStats(unwrapped);
+                    nodes.AddRange(subRes.nodes);
+                    skipped += subRes.skipped;
+                    continue;
+                }
+            }
             var node = ParseNodeUri(line);
             if (node != null) nodes.Add(node);
+            else if (line.Contains("://")) skipped++;
         }
-        return nodes;
+        return (nodes, skipped);
+    }
+
+    static List<VpnNode> ParseClashYamlNodes(string yaml)
+    {
+        var list = new List<VpnNode>();
+        bool inProxies = false;
+        Dictionary<string, string>? cur = null;
+
+        void Flush()
+        {
+            if (cur == null) return;
+            string type = cur.GetValueOrDefault("type", "").ToLowerInvariant();
+            string server = cur.GetValueOrDefault("server", "");
+            int.TryParse(cur.GetValueOrDefault("port", "443"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int port);
+            string name = cur.GetValueOrDefault("name", server);
+            if (type.Length > 0 && server.Length > 0 && port is > 0 and <= 65535)
+            {
+                string net = cur.GetValueOrDefault("network", "tcp").ToLowerInvariant();
+                string sec = cur.GetValueOrDefault("tls", "") == "true" ? "tls" : "none";
+                string tags = $"{type.ToUpperInvariant()} / {net.ToUpperInvariant()}" + (sec != "none" ? $" / {sec.ToUpperInvariant()}" : "") + " / YAML";
+                list.Add(new VpnNode
+                {
+                    name = name,
+                    rawUri = $"{type}://{server}:{port}#{Uri.EscapeDataString(name)}",
+                    protocol = type,
+                    host = server,
+                    port = port,
+                    transport = net,
+                    security = sec,
+                    tags = tags
+                });
+            }
+            cur = null;
+        }
+
+        foreach (string rawLine in yaml.Split(['', '
+']))
+        {
+            string line = rawLine.TrimEnd();
+            string trim = line.TrimStart();
+            if (trim.Length == 0 || trim.StartsWith('#')) continue;
+            if (!char.IsWhiteSpace(line[0]))
+            {
+                if (inProxies) { Flush(); inProxies = false; }
+                if (trim.StartsWith("proxies:", StringComparison.OrdinalIgnoreCase)) inProxies = true;
+                continue;
+            }
+            if (!inProxies) continue;
+            if (trim.StartsWith("- "))
+            {
+                Flush();
+                cur = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                string rest = trim[2..].Trim();
+                if (rest.StartsWith('{') && rest.EndsWith('}'))
+                {
+                    foreach (var pair in rest[1..^1].Split(','))
+                    {
+                        var kv = pair.Split(':', 2);
+                        if (kv.Length == 2) cur[kv[0].Trim()] = kv[1].Trim().Trim('"', ''');
+                    }
+                    Flush();
+                }
+                else
+                {
+                    var kv = rest.Split(':', 2);
+                    if (kv.Length == 2) cur[kv[0].Trim()] = kv[1].Trim().Trim('"', ''');
+                }
+            }
+            else if (cur != null)
+            {
+                var kv = trim.Split(':', 2);
+                if (kv.Length == 2) cur[kv[0].Trim()] = kv[1].Trim().Trim('"', ''');
+            }
+        }
+        Flush();
+        return list;
     }
 
     static List<VpnNode> ParseJsonNodes(string json)
@@ -1060,7 +1381,9 @@ sealed partial class Browser
 
         if (!Uri.TryCreate(uri, UriKind.Absolute, out var u)) return null;
         string scheme = u.Scheme.ToLowerInvariant();
-        if (scheme is not ("vless" or "trojan" or "ss" or "http" or "https" or "socks5")) return null;
+        if (scheme == "socks") scheme = "socks5";
+        if (scheme == "hysteria2") scheme = "hy2";
+        if (scheme is not ("vless" or "trojan" or "ss" or "hy2" or "tuic" or "http" or "https" or "socks5")) return null;
 
         var query = ParseQuery(u.Query);
         string fragment = u.Fragment.Length > 1 ? Uri.UnescapeDataString(u.Fragment[1..]) : "";
@@ -1076,7 +1399,7 @@ sealed partial class Browser
             rawUri = uri,
             protocol = scheme,
             host = u.Host,
-            port = u.Port > 0 ? u.Port : (scheme is "https" or "vless" or "trojan" ? 443 : 80),
+            port = u.Port > 0 ? u.Port : (scheme is "https" or "vless" or "trojan" or "hy2" or "tuic" ? 443 : 80),
             transport = transportType.ToLowerInvariant(),
             security = secType.ToLowerInvariant(),
             tags = tagStr

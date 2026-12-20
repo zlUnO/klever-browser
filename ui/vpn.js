@@ -1,11 +1,14 @@
 "use strict";
 Object.assign(titles,{vpn:"VPN (только браузер)"});
 
-let vpnState={enabled:false,mode:"all",transport:"proxy",localProxy:"http://127.0.0.1:10808",localDns:true,selectedSubId:"",selectedNodeId:"",alwaysDomains:[],bypassDomains:[],subscriptions:[],status:"Отключён",error:"",pinging:false,proxyReachable:null};
-let vpnSearch="",vpnSearchTimer=0;
+let vpnState={enabled:false,mode:"all",transport:"proxy",localProxy:"http://127.0.0.1:10808",localDns:true,selectedSubId:"",selectedNodeId:"",alwaysDomains:[],bypassDomains:[],subscriptions:[],status:"Отключён",error:"",pinging:false,loading:false,proxyReachable:null};
+let vpnSearch="",vpnSearchTimer=0,vpnSubUrlDraft="";
+function receiveVpnClipboard(text){const t=(text||"").trim();if(!t){toast("Буфер обмена пуст");return}vpnSubUrlDraft=t;const inp=$("#vpnSubUrl");if(inp){inp.value=t;inp.focus();toast("Ссылка вставлена из буфера");}}
 
 function receiveVpn(data){
+ const prevCount=(vpnState.subscriptions||[]).length;
  vpnState=data||vpnState;
+ if((vpnState.subscriptions||[]).length>prevCount&&!vpnState.error)vpnSubUrlDraft="";
  const railBtn=$('#rail [data-go="vpn"]');
  if(railBtn){
   railBtn.classList.toggle("vpnOn",!!vpnState.enabled);
@@ -59,7 +62,7 @@ function renderVpn(){
   return '<div class="vpnSub">'
    +'<div class="vpnSubHead"><div class="trim"><b>'+esc(s.title||"Подписка")+'</b>'
    +'<small>'+esc(s.updatedAt||"не обновлялась")+(s.updateIntervalHours?' · авто '+s.updateIntervalHours+'ч.':"")+'</small></div>'
-   +'<button class="vpnIconBtn" data-vpn-refresh="'+esc(s.id)+'" title="Обновить подписку" aria-label="Обновить подписку">'+icon("refresh")+'</button>'
+   +'<button class="vpnIconBtn" data-vpn-refresh="'+esc(s.id)+'" title="Обновить подписку" aria-label="Обновить подписку" '+(v.loading?"disabled":"")+'>'+icon("refresh")+'</button>'
    +'<button class="vpnIconBtn" data-vpn-ping="'+esc(s.id)+'" title="Тест пинга" aria-label="Тест пинга" '+(v.pinging?"disabled":"")+'>'+icon("ping")+'</button>'
    +'<button class="vpnIconBtn warn" data-vpn-del-sub="'+esc(s.id)+'" title="Удалить подписку" aria-label="Удалить подписку">'+icon("x")+'</button>'
    +'</div>'
@@ -83,7 +86,7 @@ function renderVpn(){
   +(tab.url?'<div class="vpnLiveRow"><span>Переключение без перезапуска</span><button class="secondary" data-vpn-reload="1">Обновить вкладку</button></div>':"")
   +(v.error?'<p class="extStatus warn">'+icon("x")+'<span>'+esc(v.error)+'</span></p>':"")
   +'<h3>Подписка (Happ / VLESS / VMess / Trojan)</h3>'
-  +'<div class="vpnAddRow"><input id="vpnSubUrl" class="field" placeholder="https://... (ссылка)" spellcheck="false"><button class="primary" data-vpn-add-sub="1">'+icon("plus")+'Добавить</button></div>'
+  +'<div class="vpnAddRow"><input id="vpnSubUrl" class="field" placeholder="https://..., sub:// или vless://..." spellcheck="false" value="'+esc(vpnSubUrlDraft)+'"><button class="secondary" data-vpn-paste="1" title="Вставить из буфера" aria-label="Вставить из буфера">'+icon("plus")+'</button><button class="primary" data-vpn-add-sub="1" '+(v.loading?"disabled":"")+'>'+(v.loading?"Загрузка…":icon("plus")+"Добавить")+'</button></div>'
   +'<div class="vpnToolsRow"><input id="vpnFilter" class="field" placeholder="Поиск сервера..." value="'+esc(vpnSearch)+'">'
   +'<button class="secondary" data-vpn-ping="" '+(v.pinging?"disabled":"")+'>'+icon("ping")+(v.pinging?"Пинг…":"Тест пинга")+'</button></div>'
   +(subs.length?'<div class="vpnInlineBtns"><button class="secondary" data-vpn-best="1">'+icon("zap")+'Лучший сервер</button><button class="secondary" data-vpn-cores="1">'+icon("folder")+'Папка cores</button></div>':"")
@@ -114,6 +117,20 @@ function renderVpn(){
   clearTimeout(vpnSearchTimer);
   vpnSearchTimer=setTimeout(filterVpnNodesInPlace,60);
  };
+ const subInp=$("#vpnSubUrl");
+ if(subInp){
+  subInp.oninput=()=>{vpnSubUrlDraft=subInp.value;};
+  subInp.onkeydown=e=>{
+   if(e.key==="Enter"){
+    e.preventDefault();
+    const url=subInp.value.trim();
+    if(!url){toast("Вставьте ссылку на подписку");return;}
+    if(vpnState.loading)return;
+    vpnSubUrlDraft=url;
+    send("vpn",{action:"addSub",url});
+   }
+  };
+ }
 }
 
 function vpnClick(b){
@@ -123,9 +140,20 @@ function vpnClick(b){
  if(d.vpnCheckProxy){send("vpn",{action:"checkProxy"});return true}
  if(d.vpnBest){send("vpn",{action:"selectBest"});return true}
  if(d.vpnCores){send("vpn",{action:"openCores"});return true}
+ if(d.vpnPaste){
+  if(navigator.clipboard&&navigator.clipboard.readText){
+   navigator.clipboard.readText().then(t=>{
+    const v=(t||"").trim();
+    if(v)receiveVpnClipboard(v);else send("vpn",{action:"readClipboard"});
+   }).catch(()=>send("vpn",{action:"readClipboard"}));
+  }else{send("vpn",{action:"readClipboard"});}
+  return true;
+ }
  if(d.vpnAddSub){
-  const url=($("#vpnSubUrl")?.value||"").trim();
-  if(!url){toast("Вставьте ссылку на подписку");return true}
+  const url=($("#vpnSubUrl")?.value||vpnSubUrlDraft||"").trim();
+  if(!url){toast("Вставьте ссылку на подписку");$("#vpnSubUrl")?.focus();return true}
+  if(vpnState.loading)return true;
+  vpnSubUrlDraft=url;
   send("vpn",{action:"addSub",url});return true;
  }
  if(d.vpnRefresh){send("vpn",{action:"refreshSub",id:d.vpnRefresh});return true}

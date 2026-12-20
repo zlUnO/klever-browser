@@ -491,6 +491,7 @@ chrome.webview.addEventListener("message",({data:m})=>{
  if(m.vaultReveal)receiveVaultReveal(m.vaultReveal);
  if("vaultPrompt" in m)receiveVaultPrompt(m.vaultPrompt);
  if(m.vpn)receiveVpn(m.vpn);
+ if(m.vpnClipboard!==undefined&&typeof receiveVpnClipboard==="function")receiveVpnClipboard(m.vpnClipboard);
  receiveFeaturesMessage(m);
  receiveV10Message(m);
  if(m.findResult){const s=$("#findStatus");if(s)s.textContent=m.findResult.cleared?"":m.findResult.found?"Найдено":"Не найдено";}
