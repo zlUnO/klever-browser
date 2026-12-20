@@ -497,7 +497,7 @@ sealed partial class Browser
           g.low.gain.value={{low}};g.mid.gain.value={{mid}};g.high.gain.value={{high}};
           g.comp.threshold.value={{(comp ? -24 : 0)}};g.comp.ratio.value={{(comp ? 6 : 1)}};
           return 'ok';
-        }catch(e){return 'cors'}})()
+        }catch(e){return 'cors';} })()
         """;
         try
         {
