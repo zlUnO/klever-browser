@@ -26,6 +26,31 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('packages.lock.json', 'Klever.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Cache incremental obj/ build output
+        uses: actions/cache@v4
+        with:
+          path: obj
+          key: ${{ runner.os }}-obj-${{ hashFiles('packages.lock.json', 'Klever.csproj', 'src/**/*.cs') }}
+          restore-keys: |
+            ${{ runner.os }}-obj-
+
+      - name: Cache previous release EXE for delta patch
+        uses: actions/cache@v4
+        id: prev-exe-cache
+        with:
+          path: .ci-cache/prev-release
+          key: ${{ runner.os }}-prev-exe-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-prev-exe-
+
       - name: Restore (locked mode)
         run: dotnet restore Klever.csproj -r win-x64 --locked-mode
 
@@ -70,16 +95,39 @@ jobs:
             }
             $prevJson = Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/releases/latest" -Headers @{ Authorization = "Bearer $env:GH_TOKEN"; "User-Agent" = "klever-ci" }
             $prevVer = $prevJson.tag_name.TrimStart('v', 'V')
-            $asset = $prevJson.assets | Where-Object { $_.name -eq "Klever-win-x64.exe" } | Select-Object -First 1
-            if ($asset -and $prevVer -and $prevVer -ne $newVer) {
-              Invoke-WebRequest -Uri $asset.browser_download_url -OutFile ./out/prev-Klever-win-x64.exe -UseBasicParsing
+            $cachedExe = ".ci-cache/prev-release/prev-Klever-win-x64.exe"
+            $cachedVerFile = ".ci-cache/prev-release/prev-version.txt"
+            $cachedVer = if (Test-Path $cachedVerFile) { (Get-Content $cachedVerFile -Raw).Trim() } else { "" }
+
+            $prevPath = "./out/prev-Klever-win-x64.exe"
+            $havePrev = $false
+            if ($prevVer -and $prevVer -ne $newVer -and (Test-Path $cachedExe) -and $cachedVer -eq $prevVer) {
+              Copy-Item $cachedExe $prevPath -Force
+              $havePrev = $true
+              Write-Host "Using cached previous EXE for v$prevVer (skipped 117 MB download)."
+            } else {
+              $asset = $prevJson.assets | Where-Object { $_.name -eq "Klever-win-x64.exe" } | Select-Object -First 1
+              if ($asset -and $prevVer -and $prevVer -ne $newVer) {
+                Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $prevPath -UseBasicParsing
+                $havePrev = $true
+                Write-Host "Downloaded previous EXE for v$prevVer from GitHub Releases."
+              }
+            }
+
+            if ($havePrev) {
               $deltaName = "klever-delta-$prevVer-to-$newVer.bin"
-              python tools/make_delta.py ./out/prev-Klever-win-x64.exe ./out/Klever-win-x64.exe "./out/$deltaName"
-              Remove-Item ./out/prev-Klever-win-x64.exe -Force
+              python tools/make_delta.py $prevPath ./out/Klever-win-x64.exe "./out/$deltaName"
+              Remove-Item $prevPath -Force -ErrorAction SilentlyContinue
               Write-Host "Generated delta patch: $deltaName"
             } else {
               Write-Host "No previous release EXE found; skipping delta patch."
             }
+
+            # Store freshly built EXE for the next release run cache
+            New-Item -ItemType Directory -Force -Path ".ci-cache/prev-release" | Out-Null
+            Copy-Item ./out/Klever-win-x64.exe $cachedExe -Force
+            Set-Content -Path $cachedVerFile -Value $newVer -Encoding ascii -NoNewline
+            Write-Host "Cached Klever-win-x64.exe (v$newVer) for next delta build."
           } catch {
             Write-Warning "Delta generation skipped: $_"
           }
