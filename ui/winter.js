@@ -482,3 +482,14 @@
 })();
 
 document.addEventListener('visibilitychange', () => { if (!document.hidden && window.kleverWinter) window.kleverWinter.refresh(); });
+
+// Klever v2.2.4: Hide New-Tab-only winter chrome layers when a website tab is active
+(function(){
+ function syncSiteState(){
+  const onSite = (typeof tab !== "undefined" && !!tab && !!tab.url) || document.body?.classList?.contains("hasPage");
+  document.body?.classList?.toggle("klv-site-active", !!onSite);
+ }
+ setInterval(syncSiteState, 250);
+ document.addEventListener("pointerdown", () => setTimeout(syncSiteState, 60), { passive: true });
+ syncSiteState();
+})();

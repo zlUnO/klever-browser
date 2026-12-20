@@ -392,37 +392,21 @@ body[data-theme="winter"] #klvNyCountdown.show { display: inline-flex; align-ite
  #klvSnowCanvas { display: none !important; }
 }
 
-
-/* === Klever v2.2.3 Winter Z-Index & Visual Polish === */
-body[data-theme="winter"] #start {
- isolation: isolate;
- position: relative;
- z-index: 1;
-}
-body[data-theme="winter"] #start::before,
-body[data-theme="winter"] #klvHorizon,
-body[data-theme="winter"] #klvSleigh {
- z-index: 0 !important;
- pointer-events: none !important;
-}
-body[data-theme="winter"] #klvSnowCanvas {
- z-index: 1 !important;
- pointer-events: none !important;
-}
-body[data-theme="winter"] #center {
- position: relative !important;
- z-index: 20 !important;
-}
-body[data-theme="winter"] #rail,
-body[data-theme="winter"] header,
-body[data-theme="winter"] #strip,
-body[data-theme="winter"] #tabs,
-body[data-theme="winter"] #bar {
- position: relative !important;
- z-index: 40 !important;
+/* === Klever v2.2.4 Layout-Safe Winter Polish (ZERO position overrides on shell) === */
+/* Hide ALL New-Tab-only winter layers when a website tab is active */
+body.klv-site-active #klvSnowCanvas,
+body.klv-site-active #klvGarland,
+body.klv-site-active #klvHorizon,
+body.klv-site-active #klvSleigh,
+body.klv-site-active .klv-frost,
+body.klv-site-active #klvSnowman,
+body.klv-site-active #klvGift,
+body.klv-site-active #klvBlizzardBtn,
+body.klv-site-active #klvNyCountdown {
+ display: none !important;
 }
 
-/* Crisp smooth rounded active tab pill (removes octagonal/beveled edges) */
+/* Crisp smooth rounded active tab pill (no position changes) */
 body[data-theme="winter"] .tab.active,
 body[data-theme="winter"] .tab[aria-selected="true"] {
  border-radius: 10px !important;
@@ -432,19 +416,31 @@ body[data-theme="winter"] .tab[aria-selected="true"] {
  box-shadow: 0 0 12px rgba(138, 232, 255, 0.16) !important;
 }
 
-/* Non-overlapping bottom-right Blizzard button + Customize button */
+/* Non-overlapping fixed bottom-right Blizzard button */
 body[data-theme="winter"] #klvBlizzardBtn {
+ position: fixed !important;
  right: 168px !important;
  bottom: 18px !important;
  z-index: 30 !important;
  white-space: nowrap !important;
 }
-body[data-theme="winter"] #themeBtn {
- z-index: 30 !important;
+
+/* Strictly fixed winter background layers behind #center */
+body[data-theme="winter"] #klvHorizon,
+body[data-theme="winter"] #klvSleigh {
+ position: fixed !important;
+ z-index: 0 !important;
+ pointer-events: none !important;
+}
+body[data-theme="winter"] #klvSnowCanvas {
+ position: fixed !important;
+ z-index: 1 !important;
+ pointer-events: none !important;
 }
 
-/* Larger, crisper Snowman perched cleanly on right-lower snow horizon */
+/* Larger, crisper interactive Snowman & Gift Box (strictly fixed) */
 body[data-theme="winter"] #klvSnowman {
+ position: fixed !important;
  left: auto !important;
  right: 32px !important;
  bottom: 76px !important;
@@ -452,9 +448,8 @@ body[data-theme="winter"] #klvSnowman {
  height: 112px !important;
  z-index: 18 !important;
 }
-
-/* Larger, crisper Gift Box on bottom-left next to cabin/horizon */
 body[data-theme="winter"] #klvGift {
+ position: fixed !important;
  left: 76px !important;
  bottom: 24px !important;
  width: 54px !important;
@@ -462,18 +457,19 @@ body[data-theme="winter"] #klvGift {
  z-index: 18 !important;
 }
 
-/* New Year Countdown pill integrated cleanly below Clock */
+/* New Year Countdown pill neatly below Clock inside #center */
 body[data-theme="winter"] #klvNyCountdown {
  position: static !important;
  transform: none !important;
  margin: 4px auto 0 !important;
- z-index: 21 !important;
 }
 
 /* Crisp delicate fairy-light garland bulbs */
 body[data-theme="winter"] #klvGarland {
+ position: fixed !important;
  z-index: 12 !important;
  height: 34px !important;
+ pointer-events: none !important;
 }
 body[data-theme="winter"] .klv-bulb {
  width: 6px !important;
@@ -483,7 +479,6 @@ body[data-theme="winter"] .klv-bulb {
 body[data-theme="winter"] .klv-bulb.gold { color: #ffd875; }
 body[data-theme="winter"] .klv-bulb.ice { color: #8ae8ff; }
 
-/* Never let frost-wipe overlay accidentally stay visible */
 #klvFrostWipe:not(.active) {
  display: none !important;
 }
