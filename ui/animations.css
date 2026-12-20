@@ -166,7 +166,7 @@ html.klv-sel-fallback *::selection {
  margin: 0;
  padding: 0;
  color: transparent !important;
- -webkit-text-stroke: 1.35px rgba(255, 255, 255, 0.88);
+ -webkit-text-stroke: 0.95px rgba(255, 255, 255, 0.88);
  paint-order: stroke fill;
  text-shadow: 0 0 6px rgba(255, 255, 255, 0.34);
  white-space: pre;

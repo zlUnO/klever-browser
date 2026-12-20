@@ -723,7 +723,7 @@ sealed partial class Browser
                 .klv-site-sel-glyph {
                   position: fixed; margin: 0; padding: 0;
                   color: transparent !important;
-                  -webkit-text-stroke: 1.35px rgba(255,255,255,0.88);
+                  -webkit-text-stroke: 0.95px rgba(255,255,255,0.88);
                   paint-order: stroke fill;
                   text-shadow: 0 0 6px rgba(255,255,255,0.34);
                   white-space: pre; pointer-events: none; user-select: none;
@@ -925,7 +925,7 @@ sealed partial class Browser
               const lines = mergeLineRects(rawRects);
               if (!lines.length) { hideSiteSel(); return; }
 
-              const padX = 4, padY = 2;
+              const padX = 6, padY = 1;
               for (let i = 0; i < lines.length; i++) {
                 const b = lines[i];
                 let el = selBox.children[i];

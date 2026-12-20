@@ -1,74 +1,76 @@
 <!doctype html>
 <html lang="ru">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Клевер — лёгкий браузер для Windows с E2E-синхронизацией и шейдерами</title>
-  <link rel="stylesheet" href="style.css">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Клевер v2.3.0 — Браузер для Windows</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
-<body>
+<body data-theme="winter">
   <header class="hero">
-    <nav class="nav">
-      <div class="brand">🍀 Клевер</div>
-      <div class="links">
-        <a href="#features">Возможности</a>
-        <a href="#compare">Сравнение</a>
-        <a href="#privacy">Приватность</a>
-        <a href="../docs/PRIVACY_POLICY.md">Политика</a>
-      </div>
-    </nav>
-    <div class="heroBody">
-      <span class="pill">Windows 10/11 · v1.0.36 · Open Source</span>
-      <h1>Быстрый браузер без телеметрии,<br>сделанный под тебя</h1>
-      <p>Локальный AES-256-GCM сейф паролей, боковые веб-панели, Студия тем, GPU-шейдеры, блокировщик рекламы и E2E-синхронизация через Google Drive <code>appDataFolder</code> — без единого собственного сервера.</p>
-      <div class="cta">
-        <a class="btn primary" href="https://github.com/zlUnO/klever-browser/releases/latest">Скачать для Windows</a>
-        <a class="btn ghost" href="https://github.com/zlUnO/klever-browser">Исходный код на GitHub</a>
-      </div>
+    <div class="badge">v2.3.0 · .NET 10 · WebView2</div>
+    <h1>🍀 Клевер</h1>
+    <p class="lead">Быстрый, приватный и по-настоящему кастомизируемый браузер для Windows с 14 атмосферными темами, контурным выделением текста, многопоточными загрузками и локальным мостом для ИИ-агентов.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/zlUnO/klever-browser/releases/latest">Скачать v2.3.0</a>
+      <a class="btn" href="marketplace.html">Маркетплейс</a>
+      <a class="btn" href="https://github.com/zlUnO/klever-browser">GitHub</a>
+    </div>
+    <div class="theme-switch" role="group" aria-label="Переключатель тем">
+      <button type="button" data-theme="winter" class="active">Зимняя сказка</button>
+      <button type="button" data-theme="sakura">Сакура</button>
+      <button type="button" data-theme="tokyo">Tokyo Night</button>
+      <button type="button" data-theme="forest">Deep Forest</button>
     </div>
   </header>
 
-  <main>
-    <section id="features" class="section">
-      <h2>Ключевые возможности</h2>
+  <main class="container">
+    <section class="selection-demo">
+      <h2>Живое превью нового выделения текста</h2>
+      <p>В <b>v2.3.0</b> увеличен левый отступ до <code>6px</code>, поджаты межстрочные рамки (<code>1px</code>) и утончена обводка до <code>0.95px</code> — кириллица читается идеально:</p>
+      <div class="sel-box">
+        <span class="sel-line">Уникальное выделение без синей плашки —</span>
+        <span class="sel-line">ровный белый контур вокруг каждой буквы и строки.</span>
+      </div>
+    </section>
+
+    <section class="features">
+      <h2>Что нового в v2.3.0</h2>
       <div class="grid">
-        <article class="card"><h3>Пароли и сессии</h3><p>Шифрование AES-256-GCM локально на диске, автоподстановка, захват SPA-логинов и ручной импорт <code>cookies.sqlite</code>.</p></article>
-        <article class="card"><h3>Веб-панели и сайдбар</h3><p>Telegram, Discord, Spotify и любые сайты в боковой панели с полным редактором чекбоксов, иконок и порядка.</p></article>
-        <article class="card"><h3>Студия, шейдеры и маркетплейс</h3><p>Тёмный и светлый матовый стиль, CRT, Vignette, Grain, Night Eye-Care и обмен темами одной ссылкой <code>klever-theme://</code>.</p></article>
-        <article class="card"><h3>E2E Google Sync</h3><p>PBKDF2-SHA256 (310 000) + AES-256-GCM прямо в скрытой папке <code>appDataFolder</code> вашего Google Диска.</p></article>
-        <article class="card"><h3>Встроенный VPN-клиент</h3><p>Поддержка Happ / Remnawave / Clash / VLESS / VMess / Trojan с изолированным проксированием только для браузера.</p></article>
-        <article class="card"><h3>Автообновление с SHA-256</h3><p>Мгновенная проверка релизов на GitHub, проверка контрольной суммы и удобный установщик Inno Setup (RU/EN).</p></article>
+        <article class="card"><h3>14 атмосферных тем</h3><p>Зимняя сказка, Сакура, Дождь, Осень, Nordic, Tokyo Night, Midnight Glass, Ocean Depth, Aurora Dark и другие + Яндекс Погода.</p></article>
+        <article class="card"><h3>Ghost & Always-on-Top</h3><p>Полупрозрачный click-through режим окна, мини-окно поверх всех окон и чистый стрим-режим для OBS.</p></article>
+        <article class="card"><h3>Streamer Mode + Vault 2.0</h3><p>Размытие полей пароля/почты/телефона, генератор паролей и пассфраз, TOTP 2FA, Aliased Email и Anti-Phishing Shield.</p></article>
+        <article class="card"><h3>Mind-Map, Glance, Whiteboard</h3><p>Карта вкладок на Canvas, предпросмотр ссылок по Shift-клику, рисование поверх страниц и Drag Shelf.</p></article>
+        <article class="card"><h3>Многопоточные загрузки</h3><p>4–8 Range-потоков, автосортировка по папкам, SHA-256 проверка, пульс прогресса и перехват magnet/media.</p></article>
+        <article class="card"><h3>AgentBridge + MCP</h3><p>Локальный мост <code>127.0.0.1</code> с токеном и <code>tools/klever-cli.py</code> для Codex, Claude Code и Antigravity.</p></article>
       </div>
     </section>
 
-    <section id="compare" class="section">
-      <h2>Честное сравнение</h2>
-      <div class="tableWrap">
-        <table>
-          <thead>
-            <tr><th>Функция</th><th>Клевер</th><th>Opera GX</th><th>Arc / Zen</th><th>Chrome</th><th>Firefox</th></tr>
-          </thead>
-          <tbody>
-            <tr><td>Телеметрия по умолчанию</td><td>Нет</td><td>Да</td><td>Частично</td><td>Да</td><td>Да (отключаемо)</td></tr>
-            <tr><td>Синхронизация без сервера автора</td><td>Да (Google E2E)</td><td>Нет</td><td>Нет</td><td>Нет</td><td>Свой сервер / Mozilla</td></tr>
-            <tr><td>Боковые веб-панели с редактором</td><td>Да</td><td>Да</td><td>Частично</td><td>Нет</td><td>Через расширения</td></tr>
-            <tr><td>Встроенные CSS-шейдеры и маркетплейс</td><td>Да</td><td>Моды</td><td>Нет</td><td>Нет</td><td>Нет</td></tr>
-            <tr><td>Платформы</td><td>Windows</td><td>Win / macOS</td><td>Win / macOS / Linux</td><td>Все</td><td>Все</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section id="privacy" class="section">
-      <h2>Приватность без компромиссов</h2>
-      <p class="lead">Клевер не собирает аналитику, не отправляет историю или пароли на серверы разработчика и не сканирует другие браузеры на вашем ПК. Кодовая фраза E2E-синхронизации никогда не покидает ваше устройство.</p>
-      <p><a class="btn ghost" href="../docs/PRIVACY_POLICY.md">Читать политику конфиденциальности</a></p>
+    <section class="updates">
+      <h2>Режимы обновления</h2>
+      <table>
+        <thead><tr><th>Режим</th><th>Файл</th><th>Размер</th><th>Назначение</th></tr></thead>
+        <tbody>
+          <tr><td>UI-патч</td><td><code>klever-ui-2.3.0.zip</code></td><td>~200 КБ</td><td>Мгновенное обновление интерфейса</td></tr>
+          <tr><td>Дельта-патч</td><td><code>klever-delta-PREV-to-2.3.0.bin</code></td><td>~1–15 МБ</td><td>Быстрый патч EXE (<code>KLVDIFF1</code>)</td></tr>
+          <tr><td>Полный релиз</td><td><code>Klever-win-x64.exe</code></td><td>~117 МБ</td><td>Портативная версия / установщик</td></tr>
+        </tbody>
+      </table>
     </section>
   </main>
 
-  <footer class="footer">
-    <span>© 2026 Klever Browser · Open Source</span>
-    <a href="https://github.com/zlUnO/klever-browser/releases/latest">Релизы</a>
+  <footer>
+    <p>Клевер · Версия 2.3.0 · Обновлено 2026-12-20 · <a href="https://github.com/zlUnO/klever-browser/blob/main/PRIVACY.md">Приватность</a></p>
   </footer>
+
+  <script>
+    document.querySelectorAll('.theme-switch button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.body.dataset.theme = btn.dataset.theme;
+        document.querySelectorAll('.theme-switch button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+  </script>
 </body>
 </html>

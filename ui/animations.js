@@ -419,7 +419,7 @@
   if (!lines.length) { hideSelLayers(); return; }
 
   ensureSelLayers();
-  const padX = 4, padY = 2;
+  const padX = 6, padY = 1;
   const boxNodes = _selBox.children;
   for (let i = 0; i < lines.length; i++) {
    const b = lines[i];

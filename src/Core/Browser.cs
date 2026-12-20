@@ -220,6 +220,7 @@ sealed partial class Browser : Form
         }
 
         exiting = true;
+        StopAgentBridge();
 
         sleeper.Stop();
         writer.Stop();
@@ -273,14 +274,14 @@ sealed partial class Browser : Form
         [
             "ui", "style", "chrome", "sites", "design", "widgets",
             "extensions", "vpn", "features", "v10", "polish2026",
-            "vault", "tgweb", "v27", "v30", "v31", "sync", "marketplace", "containers", "focus", "v37", "onboarding", "visuals", "animations", "winter"
+            "vault", "tgweb", "v27", "v30", "v31", "sync", "marketplace", "containers", "focus", "v37", "onboarding", "visuals", "animations", "winter", "v230"
         ];
 
         string[] scripts =
         [
             "ui", "chrome", "sites", "design", "widgets",
             "extensions", "vpn", "features", "v10", "style",
-            "polish2026", "vault", "v27", "v30", "v31", "i18n", "sync", "marketplace", "containers", "focus", "visuals", "animations", "winter"
+            "polish2026", "vault", "v27", "v30", "v31", "i18n", "sync", "marketplace", "containers", "focus", "visuals", "animations", "winter", "v230"
         ];
 
         using var css = new MemoryStream(256 * 1024);
@@ -951,6 +952,7 @@ sealed partial class Browser : Form
             case "rail-context-menu": HandleRailContextMenu(arg.Clone()); break;
             case "studio": HandleStudio(arg.Clone()); break;
             case "translate": HandleTranslate(arg.Clone()); break;
+            case "v230": HandleV230(arg.Clone()); break;
             case "smartSearch": HandleSmartSearch(arg.Clone()); break;
             case "darkMode": HandleDarkMode(arg.Clone()); break;
             case "adaptiveTheme": HandleAdaptiveTheme(arg.Clone()); break;
