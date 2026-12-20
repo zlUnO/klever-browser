@@ -1,0 +1,107 @@
+.vaultSecBar{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;border:1px solid var(--line);font-size:12px;margin-bottom:10px;background:rgba(255,255,255,.04)}
+.vaultSecBar svg{width:15px;height:15px;flex:none}
+.vaultSecBar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vaultSecBar.ok{border-color:color-mix(in srgb,#10b981 35%,transparent);color:#a7f3d0}
+.vaultSecBar.ok svg{color:#10b981}
+.vaultSecBar.warn{border-color:color-mix(in srgb,#f59e0b 35%,transparent);color:#fde68a}
+.vaultSecBar.warn svg{color:#f59e0b}
+.vaultMiniBtn{border:1px solid var(--line);background:rgba(255,255,255,.06);color:#f5f8ff;border-radius:8px;height:24px;padding:0 9px;font-size:11px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.vaultMiniBtn.accent{background:var(--sel);border-color:color-mix(in srgb,var(--accent) 45%,transparent);color:var(--accent)}
+.vaultMiniBtn:hover{background:var(--hover)}
+.vaultTabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px;padding:4px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
+.vaultTab{flex:1 1 auto;min-width:0;height:28px;padding:0 7px;border:0;border-radius:9px;background:transparent;color:var(--dim);font-size:11.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px;transition:background .15s var(--ease),color .15s var(--ease)}
+.vaultTab:hover{color:#eef3ff;background:rgba(255,255,255,.05)}
+.vaultTab.on{background:var(--sel);color:var(--accent)}
+.vaultTab em{font-style:normal;font-size:10px;padding:1px 5px;border-radius:99px;background:rgba(255,255,255,.08);color:#e6eefc}
+.vaultToolRow{display:flex;align-items:center;gap:7px;margin-bottom:10px}
+.vaultToolRow .find{flex:1;min-width:0;margin:0}
+.vaultAddBtn{flex:none;width:36px;height:36px;border-radius:11px;border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);background:var(--sel);color:var(--accent);display:grid;place-items:center;cursor:pointer}
+.vaultAddBtn:hover{filter:brightness(1.12)}
+.vaultItem{border:1px solid var(--line);border-radius:13px;padding:10px;margin-bottom:8px;background:rgba(255,255,255,.035);transition:border-color .15s var(--ease)}
+.vaultItem:hover{border-color:color-mix(in srgb,var(--accent) 32%,var(--line))}
+.viHead{display:flex;align-items:center;gap:9px;min-width:0}
+.viHead>i{width:30px;height:30px;border-radius:9px;background:var(--sel);color:var(--accent);display:grid;place-items:center;flex:none}
+.viHead>i svg{width:16px;height:16px}
+.viHead .trim{flex:1;min-width:0}
+.viHead b,.viHead small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.viHead b{font-size:13px;color:#f5f8ff;font-weight:600}
+.viHead small{font-size:11.5px;color:var(--dim)}
+.vaultIconBtn{width:28px;min-width:28px;height:28px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--dim);display:grid;place-items:center;cursor:pointer}
+.vaultIconBtn:hover{background:var(--hover);color:#fff}
+.vaultIconBtn.active{color:var(--accent)}
+.vaultIconBtn.danger:hover{color:#ffa0ad}
+.vaultIconBtn svg{width:15px;height:15px}
+.viSecret{margin-top:7px;padding:6px 8px;border-radius:8px;background:rgba(0,0,0,.28);border:1px solid var(--line);font-size:12px;word-break:break-all;color:#f5f8ff}
+.viTotp{margin-top:7px;display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:9px;background:var(--sel);border:1px solid color-mix(in srgb,var(--accent) 30%,transparent)}
+.viTotp span{font-size:10px;font-weight:700;color:var(--accent);text-transform:uppercase}
+.viTotp b{font:700 14px ui-monospace,SFMono-Regular,Consolas,monospace;color:#f5f8ff;letter-spacing:.06em;flex:1}
+.viTotp small{font-size:11px;color:var(--dim)}
+.viActions{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.vaultChip{display:inline-flex;align-items:center;gap:4px;height:25px;padding:0 8px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.045);color:#dce6f7;font-size:11px;cursor:pointer}
+.vaultChip svg{width:12px;height:12px}
+.vaultChip:hover{background:var(--hover);color:#fff}
+.vaultChip.danger:hover{color:#ffa0ad;border-color:color-mix(in srgb,#ffa0ad 40%,transparent)}
+.viAddrMeta{display:flex;flex-direction:column;gap:2px;margin-top:7px;font-size:11.5px;color:#c7d4e8}
+.viNoteText{margin:6px 0 0;font-size:12px;color:#c7d4e8;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+.vBankCard{border-radius:15px;padding:12px 13px;margin-bottom:9px;color:#fff;position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.16);box-shadow:0 8px 22px rgba(0,0,0,.28)}
+.vBankCard.bk-sber{background:linear-gradient(135deg,#0f6d3f,#21a038 60%,#0a3d24)}
+.vBankCard.bk-tbank{background:linear-gradient(135deg,#1d1d1f,#2c2c2e 55%,#d4a900);color:#fff}
+.vBankCard.bk-alfa{background:linear-gradient(135deg,#8f1116,#ef3124 65%,#5a0b0e)}
+.vBankCard.bk-vtb{background:linear-gradient(135deg,#002882,#0070c9 65%,#00184a)}
+.vBankCard.bk-ozon{background:linear-gradient(135deg,#005bff,#1834a8 65%,#e11d74)}
+.vBankCard.bk-yandex{background:linear-gradient(135deg,#1b1c20,#30323a 60%,#facc15)}
+.vBankCard.bk-mir{background:linear-gradient(135deg,#0f5132,#146c94)}
+.vBankCard.bk-visa{background:linear-gradient(135deg,#1a1f71,#2e4cb8)}
+.vBankCard.bk-mc{background:linear-gradient(135deg,#7c1d1d,#b45309)}
+.vBankCard.bk-custom{background:linear-gradient(135deg,#1e293b,#334155)}
+.vbcTop{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;opacity:.9}
+.vbcNum{font:700 16px ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.08em;margin:12px 0 10px}
+.vbcBot{display:flex;gap:14px;font-size:11.5px}
+.vbcBot small{display:block;font-size:9.5px;opacity:.7;text-transform:uppercase}
+.vbcActs{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.18)}
+.vbcActs button{height:24px;padding:0 8px;border-radius:7px;border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.25);color:#fff;font-size:11px;display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.vbcActs button:hover{background:rgba(0,0,0,.4)}
+.vbcActs button svg{width:12px;height:12px}
+.vaultStatGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+.vStat{border:1px solid var(--line);border-radius:11px;padding:8px 4px;text-align:center;background:rgba(255,255,255,.03)}
+.vStat strong{display:block;font:750 18px Manrope,sans-serif;color:#f5f8ff}
+.vStat span{font-size:10.5px;color:var(--dim)}
+.vaultIssue{display:flex;flex-direction:column;gap:3px;padding:8px 10px;border-radius:11px;border:1px solid color-mix(in srgb,#f59e0b 30%,transparent);background:color-mix(in srgb,#f59e0b 8%,transparent);margin-bottom:6px;font-size:12px}
+.vaultIssue small{color:var(--dim)}
+.vaultIssue .vaultChip{align-self:flex-start;margin-top:4px}
+.vgOutBox{display:flex;align-items:center;gap:6px}
+.vgOutBox input{flex:1;min-width:0;height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:#f5f8ff;font:600 13px ui-monospace,SFMono-Regular,Consolas,monospace}
+.vaultMsg{padding:7px 10px;border-radius:10px;font-size:12px;margin-bottom:8px}
+.vaultMsg.ok{background:color-mix(in srgb,#10b981 12%,transparent);border:1px solid color-mix(in srgb,#10b981 30%,transparent);color:#a7f3d0}
+.vaultMsg.err{background:color-mix(in srgb,#ef4444 14%,transparent);border:1px solid color-mix(in srgb,#ef4444 35%,transparent);color:#fecaca}
+.vaultSettingsBox{margin-top:14px;border:1px solid var(--line);border-radius:13px;padding:8px 10px;background:rgba(255,255,255,.025)}
+.vaultSettingsBox summary{cursor:pointer;display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:#dce6f7;list-style:none}
+.vaultSettingsBox summary svg{width:15px;height:15px;color:var(--accent)}
+.vaultSettingsBody{display:grid;gap:7px;margin-top:10px}
+.vaultIoRow{display:grid;grid-template-columns:1fr 1fr;gap:7px;align-items:end}
+.vaultNeverRow{display:flex;align-items:center;justify-content:space-between;padding:5px 8px;border-radius:8px;background:rgba(255,255,255,.04);font-size:12px}
+.vaultEditor{display:grid;gap:8px}
+.vaultLockCard{display:grid;justify-items:center;gap:10px;padding:20px 12px;text-align:center;border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.03)}
+.vaultLockIcon{width:46px;height:46px;border-radius:14px;background:var(--sel);color:var(--accent);display:grid;place-items:center}
+.vaultLockIcon svg{width:24px;height:24px}
+.vaultLockCard label,.vaultLockCard .primary{width:100%}
+#vaultSaveBanner{position:fixed;top:98px;right:16px;z-index:9999;width:300px;padding:12px 13px;border-radius:15px;background:rgba(16,22,34,.92);backdrop-filter:blur(22px) saturate(140%);border:1px solid rgba(255,255,255,.14);box-shadow:0 14px 36px rgba(0,0,0,.45);color:#f5f8ff;font-size:12.5px}
+.vsbHead{display:flex;align-items:center;gap:8px}
+.vsbHead svg{width:16px;height:16px;color:var(--accent);flex:none}
+.vsbHead b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vsbClose{border:0;background:transparent;color:var(--dim);cursor:pointer;padding:2px;display:grid;place-items:center}
+.vsbClose svg{width:14px;height:14px}
+.vsbSub{margin:4px 0 0 24px;font-size:11.5px;color:var(--dim)}
+.vsbBtns{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}
+.vsbBtns .primary,.vsbBtns .secondary{margin:0;height:30px;font-size:12px}
+.game .vaultItem,.game .vBankCard,.game .vaultSettingsBox,.game #vaultSaveBanner{border-radius:10px 3px}
+
+.vaultSesBar{display:grid;gap:7px;margin-bottom:9px}
+.vaultSesBar .primary{margin:0;height:34px;font-size:12.5px}
+.vaultSesQuick{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.vaultSesQuick .secondary{margin:0;height:30px;font-size:11.5px;padding:0 6px}
+.vaultSesFilters{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:9px}
+.vaultSesFilters .vaultChip.on{background:var(--sel);border-color:color-mix(in srgb,var(--accent) 45%,transparent);color:var(--accent)}
+.vaultSesSubBox{display:grid;gap:7px;padding:10px;border-radius:13px;border:1px solid color-mix(in srgb,var(--accent) 32%,var(--line));background:rgba(255,255,255,.04);margin-bottom:10px}
+.vaultChip.primaryish{background:var(--sel);border-color:color-mix(in srgb,var(--accent) 45%,transparent);color:var(--accent)}
+.vaultSesWarn{font-size:11px;color:#fde68a;background:color-mix(in srgb,#f59e0b 8%,transparent);border:1px solid color-mix(in srgb,#f59e0b 28%,transparent);border-radius:10px;padding:7px 9px;line-height:1.4;margin:10px 0 0}

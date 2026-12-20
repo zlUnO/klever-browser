@@ -1,0 +1,59 @@
+/* Local cosmetic filters for Klever Shield. */
+ins.adsbygoogle,amp-ad,amp-embed[type="taboola"],ad-slot,ad-unit,google-ad,
+iframe[id^="google_ads_iframe"],iframe[id^="aswift_"],iframe[src*="//ads.adfox.ru/"],
+iframe[src*="doubleclick.net"],iframe[src*="googlesyndication.com"],
+iframe[src*="an.yandex.ru"],iframe[src*="exoclick.com"],iframe[src*="popads.net"],
+[id^="div-gpt-ad-"],[id^="yandex_rtb_"],[id^="yandex_ad_"],[id^="adfox_"],
+[data-ad-client^="ca-pub-"],[data-ad-slot][data-ad-format],[data-ad-unit-path],
+[data-advertisement-id],[data-testid="ad-container"],[data-testid="ad-slot"],[data-ad-placeholder],
+[data-ad="true"],[data-is-ad="true"],[data-role="advertisement"],
+.advertisement,.advertising-banner,.ad-container,.ad-slot,.ad-banner,.ad-unit,.ad-wrapper,
+.advert-block,.adv-block,.adfox-banner,.yandex-rtb,.adsbygoogle,.sponsored-ad,
+.sticky-ad,.floating-ad,.bottom-ad-banner,.side-ad-banner,.preroll-overlay,.video-ad-overlay,
+#advertisement,#ad-banner,#ad-container,#sponsored-links,.commercial-unit-desktop-top,
+ytd-ad-slot-renderer,ytd-display-ad-renderer,ytd-promoted-sparkles-web-renderer,
+ytd-promoted-video-renderer,ytd-in-feed-ad-layout-renderer,ytd-banner-promo-renderer,
+ytd-action-companion-ad-renderer,ytd-companion-slot-renderer,ytm-promoted-sparkles-web-renderer,
+ytd-reel-player-overlay-renderer ytd-ad-slot-renderer,
+#player-ads,#masthead-ad,.ytp-ad-overlay-container,.ytp-ad-overlay-slot,.ytp-ad-text-overlay,
+shreddit-ad-post,
+.ads_ad_box,.ads_ad_box2,.ads_promoted_post,.vk_ads_block,.feed_ad_row,
+[aria-label="Advertisement"][role="complementary"],
+[aria-label="Реклама"][role="complementary"],
+[aria-label="Sponsored"][role="article"],
+[aria-label="Реклама"][role="article"],
+[id*="adblock-modal"],[class*="adblock-modal"],[class*="anti-adblock"],[class*="adblock-notice"],
+[class*="adblock-overlay"],[id*="adblock-overlay"]{
+ display:none!important
+}
+
+/* v11-v12 smart empty-slot & legacy Flash embed collapse */
+.adbox.banner_ads.adsbox,
+.textads,
+.banner_ads,
+.ad-banner,
+.ad-unit,
+.adsbox,
+.ad-placeholder,
+[data-ad-slot],
+[data-ad-unit],
+[id^="yandex_rtb_"],
+object[data*=".swf" i],
+object[type*="shockwave-flash" i],
+embed[type*="shockwave-flash" i],
+embed[src*=".swf" i],
+iframe[src*="about:blank"][id*="ad" i],
+iframe[src*="about:blank"][name*="ad" i],
+iframe[data-ad-slot],
+iframe[data-google-query-id] {
+  display: none !important;
+  visibility: hidden !important;
+  width: 0 !important;
+  height: 0 !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  overflow: hidden !important;
+}

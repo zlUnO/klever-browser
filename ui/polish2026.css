@@ -1,0 +1,511 @@
+/* Klever 2026 Visual Polish, Liquid Glass, Spotlight & Command Palette */
+:root{
+ --r-card:16px;
+ --r-pad:6px;
+ --r-inner:max(0px,calc(var(--r-card) - var(--r-pad)));
+ --ease2026:cubic-bezier(0.22,1,0.36,1);
+ --ok-emerald:#10b981;
+}
+
+/* Thin translucent 4px auto-hiding scrollbar */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.08);border-radius:99px;transition:background .2s}
+:hover::-webkit-scrollbar-thumb,::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,0.28)}
+
+/* Liquid Glass layered depth on drawers/panels */
+aside{
+ backdrop-filter:blur(24px) saturate(140%);
+ -webkit-backdrop-filter:blur(24px) saturate(140%);
+ background:color-mix(in srgb,var(--bar) 78%,rgba(12,16,26,0.45));
+ border-top:1px solid rgba(255,255,255,0.08);
+ border-left:1px solid rgba(255,255,255,0.06);
+ box-shadow:-12px 0 40px rgba(0,0,0,0.35);
+ transition:transform .24s var(--ease2026),opacity .2s var(--ease2026);
+}
+#content{padding:14px 18px 22px}
+#content h3{
+ font-size:12px;
+ font-weight:700;
+ letter-spacing:.04em;
+ text-transform:uppercase;
+ color:#e7ecf7;
+ margin:18px 2px 8px;
+}
+#content .muted,small.muted{font-size:12px;line-height:1.48;color:rgba(205,215,232,0.62)}
+
+/* Disable heavy blur/spotlight in Game mode or reduced motion */
+.game aside,.game #searchForm,.game #cmdPalette{backdrop-filter:none;-webkit-backdrop-filter:none}
+@media(prefers-reduced-motion:reduce){
+ aside,#searchForm,#cmdPalette{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;transition:none!important}
+}
+
+/* Soft rounded cards & nested border-radius consistency */
+.group,.featBox,.extCard,.vpnSub,.vpnHero,.shieldHero{
+ border-radius:var(--r-card);
+ background:rgba(255,255,255,0.04);
+ border:1px solid rgba(255,255,255,0.06);
+ border-top-color:rgba(255,255,255,0.10);
+}
+.group .row,.featBox .field,.extCard .extTop>i{border-radius:var(--r-inner)}
+
+/* Calm glow discipline: quiet chrome, active focus only */
+#addressForm{
+ background:linear-gradient(180deg,rgba(255,255,255,0.075),rgba(255,255,255,0.045));
+ border:1px solid rgba(255,255,255,0.10);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,0.06);
+ transition:border-color .18s var(--ease2026),box-shadow .2s var(--ease2026),background .18s var(--ease2026);
+}
+#addressForm:hover{border-color:rgba(255,255,255,0.18)}
+#addressForm:focus-within{
+ border-color:color-mix(in srgb,var(--accent) 68%,rgba(255,255,255,0.2));
+ box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent),inset 0 1px 0 rgba(255,255,255,0.10);
+}
+#address{color:#f3f6fc}
+#status,#shareQr{color:rgba(232,239,250,0.82)}
+
+/* Minimalist top-right window controls (no permanent circular borders) */
+#windowKeys{gap:2px}
+#windowKeys .sys{
+ border:0!important;
+ background:transparent!important;
+ border-radius:8px;
+ width:36px;
+ min-width:36px;
+ height:28px;
+ color:rgba(230,236,248,0.78);
+ transition:background .15s var(--ease2026),color .15s var(--ease2026);
+}
+#windowKeys .sys:hover{background:rgba(255,255,255,0.10)!important;color:#fff}
+#windowKeys .sys[data-go=quit]:hover{background:#c42b1c!important;color:#fff}
+
+/* Breathing room + divider between brand mark and sidebar Home */
+#rail{padding-bottom:12px}
+#rail .bottom,#rail footer{gap:8px;padding-bottom:12px}
+#brand{margin-bottom:8px;position:relative}
+#brand::after{
+ content:"";
+ position:absolute;
+ bottom:-5px;
+ left:20%;
+ right:20%;
+ height:1px;
+ background:rgba(255,255,255,0.08);
+}
+
+/* Soft radial vignette behind New Tab hero logo & search bar */
+#center{position:relative;z-index:1}
+#center::before{
+ content:"";
+ position:absolute;
+ inset:-48px -72px;
+ background:radial-gradient(ellipse at 50% 42%,rgba(8,12,24,0.52) 0%,rgba(8,12,24,0.22) 48%,transparent 75%);
+ pointer-events:none;
+ z-index:-1;
+ border-radius:40px;
+}
+#searchForm{
+ background:rgba(16,22,36,0.68)!important;
+ backdrop-filter:blur(18px) saturate(135%);
+ -webkit-backdrop-filter:blur(18px) saturate(135%);
+ border:1px solid rgba(255,255,255,0.14)!important;
+ box-shadow:0 12px 36px rgba(0,0,0,0.34),inset 0 1px 0 rgba(255,255,255,0.08);
+ transition:border-color .18s var(--ease2026),box-shadow .22s var(--ease2026);
+}
+#searchForm:focus-within{
+ border-color:color-mix(in srgb,var(--accent) 65%,rgba(255,255,255,0.22))!important;
+ box-shadow:0 14px 40px rgba(0,0,0,0.42),0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent);
+}
+
+/* Calmer Extensions primary CTA */
+.extActions .primary{
+ background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 72%,#5c6bc0),color-mix(in srgb,var(--accent) 52%,#7e57c2))!important;
+ color:#fff!important;
+ box-shadow:0 6px 18px rgba(0,0,0,0.22);
+ transition:filter .16s var(--ease2026),transform .12s var(--ease2026);
+}
+.extActions .primary:hover{filter:brightness(1.08)}
+
+/* Semantic VPN status colors */
+.vpnHero.on{
+ border-color:rgba(16,185,129,0.45)!important;
+ background:linear-gradient(135deg,rgba(16,185,129,0.16),rgba(16,185,129,0.04))!important;
+ box-shadow:0 0 24px rgba(16,185,129,0.12);
+}
+.vpnHero.on i{background:rgba(16,185,129,0.2)!important;color:var(--ok-emerald)!important}
+.vpnProxyState.ok i{background:var(--ok-emerald)!important;box-shadow:0 0 8px rgba(16,185,129,0.7)}
+.vpnProxyState.ok span{color:#6ee7b7}
+.vpnProxyState.bad i{background:#f59e0b!important}
+.vpnPing.good{color:var(--ok-emerald)!important}
+
+/* Mouse-follow Spotlight Glow on cards (disabled in Game mode) */
+body:not(.game) :is(.extCard,.vpnSub,.featBox,.themeCard){
+ position:relative;
+ overflow:hidden;
+}
+body:not(.game) :is(.extCard,.vpnSub,.featBox,.themeCard)::before{
+ content:"";
+ position:absolute;
+ inset:0;
+ background:radial-gradient(220px circle at var(--sx,50%) var(--sy,50%),rgba(255,255,255,0.07),transparent 65%);
+ opacity:0;
+ transition:opacity .22s var(--ease2026);
+ pointer-events:none;
+}
+body:not(.game) :is(.extCard,.vpnSub,.featBox,.themeCard):hover::before{opacity:1}
+
+/* Draggable New Tab clock & symmetrical expanding Customize button */
+#clock{
+ border:0!important;
+ background:transparent!important;
+ box-shadow:none!important;
+ cursor:grab;
+ touch-action:none;
+ user-select:none;
+ padding:6px 10px!important;
+ border-radius:14px;
+ backdrop-filter:blur(8px);
+ -webkit-backdrop-filter:blur(8px);
+}
+#clock:active{cursor:grabbing}
+#clock .watch time,#clock time{font-size:clamp(34px,4.2vw,52px)!important;font-weight:700!important;letter-spacing:-.04em}
+#clock .glass .stamp,#clock span{border-left:0!important;padding-left:0!important}
+#clock.moved{position:fixed!important;z-index:12;margin:0!important}
+
+#start footer{align-items:flex-end}
+#start footer button[data-go=theme]{
+ border-radius:999px;
+ background:rgba(16,22,36,0.52);
+ border:1px solid rgba(255,255,255,0.12);
+ backdrop-filter:blur(12px);
+ padding:8px 12px;
+ gap:6px;
+ transition:padding .2s var(--ease2026),background .18s var(--ease2026);
+}
+#start footer button[data-go=theme]:hover{background:rgba(255,255,255,0.14)}
+
+/* Minimalist Downloads row + overflow menu */
+.transfer .dlMoreWrap{position:relative;flex:none}
+.transfer .dlMoreMenu{
+ position:absolute;
+ right:0;
+ top:calc(100% + 4px);
+ z-index:20;
+ min-width:168px;
+ padding:4px;
+ border-radius:11px;
+ border:1px solid rgba(255,255,255,0.12);
+ background:rgba(18,24,38,0.96);
+ backdrop-filter:blur(18px);
+ box-shadow:0 12px 28px rgba(0,0,0,0.45);
+ display:grid;
+ gap:2px;
+}
+.transfer .dlMoreMenu[hidden]{display:none}
+.transfer .dlMoreMenu button{
+ display:flex;
+ align-items:center;
+ gap:8px;
+ width:100%;
+ padding:7px 10px;
+ border:0;
+ border-radius:8px;
+ background:transparent;
+ color:#eef2fa;
+ font-size:12px;
+ text-align:left;
+ cursor:pointer;
+}
+.transfer .dlMoreMenu button:hover{background:rgba(255,255,255,0.10)}
+.transfer .dlMoreMenu button svg{width:14px;height:14px;color:var(--accent)}
+
+/* Compact mode */
+body.compact #tools{display:none}
+body.compact header:hover #tools{display:flex}
+body.compact #rail{opacity:.08;transition:opacity .2s var(--ease2026)}
+body.compact #rail:hover{opacity:1}
+
+/* Command Palette (Ctrl+K) */
+#cmdPaletteBackdrop{
+ position:fixed;
+ inset:0;
+ z-index:999;
+ display:grid;
+ align-items:start;
+ justify-items:center;
+ padding-top:14vh;
+ background:rgba(4,8,18,0.45);
+ backdrop-filter:blur(6px);
+}
+#cmdPaletteBackdrop[hidden]{display:none}
+#cmdPalette{
+ width:min(540px,calc(100vw - 32px));
+ border-radius:18px;
+ border:1px solid rgba(255,255,255,0.14);
+ border-top-color:rgba(255,255,255,0.22);
+ background:rgba(16,21,34,0.88);
+ backdrop-filter:blur(28px) saturate(150%);
+ -webkit-backdrop-filter:blur(28px) saturate(150%);
+ box-shadow:0 28px 80px rgba(0,0,0,0.58);
+ overflow:hidden;
+}
+#cmdInput{
+ width:100%;
+ border:0;
+ border-bottom:1px solid rgba(255,255,255,0.08);
+ background:transparent;
+ color:#f5f8fe;
+ font:500 15px Manrope,"Segoe UI",sans-serif;
+ padding:14px 18px;
+ outline:none;
+}
+#cmdList{max-height:320px;overflow-y:auto;padding:6px;display:grid;gap:2px}
+.cmdItem{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:10px;
+ width:100%;
+ padding:9px 12px;
+ border:0;
+ border-radius:11px;
+ background:transparent;
+ color:#e9effa;
+ font-size:13px;
+ text-align:left;
+ cursor:pointer;
+}
+.cmdItem:hover,.cmdItem.active{background:var(--sel);color:#fff}
+.cmdItem small{color:var(--dim);font-size:11px;white-space:nowrap}
+.cmdFoot{
+ display:flex;
+ justify-content:space-between;
+ padding:8px 14px;
+ border-top:1px solid rgba(255,255,255,0.06);
+ font-size:11px;
+ color:rgba(205,215,232,0.55);
+}
+
+/* === Klever v16: Tab Fade, Dividers, Game Polish, <kbd>, Motion & GPU Perf === */
+
+/* Tabs: smooth right-edge fade on titles, hover/active-only close button, subtle dividers */
+.tab{position:relative}
+.tab span{
+ text-overflow:clip!important;
+ overflow:hidden;
+ white-space:nowrap;
+ -webkit-mask-image:linear-gradient(to right,black 76%,transparent 100%);
+ mask-image:linear-gradient(to right,black 76%,transparent 100%);
+}
+.tab button[data-close],.tab>button{
+ opacity:0;
+ pointer-events:none;
+ transition:opacity .16s var(--ease2026),background .14s;
+}
+.tab:hover button[data-close],.tab.selected button[data-close],
+.tab:hover>button,.tab.selected>button{
+ opacity:1;
+ pointer-events:auto;
+}
+.tab:not(.selected):not(:hover)::after{
+ content:"";
+ position:absolute;
+ right:-2px;
+ top:28%;
+ height:44%;
+ width:1px;
+ background:rgba(255,255,255,0.06);
+ pointer-events:none;
+}
+.tab:has(+.tab.selected)::after,
+.tab:has(+.tab:hover)::after,
+.tab:last-child::after{display:none}
+
+/* Downloads: smooth right-edge fade on long filenames */
+.transfer .trim b{
+ text-overflow:clip!important;
+ overflow:hidden;
+ white-space:nowrap;
+ padding-right:6px;
+ -webkit-mask-image:linear-gradient(to right,black 80%,transparent 100%);
+ mask-image:linear-gradient(to right,black 80%,transparent 100%);
+}
+
+/* Game-mode active indicator halo + dot on bottom-left sidebar button */
+.game #rail button[data-go=game]{
+ position:relative;
+ color:var(--accent)!important;
+ box-shadow:0 0 14px color-mix(in srgb,var(--accent) 42%,transparent);
+}
+.game #rail button[data-go=game]::after{
+ content:"";
+ position:absolute;
+ top:4px;
+ right:4px;
+ width:6px;
+ height:6px;
+ border-radius:50%;
+ background:var(--accent);
+ box-shadow:0 0 8px var(--accent);
+}
+
+/* Compact Game-mode RAM/CPU monitor chip */
+#gameMetricsChip{
+ position:fixed;
+ top:8px;
+ right:128px;
+ z-index:40;
+ display:none;
+ align-items:center;
+ gap:8px;
+ padding:3px 9px;
+ border-radius:8px;
+ font:600 11px/1 Manrope,"Segoe UI",sans-serif;
+ font-variant-numeric:tabular-nums;
+ color:var(--accent);
+ background:rgba(10,14,24,0.78);
+ border:1px solid color-mix(in srgb,var(--accent) 32%,rgba(255,255,255,0.08));
+ pointer-events:none;
+}
+.game #gameMetricsChip.visible{display:flex}
+
+/* Crisp <kbd> hotkey keycaps */
+kbd{
+ margin-left:auto;
+ font:500 10.5px/1.2 ui-monospace,SFMono-Regular,Consolas,monospace;
+ padding:2px 6px;
+ border-radius:6px;
+ color:rgba(220,230,245,0.82);
+ background:rgba(255,255,255,0.06);
+ border:1px solid rgba(255,255,255,0.10);
+ font-variant-numeric:tabular-nums;
+ white-space:nowrap;
+}
+
+/* Extensions hero counter hierarchy */
+.extCountNum{
+ font:780 30px/1 Manrope,"Segoe UI",sans-serif!important;
+ color:#f8fafc;
+ letter-spacing:-.04em;
+ margin-top:2px;
+}
+.extCountLabel{
+ font-size:12px;
+ font-weight:500;
+ color:var(--dim);
+ margin-bottom:2px;
+}
+
+/* Appearance -> Details shape preview icons: larger, sharper, hover lift */
+.scopePicker+div button[data-form] i{
+ width:34px!important;
+ height:22px!important;
+ border-width:1.5px!important;
+ transition:transform .18s var(--ease2026),border-color .18s var(--ease2026),box-shadow .18s var(--ease2026);
+}
+button[data-form]:hover i,button[data-form][aria-pressed=true] i{
+ transform:scale(1.09) translateY(-1px);
+ border-color:var(--accent)!important;
+ box-shadow:0 0 10px color-mix(in srgb,var(--accent) 28%,transparent);
+}
+
+/* Springy squash-and-stretch toggle switches */
+.shieldToggle i,.extSwitch i,button[role=switch] i{
+ transition:transform .22s cubic-bezier(0.34,1.56,0.64,1),background .16s!important;
+}
+.shieldToggle:active i,.extSwitch:active i,button[role=switch]:active i{
+ transform:scaleX(1.22) scaleY(0.86);
+}
+
+/* Morphing active indicator for Appearance sections bar */
+.sections{position:relative}
+.sections .morphPill{
+ position:absolute;
+ top:3px;
+ bottom:3px;
+ left:0;
+ border-radius:9px;
+ background:var(--sel);
+ border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);
+ transition:transform .24s var(--ease2026),width .24s var(--ease2026);
+ pointer-events:none;
+ z-index:0;
+}
+.sections button{position:relative;z-index:1;background:transparent!important}
+
+/* GPU performance: avoid nested backdrop-filter on child cards */
+.group,.featBox,.extCard,.vpnSub,.vpnHero,.shieldHero{
+ backdrop-filter:none;
+ -webkit-backdrop-filter:none;
+}
+
+/* Respect reduced motion across all v16 effects */
+@media(prefers-reduced-motion:reduce){
+ .tab button,.tab span,.transfer .trim b,.sections .morphPill,
+ button[data-form] i,.shieldToggle i,.extSwitch i,button[role=switch] i{
+  transition:none!important;
+  animation:none!important;
+ }
+}
+
+/* Animated download-start toast anchored near the Downloads sidebar icon */
+#dlToastStack{position:fixed;z-index:9998;display:flex;flex-direction:column;gap:7px;pointer-events:none;width:270px;max-width:calc(100vw - 80px)}
+.dlToast{pointer-events:auto;display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 11px;border-radius:14px;border:1px solid rgba(255,255,255,0.14);background:rgba(24,27,36,0.82);backdrop-filter:blur(26px) saturate(155%);-webkit-backdrop-filter:blur(26px) saturate(155%);box-shadow:inset 0 1px 0 rgba(255,255,255,0.14),0 12px 30px rgba(0,0,0,0.40);color:#eef0f6;cursor:pointer;opacity:0;transform:translateX(-18px) scale(0.96);transition:opacity .26s cubic-bezier(0.22,1,0.36,1),transform .28s cubic-bezier(0.22,1,0.36,1)}
+.dlToast.in{opacity:1;transform:translateX(0) scale(1)}
+.dlToast.out{opacity:0;transform:translateX(-12px) scale(0.96)}
+.dlToast:hover{border-color:color-mix(in srgb,var(--accent) 55%,rgba(255,255,255,0.18))}
+.dlToastIco{width:30px;height:30px;border-radius:9px;background:var(--sel);color:var(--accent);display:grid;place-items:center;flex:none}
+.dlToastIco svg{width:16px;height:16px}
+.dlToastTxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.dlToastName{font-size:12.5px;font-weight:600;color:inherit;white-space:nowrap;overflow:hidden;mask-image:linear-gradient(to right,black 78%,transparent 100%);-webkit-mask-image:linear-gradient(to right,black 78%,transparent 100%)}
+.dlToastTxt small{font-size:11px;color:var(--dim)}
+@keyframes dlIconPulse{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1)}}
+#rail button.dlPulse svg{animation:dlIconPulse .55s cubic-bezier(0.22,1,0.36,1);color:var(--accent)}
+.game .dlToast{backdrop-filter:none;-webkit-backdrop-filter:none;border-radius:10px 3px}
+@media (prefers-reduced-motion:reduce){.dlToast{transition:opacity .12s;transform:none!important}#rail button.dlPulse svg{animation:none}}
+
+
+/* === Klever v25: GitHub Releases Updater === */
+.updVerRow{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;margin-bottom:8px;opacity:.92}
+.updRepoRow{display:flex;gap:6px;margin-top:4px}
+.updRepoRow .field{flex:1;min-width:0}
+.updActionsRow{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.updActionsRow button{display:inline-flex;align-items:center;gap:6px}
+.updStatus{margin-top:7px;font-size:12px;line-height:1.35;color:var(--muted,#94a3b8)}
+.updStatus.ok{color:#34d399}
+.updStatus.avail{color:#a78bfa;font-weight:600}
+.updStatus.err{color:#f87171}
+#updateModalBackdrop{position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(8,10,16,.58);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#updateModalBackdrop[hidden]{display:none!important}
+#updateModal{width:min(460px,94vw);padding:18px 20px;border-radius:20px;border:1px solid rgba(255,255,255,.16);background:rgba(24,27,36,.88);backdrop-filter:blur(30px) saturate(160%);-webkit-backdrop-filter:blur(30px) saturate(160%);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 24px 64px rgba(0,0,0,.52);color:#eef0f6}
+.updHead{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.updHeadIcon{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:rgba(135,116,225,.24);color:#c4b5fd;flex:none}
+.updHeadIcon svg{width:20px;height:20px}
+.updHead h3{margin:0;font-size:15.5px;font-weight:700;color:inherit}
+.updBadges{display:flex;align-items:center;gap:6px;margin-top:3px}
+.updBadge{font-size:11.5px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.10);color:inherit;font-weight:600}
+.updBadge.next{background:rgba(135,116,225,.30);color:#e9d5ff}
+.updArrow{opacity:.65;font-size:12px}
+.updCloseBtn{margin-left:auto;width:28px;height:28px;border:0;border-radius:9px;background:transparent;color:inherit;opacity:.7;cursor:pointer;display:grid;place-items:center}
+.updCloseBtn:hover{opacity:1;background:rgba(255,255,255,.10)}
+.updTitle{font-size:13px;font-weight:600;margin-bottom:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.updHashOk{font-size:10px;padding:2px 6px;border-radius:6px;background:rgba(16,185,129,.22);color:#6ee7b7;font-weight:700;letter-spacing:.03em}
+.updNotes{max-height:170px;overflow:auto;font-size:12.2px;line-height:1.45;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.08);white-space:normal;word-break:break-word;margin-bottom:12px}
+.updProgWrap{margin-bottom:12px}
+.updProgTrack{height:7px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden}
+.updProgFill{height:100%;border-radius:999px;background:linear-gradient(90deg,#7c3aed,#a78bfa);transition:width .16s linear}
+.updProgText{font-size:11.5px;margin-top:5px;opacity:.82;text-align:right}
+.updBtns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.updBtns button{display:inline-flex;align-items:center;gap:6px}
+.updSkipBtn{border:0;background:transparent;color:inherit;opacity:.62;font-size:11.5px;padding:4px 6px;cursor:pointer;margin-left:auto}
+.updSkipBtn:hover{opacity:1;text-decoration:underline}
+body[data-theme="tgweb-light"] #updateModal{background:rgba(246,248,252,.92);color:#181a20;border-color:rgba(15,23,42,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 24px 64px rgba(15,23,42,.20)}
+body[data-theme="tgweb-light"] .updNotes{background:rgba(15,23,42,.05);border-color:rgba(15,23,42,.09);color:#1f2937}
+body[data-theme="tgweb-light"] .updBadge{background:rgba(15,23,42,.08);color:#1f2937}
+body[data-theme="tgweb-light"] .updBadge.next{background:rgba(123,97,255,.16);color:#5b21b6}
+body[data-theme="tgweb-light"] .updHashOk{background:rgba(16,185,129,.16);color:#047857}
+body[data-theme="tgweb-light"] .updStatus.ok{color:#047857}
+body[data-theme="tgweb-light"] .updStatus.avail{color:#6d28d9}
+body[data-theme="tgweb-light"] .updStatus.err{color:#b91c1c}
+.game #updateModalBackdrop,.game #updateModal{backdrop-filter:none;-webkit-backdrop-filter:none}
+.game #updateModal{border-radius:14px 4px;background:rgba(18,22,30,.96)}

@@ -1,0 +1,18 @@
+.srcPre{max-height:420px;overflow:auto;padding:10px;border-radius:10px;background:#0a0e18;border:1px solid var(--line);font:11.5px/1.45 Consolas,monospace;color:#dce6f7;white-space:pre-wrap;word-break:break-word;margin:0}
+.infoRow{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:4px 0;border-bottom:1px solid var(--line);font-size:12px}
+.infoRow span{color:var(--dim)}
+.infoRow b{color:#f5f8fe;text-align:right;overflow-wrap:anywhere}
+.infoRow small{color:#dce6f7;font-size:11px;text-align:right;overflow-wrap:anywhere;max-width:65%}
+.dvScroll{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:10px;margin-top:6px}
+.dvTable{width:100%;border-collapse:collapse;font-size:11.5px}
+.dvTable th,.dvTable td{padding:5px 8px;border:1px solid var(--line);text-align:left;color:#eef2fa}
+.dvTable th{background:#ffffff0d;font-weight:700;color:var(--accent)}
+#weatherChip{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:#ffffff0b;color:#f5f8fe;font:600 12px Manrope,sans-serif;cursor:pointer;margin-left:auto;margin-right:8px}
+#weatherChip:hover{background:var(--sel);border-color:var(--accent)}
+body.smoothTheme,body.smoothTheme #wall,body.smoothTheme #rail,body.smoothTheme header{transition:background-color .32s var(--ease),border-color .32s var(--ease),color .32s var(--ease)}
+@media(prefers-reduced-motion:reduce){body.smoothTheme,body.smoothTheme #wall,body.smoothTheme #rail,body.smoothTheme header{transition:none!important}}
+body[data-tab-ind="dot"] .tab.selected:before{content:"";position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:5px;height:5px;border-radius:50%;background:var(--accent)}
+body[data-tab-ind="glow"] .tab.selected{box-shadow:0 0 12px color-mix(in srgb,var(--accent) 55%,transparent)}
+body[data-tab-ind="corner"] .tab.selected{border-top-left-radius:10px;border-top:2px solid var(--accent)}
+body[data-tab-ind="line"] .tab.selected{border-bottom:2px solid var(--accent)}
+.game .srcPre,.game .dvScroll,.game #weatherChip{border-radius:10px 3px}

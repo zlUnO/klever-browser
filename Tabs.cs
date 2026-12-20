@@ -1,0 +1,448 @@
+using System.Text.Json;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace Klever;
+
+sealed partial class Browser
+{
+    static bool Web(string? value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var u) && (u.Scheme is "http" or "https")
+        && u.Host.Length > 0 && u.UserInfo.Length == 0 && u.Host != "ui.klever.invalid";
+
+    bool syncQueued, focusNew;
+    void Sync()
+    {
+        if (exiting || !ready || syncQueued) return;
+        syncQueued = true;
+        BeginInvoke(FlushTabs);
+    }
+
+    // Merge related WebView events without querying background controllers over COM.
+    void FlushTabs()
+    {
+        if (!syncQueued || exiting || IsDisposed) return;
+        syncQueued = false;
+        if (test) testSyncCount++;
+        var prefix = incognitoMode ? "[Инкогнито] " : "";
+        var title = prefix + (selected.Title.Length > 0 ? selected.Title + " — Клевер" : "Клевер");
+        if (Text != title) Text = title;
+        Send(new
+        {
+            tabs = tabs.Select(t => new
+            {
+                id = t.Id,
+                title = t.Title,
+                url = t.Url,
+                busy = t.Busy,
+                audio = t.Audio,
+                muted = t.Muted,
+                asleep = t.Asleep,
+                parked = t.Parked,
+                keep = t.Keep,
+                pinned = t.Pinned,
+                group = t.Group,
+                stackId = t.StackId,
+                homographWarn = t.HomographWarn,
+                homographReason = t.HomographReason,
+                gain = t.Gain
+            }),
+            id = selected.Id,
+            back = selected.Back,
+            forward = selected.Forward,
+            zoom = selected.Zoom,
+            reopen = closed.Count > 0,
+            focusNew,
+            incognito = incognitoMode,
+            splitTabId,
+            measure = test && tabRendered != null
+        });
+        focusNew = false;
+    }
+
+    void NewTab(string url = "", bool background = false)
+    {
+        var t = new Tab(++next) { Url = url };
+        tabs.Add(t);
+        if (!background) SelectTab(t);
+        else { Sync(); Dirty(); }
+        if (url == "" && !background) focusNew = true;
+    }
+
+    void SelectTab(Tab t)
+    {
+        focusNew = false;
+        if (selected != null && selected != t)
+        {
+            if (full) Fullscreen(false);
+            if (selected.View != null && selected.Id != splitTabId) selected.View.Hide();
+            selected.Inactive = DateTime.UtcNow;
+        }
+        selected = t;
+        t.CanDrop = false;
+        if (t.View != null)
+        {
+            Place();
+            if (t.Asleep) { t.View.CoreWebView2?.Resume(); t.Asleep = false; }
+            t.View.Show(); t.View.BringToFront(); cover?.BringToFront(); t.View.Focus();
+        }
+        else if (t.Url != "")
+        {
+            if (t.Parked) { t.RestoreUrl = t.Url; t.Parked = false; }
+            Navigate(t, t.Url);
+        }
+        else if (!shell.ContainsFocus) shell.Focus();
+        CheckStorePage(t, t.Url);
+        Sync(); Dirty();
+        if (ready) PublishPrivacyState();
+    }
+
+    void CloseTab(Tab t)
+    {
+        int i = tabs.IndexOf(t);
+        if (i < 0) return;
+        if (t.Id == splitTabId) splitTabId = -1;
+        if (!incognitoMode && t.Url != "")
+        {
+            if (closed.Count >= 30) { var keep = closed.Take(29).Reverse().ToArray(); closed.Clear(); foreach (var url in keep) closed.Push(url); }
+            closed.Push(t.Url);
+        }
+        tabs.RemoveAt(i);
+        if (tabs.Count == 0) NewTab();
+        else if (selected == t) SelectTab(tabs[Math.Min(i, tabs.Count - 1)]);
+        if (t.View != null)
+        {
+            if (HasActiveDownloads(t.View)) ParkDownloadHost(t.View);
+            else t.View.Dispose();
+            t.View = null;
+        }
+        Sync(); Dirty();
+    }
+
+    void Reopen() { if (closed.TryPop(out string? link)) NewTab(link); }
+
+    async void Navigate(Tab t, string url)
+    {
+        if (!Web(url)) { Notify("Введите адрес сайта с http или https"); return; }
+        if (prefs.stripTracking) url = StripTrackingParams(url);
+        string upgraded = TryUpgradeHttps(url);
+        t.Url = upgraded;
+        t.Busy = true;
+        Sync();
+        if (t.View != null)
+        {
+            if (t.View.CoreWebView2 is { } core)
+            {
+                ApplyUserAgent(t, core, upgraded);
+                core.Resume();
+                core.Navigate(upgraded);
+                t.View.Focus();
+            }
+            return;
+        }
+        var view = new WebView2 { DefaultBackgroundColor = BackColor, Visible = false };
+        t.View = view;
+        Controls.Add(view);
+        Place();
+        view.BringToFront();
+        cover?.BringToFront();
+        view.Visible = t == selected || t.Id == splitTabId;
+        try
+        {
+            await startupFilter.Task;
+            if (exiting || view.IsDisposed) return;
+            if (incognitoMode)
+            {
+                var ctrlOpts = engine.CreateCoreWebView2ControllerOptions();
+                ctrlOpts.IsInPrivateModeEnabled = true;
+                await view.EnsureCoreWebView2Async(engine, ctrlOpts);
+            }
+            else
+            {
+                await view.EnsureCoreWebView2Async(engine);
+            }
+            if (exiting || view.IsDisposed) return;
+            var page = view.CoreWebView2;
+            TrackTabState(t, page);
+            page.DownloadStarting += OnDownload;
+            if (test) RegisterTestPage(page);
+            page.Settings.AreHostObjectsAllowed = false;
+            page.Settings.IsStatusBarEnabled = true;
+            ApplyVaultAutofillSettingsToTab(page);
+            page.WebMessageReceived += (_, ev) => OnVaultWebMessage(page, ev);
+            if (vaultMeta.autofill)
+                _ = page.AddScriptToExecuteOnDocumentCreatedAsync(BuildVaultContentScript())
+                    .ContinueWith(t => { _ = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
+            view.AllowExternalDrop = false;
+            BindKeys(view);
+            AttachContextMenu(page);
+            if (prefs.antiClipboardHijack)
+                _ = page.AddScriptToExecuteOnDocumentCreatedAsync(ClipboardGuardScript);
+            if (prefs.httpPasswordWarn)
+                _ = page.AddScriptToExecuteOnDocumentCreatedAsync(HttpPasswordWarnScript);
+            if (prefs.clickjackGuard)
+                _ = page.AddScriptToExecuteOnDocumentCreatedAsync(ClickjackGuardScript);
+            if (prefs.minerGuard)
+                _ = page.AddScriptToExecuteOnDocumentCreatedAsync(MinerGuardScript);
+            if (prefs.fingerprint is { enabled: true } fp)
+                _ = page.AddScriptToExecuteOnDocumentCreatedAsync(BuildFingerprintScript(fp));
+
+            page.PermissionRequested += (_, e) => HandlePermissionRequested(t, e);
+            page.WebResourceResponseReceived += (_, e) =>
+            {
+                try
+                {
+                    if (e.Response != null && e.Response.StatusCode == 0 && Uri.TryCreate(e.Request.Uri, UriKind.Absolute, out var u))
+                    {
+                        if (ExtraAdDomains.Any(d => u.Host.EndsWith(d, StringComparison.OrdinalIgnoreCase)))
+                            RecordBlockedAttempt(e.Request.Uri);
+                    }
+                }
+                catch { }
+            };
+            page.NewWindowRequested += (_, e) =>
+            {
+                string destination = e.Uri;
+                if (e.IsUserInitiated && Web(destination) && (e.WindowFeatures.HasSize || e.WindowFeatures.HasPosition))
+                {
+                    e.Handled = false;
+                    return;
+                }
+                e.Handled = true;
+                var now = DateTime.UtcNow;
+                if ((now - t.LastPopupAt).TotalSeconds < 3) t.PopupBurst++;
+                else t.PopupBurst = 1;
+                t.LastPopupAt = now;
+                if (t.PopupBurst > 2)
+                {
+                    if (selected == t) Notify("Заблокирована попытка открыть серию всплывающих окон.");
+                    return;
+                }
+                if (e.IsUserInitiated && Web(destination)) BeginInvoke(() => NewTab(destination));
+                else if (selected == t) Notify("Всплывающее окно заблокировано");
+            };
+            page.LaunchingExternalUriScheme += (_, e) =>
+            {
+                e.Cancel = true;
+                if (selected != t || !Uri.TryCreate(e.Uri, UriKind.Absolute, out var extUri)) return;
+                string scheme = extUri.Scheme.ToLowerInvariant();
+                if (scheme is not ("mailto" or "tg" or "discord" or "magnet")) return;
+                BeginInvoke(() =>
+                {
+                    if (MessageBox.Show(this, $"Открыть ссылку во внешнем приложении?\n\n{extUri.Scheme}:…", "Клевер",
+                        MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                    {
+                        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(extUri.AbsoluteUri) { UseShellExecute = true })?.Dispose(); }
+                        catch (Exception ex) { Notify("Не удалось открыть приложение: " + ex.Message); }
+                    }
+                });
+            };
+            page.NavigationStarting += (_, e) =>
+            {
+                if (TryHandleKleverProtocol(e.Uri)) { e.Cancel = true; return; }
+                if (!Web(e.Uri)) { e.Cancel = true; if (selected == t) Notify("Этот тип ссылки не поддерживается"); return; }
+                var hg = CheckHomograph(e.Uri); t.HomographWarn = hg.suspicious; t.HomographReason = hg.reason;
+                if (hg.suspicious && selected == t) Notify(hg.reason);
+                string target = e.Uri;
+                if (prefs.stripTracking)
+                {
+                    string stripped = StripTrackingParams(target);
+                    if (stripped != target) { e.Cancel = true; page.Navigate(stripped); return; }
+                }
+                string sec = TryUpgradeHttps(target);
+                if (sec != target) { e.Cancel = true; page.Navigate(sec); return; }
+                ApplyUserAgent(t, page, target);
+                t.CanDrop = false;
+                t.Busy = true; Sync();
+            };
+            page.SourceChanged += (_, _) =>
+            {
+                var source = page.Source;
+                if (Web(source)) { t.Url = source; Sync(); Dirty(); }
+            };
+            page.DocumentTitleChanged += (_, _) =>
+            {
+                string s = page.DocumentTitle;
+                s = s[..Math.Min(s.Length, 200)];
+                if (s == t.Title) return;
+                t.Title = s;
+                if (!titleTimer.Enabled) titleTimer.Start();
+            };
+            page.HistoryChanged += (_, _) =>
+            {
+                t.Back = page.CanGoBack; t.Forward = page.CanGoForward;
+                if (selected == t) Sync();
+            };
+            page.NavigationCompleted += (_, e) =>
+            {
+                t.Busy = false;
+                if (!e.IsSuccess && prefs.httpsUpgrade && t.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) &&
+                    Uri.TryCreate(t.Url, UriKind.Absolute, out var fu) && !httpsFallbackHosts.Contains(fu.Host) &&
+                    e.WebErrorStatus is CoreWebView2WebErrorStatus.CertificateCommonNameIsIncorrect or CoreWebView2WebErrorStatus.CertificateExpired or CoreWebView2WebErrorStatus.ConnectionReset or CoreWebView2WebErrorStatus.CannotConnect)
+                {
+                    httpsFallbackHosts.Add(fu.Host);
+                    var httpUrl = new UriBuilder(fu) { Scheme = "http", Port = fu.IsDefaultPort ? -1 : fu.Port }.Uri.AbsoluteUri;
+                    page.Navigate(httpUrl);
+                    if (selected == t) Notify($"HTTPS недоступен для {fu.Host} — открыт по HTTP.");
+                    return;
+                }
+                if (e.IsSuccess)
+                {
+                    CheckStorePage(t, page.Source);
+                    ApplySiteZoom(t, page.Source);
+                    _ = InjectPageEnhancementsAsync(t, page, page.Source);
+                }
+                var previousUrl = t.RestoreUrl;
+                t.RestoreUrl = "";
+                if (e.IsSuccess && previousUrl == page.Source && t.ScrollY > 0)
+                    _ = page.ExecuteScriptAsync("window.scrollTo(0," + t.ScrollY + ")");
+                Sync();
+                if (!incognitoMode && e.IsSuccess && previousUrl != t.Url && Web(t.Url) && prefs.On("remember", true))
+                {
+                    prefs.history.RemoveAll(v => v.url == t.Url);
+                    prefs.history.Insert(0, new(t.Url, t.Title, DateTime.Now));
+                    if (prefs.history.Count > 5000) prefs.history.RemoveAt(5000);
+                    Dirty();
+                    Send(new { visit = prefs.history[0] });
+                }
+            };
+            page.IsDocumentPlayingAudioChanged += (_, _) => { t.Audio = page.IsDocumentPlayingAudio; Sync(); };
+            page.FaviconChanged += async (_, _) =>
+            {
+                string source = page.Source;
+                try
+                {
+                    using var stream = await page.GetFaviconAsync(CoreWebView2FaviconImageFormat.Png);
+                    if (view.IsDisposed || exiting || source != page.Source) return;
+                    string image = "";
+                    if (stream != null && stream.Length is > 0 and <= 65536)
+                    {
+                        using var data = new MemoryStream();
+                        stream.CopyTo(data);
+                        image = Convert.ToBase64String(data.ToArray());
+                    }
+                    Send(new { favicon = t.Id, image, source });
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or IOException or NotSupportedException or System.Runtime.InteropServices.COMException) { }
+            };
+            page.IsMutedChanged += (_, _) => { t.Muted = page.IsMuted; Sync(); };
+            page.ContainsFullScreenElementChanged += (_, _) =>
+            {
+                if (selected == t)
+                {
+                    bool fs = page.ContainsFullScreenElement;
+                    Fullscreen(fs);
+                    if (fs) Notify("Сайт вошёл в полноэкранный режим (Esc / F11 — выход).");
+                }
+            };
+            view.ZoomFactorChanged += (_, _) =>
+            {
+                t.Zoom = view.ZoomFactor;
+                string? h = CurrentNormalizedHost(t.Url);
+                if (h != null && !incognitoMode)
+                {
+                    if (Math.Abs(t.Zoom - 1.0) < 0.01) prefs.siteZoom.Remove(h);
+                    else prefs.siteZoom[h] = Math.Round(t.Zoom, 2);
+                    Dirty();
+                }
+                if (selected == t) Sync();
+            };
+            page.ProcessFailed += (_, e) =>
+            {
+                if (exiting || view.IsDisposed) return;
+                if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited)
+                    Notify("Страница остановлена. Обновите вкладку.");
+            };
+            ApplyUserAgent(t, page, t.Url);
+            if (t.Zoom != 1) view.ZoomFactor = t.Zoom;
+            page.IsMuted = t.Muted;
+            page.Navigate(t.Url);
+            if (selected == t) view.Focus();
+        }
+        catch (Exception ex)
+        {
+            if (test) File.WriteAllText("navigation-error.log", ex.ToString());
+            if (exiting || view.IsDisposed) return;
+            view.Dispose(); t.View = null; t.Url = ""; t.Busy = false;
+            Sync(); Notify(ex.Message);
+        }
+    }
+
+    void BindKeys(WebView2 view)
+    {
+        view.PreviewKeyDown += (_, e) => { if (e.Control && e.KeyCode == Keys.Tab) e.IsInputKey = true; };
+        view.KeyDown += (_, e) =>
+        {
+            cover?.Skip();
+            var key = e.KeyData;
+            var ctrl = Keys.Control;
+            Action? work = key switch
+            {
+                Keys.Control | Keys.T => () => NewTab(),
+                Keys.Control | Keys.N => () => OpenNewWindow(false),
+                Keys.Control | Keys.Shift | Keys.N => () => OpenNewWindow(true),
+                Keys.Control | Keys.W or Keys.F4 | Keys.Control => () => CloseTab(selected),
+                Keys.Control | Keys.Shift | Keys.T => Reopen,
+                Keys.Control | Keys.Tab or Keys.Control | Keys.PageDown => () => Cycle(1),
+                Keys.Control | Keys.Shift | Keys.Tab or Keys.Control | Keys.PageUp => () => Cycle(-1),
+                Keys.Control | Keys.L or Keys.Alt | Keys.D or Keys.F6 => () => Ui("address"),
+                Keys.Control | Keys.F => () => Ui("find"),
+                Keys.Control | Keys.P => () => selected.View?.CoreWebView2?.ShowPrintUI(),
+                Keys.Control | Keys.U => () => _ = FetchPageSourceAsync(),
+                Keys.F12 => () => selected.View?.CoreWebView2?.OpenDevToolsWindow(),
+                Keys.Shift | Keys.Escape => () => Ui("tasks"),
+                Keys.Control | Keys.H => () => Ui("history"),
+                Keys.Control | Keys.Shift | Keys.O => () => Ui("bookmarks"),
+                Keys.Control | Keys.D => () => Ui("bookmark"),
+                Keys.Control | Keys.J => () => Ui("downloads"),
+                Keys.Control | Keys.Oemcomma => () => Ui("settings"),
+                Keys.Control | Keys.Shift | Keys.G => () => Ui("game"),
+                Keys.F11 => () => Fullscreen(!full),
+                Keys.Escape when full => () => Fullscreen(false),
+                Keys.Alt | Keys.Home => () => NewTab(),
+                _ => null
+            };
+            if (e.Modifiers == ctrl && e.KeyCode is >= Keys.D1 and <= Keys.D9)
+            {
+                int index = e.KeyCode == Keys.D9 ? tabs.Count - 1 : e.KeyCode - Keys.D1;
+                if (index < tabs.Count) work = () => SelectTab(tabs[index]);
+            }
+            if (work == null) return;
+            e.Handled = e.SuppressKeyPress = true;
+            BeginInvoke(work);
+        };
+    }
+
+    void Cycle(int step) => SelectTab(tabs[(tabs.IndexOf(selected) + step + tabs.Count) % tabs.Count]);
+    async Task FindInPage(JsonElement arg)
+    {
+        var page = selected?.View?.CoreWebView2;
+        if (page == null) return;
+        string query = arg.TryGetProperty("query", out var q) ? q.GetString() ?? "" : "";
+        bool backward = arg.TryGetProperty("back", out var b) && b.ValueKind == JsonValueKind.True;
+        if (query.Length == 0)
+        {
+            try { await page.ExecuteScriptAsync("window.getSelection()?.removeAllRanges()"); }
+            catch (Exception) { }
+            Send(new { findResult = new { found = false, cleared = true } });
+            return;
+        }
+        string jsQuery = System.Text.Json.JsonSerializer.Serialize(query);
+        string jsBack = backward ? "true" : "false";
+        try
+        {
+            string raw = await page.ExecuteScriptAsync($"window.find({jsQuery}, false, {jsBack}, true, false, false, false)");
+            bool found = raw.Trim() == "true";
+            Send(new { findResult = new { found, cleared = false } });
+        }
+        catch (Exception) { }
+    }
+
+    void Ui(string action)
+    {
+        if (full) Fullscreen(false);
+        shell.Focus();
+        if (syncQueued) FlushTabs();
+        Send(new { action });
+    }
+}

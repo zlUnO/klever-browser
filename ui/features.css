@@ -1,0 +1,90 @@
+.featBox{display:grid;gap:8px;padding:11px;border-radius:14px;border:1px solid var(--line);background:#ffffff07;margin:6px 0 10px}
+.featList{display:grid;gap:6px;margin:8px 0 12px}
+.fieldLabel{display:grid;gap:5px;font-size:12px;color:var(--dim)}
+.permRow{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;color:#eef2fa}
+.permRow select{width:128px;flex:none}
+.taskRow{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:11px;border:1px solid var(--line);background:#ffffff07}
+.taskRow .trim{flex:1;min-width:0;display:grid;gap:2px}
+.taskRow b{font-size:12.5px;color:#f5f8fe;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.taskRow small{font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eqRow{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;font-size:12.5px;color:#eef2fa}
+.eqRow b{font-size:12px;color:var(--accent);font-variant-numeric:tabular-nums}
+.eqRow input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+.qrBox{display:grid;justify-items:center;gap:10px;padding:14px;border-radius:16px;border:1px solid var(--line);background:#ffffff07}
+.qrSvg{width:196px;height:196px;border-radius:12px;box-shadow:0 8px 26px #0006}
+.qrBox small{max-width:100%;font-size:11.5px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#liveWall{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:0}
+body.incognito #rail{border-right-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+body.incognito #addressForm{box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent)}
+.tab.pinned{flex:none;width:40px;min-width:40px;justify-content:center;padding:0}
+.tab.pinned span,.tab.pinned button{display:none}
+.tab[data-group="blue"]{border-bottom:2px solid #5aa9ff}
+.tab[data-group="purple"]{border-bottom:2px solid #b388ff}
+.tab[data-group="green"]{border-bottom:2px solid #57e3a2}
+.tab[data-group="amber"]{border-bottom:2px solid #ffc95c}
+.tab[data-group="red"]{border-bottom:2px solid #ff7389}
+
+/* v13 Tools 4-tab segmented bar & compact 2-col tile grid */
+.toolsTabs{
+ position:sticky;
+ top:0;
+ z-index:4;
+ display:grid;
+ grid-template-columns:repeat(4,1fr);
+ gap:4px;
+ padding:4px;
+ margin:0 0 10px;
+ border-radius:12px;
+ border:1px solid var(--line);
+ background:color-mix(in srgb,var(--bar) 94%,#000 6%);
+ backdrop-filter:blur(10px);
+}
+.toolsTab{
+ border:0;
+ background:transparent;
+ color:var(--dim);
+ font-size:11px;
+ font-weight:600;
+ padding:7px 4px;
+ border-radius:9px;
+ cursor:pointer;
+ white-space:nowrap;
+ overflow:hidden;
+ text-overflow:ellipsis;
+ transition:background .15s var(--ease),color .15s var(--ease);
+}
+.toolsTab:hover{color:#eef2fa;background:var(--hover)}
+.toolsTab.on{background:var(--sel);color:#fff;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent)}
+
+.toolsGrid{
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:7px;
+ margin:4px 0 12px;
+}
+.toolsTile{
+ display:flex;
+ align-items:center;
+ gap:8px;
+ padding:9px 10px;
+ border-radius:12px;
+ border:1px solid var(--line);
+ background:#ffffff07;
+ color:#eef2fa;
+ font-size:12px;
+ font-weight:500;
+ text-align:left;
+ cursor:pointer;
+ min-width:0;
+ transition:background .15s var(--ease),border-color .15s var(--ease),transform .12s var(--ease);
+}
+.toolsTile svg{width:16px;height:16px;flex:none;color:var(--accent)}
+.toolsTile span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toolsTile:hover{background:var(--hover);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.toolsTile:active{transform:scale(.98)}
+.toolsTile.full{grid-column:1/-1}
+.toolsQuickRow{display:flex;gap:6px;flex-wrap:wrap}
+.toolsQuickRow .secondary,.toolsQuickRow .primary{flex:1;min-width:0;padding:8px 10px;font-size:12px}
+.toolsSubTitle{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--dim);margin:10px 2px 5px}
+.game .featBox,.game .taskRow,.game .qrBox,.game .toolsTabs,.game .toolsTile{border-radius:10px 3px}
+.game .toolsTab{border-radius:7px 2px}

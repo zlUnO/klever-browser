@@ -1,0 +1,268 @@
+using System.Reflection;
+using System.Text.Json;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace Klever;
+
+static class Program
+{
+    internal static string StartupUrl = "";
+    internal static bool StartupVpnOn;
+    internal static bool StartupVpnOff;
+    internal static int StartupAgentPort;
+    internal static string StartupAgentToken = "";
+
+    internal static Stream Resource(string file) =>
+        Assembly.GetExecutingAssembly().GetManifestResourceStream(file) ?? throw new FileNotFoundException(file);
+
+    internal static string Read(string file)
+    {
+        using var reader = new StreamReader(Resource(file));
+        return reader.ReadToEnd();
+    }
+
+    static string? ArgValue(string[] args, string flag)
+    {
+        for (int i = 0; i < args.Length - 1; i++)
+            if (args[i].Equals(flag, StringComparison.OrdinalIgnoreCase))
+                return args[i + 1];
+        return null;
+    }
+
+    internal static string ResolveDefaultProfile(string[] args)
+    {
+        string? custom = ArgValue(args, "--profile");
+        if (!string.IsNullOrWhiteSpace(custom)) return custom;
+
+        string exeDir = AppContext.BaseDirectory;
+        bool portable = args.Contains("--portable") || File.Exists(Path.Combine(exeDir, "portable.flag"));
+        if (portable) return Path.Combine(exeDir, "Profile");
+
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Klever", "Profile");
+    }
+
+    [STAThread]
+    static void Main(string[] args)
+    {
+        // Single-EXE CLI mode talking to running Klever loopback agent API
+        if (args.Contains("--cli"))
+        {
+            string profileForCli = ResolveDefaultProfile(args);
+            Environment.ExitCode = Browser.RunCli(args, profileForCli);
+            return;
+        }
+
+        StartupUrl = ArgValue(args, "--url") ?? "";
+        StartupVpnOn = args.Contains("--vpn-on");
+        StartupVpnOff = args.Contains("--vpn-off");
+        if (int.TryParse(ArgValue(args, "--agent-port"), out int ap) && ap is > 0 and < 65536)
+            StartupAgentPort = ap;
+        StartupAgentToken = ArgValue(args, "--agent-token") ?? "";
+
+        ApplicationConfiguration.Initialize();
+        bool test = args.Contains("--smoke") || args.Contains("--bench") || args.Contains("--startup-check") || args.Contains("--frames");
+        bool incognito = args.Contains("--incognito");
+        bool newWindow = args.Contains("--new-window");
+
+        if (incognito)
+        {
+            string tempProfile = Path.Combine(Path.GetTempPath(), "Klever-incognito-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tempProfile);
+            try
+            {
+                using var browser = new Browser(tempProfile, false, incognito: true);
+                Application.Run(browser);
+            }
+            catch (Exception ex) { MessageBox.Show(ex.Message, "Клевер · Инкогнито"); }
+            finally
+            {
+                try { if (Directory.Exists(tempProfile)) Directory.Delete(tempProfile, true); } catch { }
+            }
+            return;
+        }
+
+        if (newWindow)
+        {
+            string sharedProfile = ResolveDefaultProfile(args);
+            Directory.CreateDirectory(sharedProfile);
+            try
+            {
+                using var browser = new Browser(sharedProfile, false, secondaryWindow: true);
+                Application.Run(browser);
+            }
+            catch (Exception ex) { MessageBox.Show(ex.Message, "Клевер"); }
+            return;
+        }
+
+        string instance = @"Local\Klever_Desktop" + (test ? "_test" : "");
+        using var mutex = new Mutex(true, instance, out bool first);
+        using var wake = new EventWaitHandle(false, EventResetMode.AutoReset, instance + "_show", out bool canWake);
+        if (!first)
+        {
+            if (!canWake) wake.Set();
+            else MessageBox.Show("Закройте окно предыдущей версии Клевера и повторите запуск.", "Клевер");
+            return;
+        }
+        try
+        {
+            var profile = test ? Path.Combine(Path.GetTempPath(), "Klever-test-" + Guid.NewGuid())
+                : ResolveDefaultProfile(args);
+            if (args.Contains("--startup-check") && Guid.TryParse(args.Last(), out var checkId))
+                profile = Path.Combine(Path.GetTempPath(), "Klever-launch-check-" + checkId);
+            Directory.CreateDirectory(profile);
+            using var browser = new Browser(profile, test);
+            var listener = ThreadPool.RegisterWaitForSingleObject(wake, (_, _) =>
+            {
+                if (!browser.IsHandleCreated || browser.IsDisposed) return;
+                try { browser.BeginInvoke(browser.ShowExisting); }
+                catch (InvalidOperationException) { }
+            }, null, Timeout.Infinite, false);
+            Application.Run(browser);
+            listener.Unregister(null);
+        }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "Клевер"); }
+    }
+}
+
+sealed class Tab(int id)
+{
+    public readonly int Id = id;
+    public string Url = "", Title = "";
+    public WebView2? View;
+    public bool Busy, Suspending, Audio, Muted, Asleep, Back, Forward;
+    public bool Parked, Keep, SafeGet, CanDrop;
+    public bool Pinned;
+    public string Group = "";
+    public string StackId = "";
+    public int Gain = 100;
+    public int EqLow, EqMid, EqHigh;
+    public int ScrollY;
+    public string RestoreUrl = "";
+    public double Zoom = 1;
+    public DateTime Inactive = DateTime.UtcNow;
+    public DateTime LastPopupAt = DateTime.MinValue;
+    public int PopupBurst;
+    public bool HomographWarn;
+    public string HomographReason = "";
+}
+
+sealed record Visit(string url, string title, DateTime date);
+
+sealed class UserSnippet
+{
+    public string id { get; set; } = Guid.NewGuid().ToString("N")[..8];
+    public string name { get; set; } = "";
+    public string pattern { get; set; } = "*";
+    public string kind { get; set; } = "css";
+    public string code { get; set; } = "";
+    public bool enabled { get; set; } = true;
+}
+
+sealed record TabSessionItem(string url, string title, bool pinned, string group, string stackId);
+
+sealed class TextTemplate
+{
+    public string id { get; set; } = Guid.NewGuid().ToString("N")[..8];
+    public string trigger { get; set; } = "";
+    public string value { get; set; } = "";
+}
+
+sealed class Prefs
+{
+    public bool blockAds { get; set; } = true;
+    public bool shieldAntiDetect { get; set; } = true;
+    public bool shieldVideoSkip { get; set; } = true;
+    public bool shieldTrackers { get; set; } = true;
+    public bool webrtcProtect { get; set; } = true;
+    public bool stripTracking { get; set; } = true;
+    public bool httpsUpgrade { get; set; } = true;
+    public bool antiClipboardHijack { get; set; } = true;
+    public bool autoGameMode { get; set; } = false;
+    public bool darkSites { get; set; } = false;
+    public bool smartDownloads { get; set; } = false;
+    public bool linkPreview { get; set; } = false;
+    public bool minerGuard { get; set; } = true;
+    public bool clickjackGuard { get; set; } = true;
+    public bool httpPasswordWarn { get; set; } = true;
+    public bool shortUrlExpand { get; set; } = true;
+    public bool autoMaxQuality { get; set; } = false;
+    public bool themeTransition { get; set; } = true;
+    public string tabIndicator { get; set; } = "line";
+    public string weatherCity { get; set; } = "";
+    public int agentPort { get; set; } = 0;
+    public string agentToken { get; set; } = "";
+    public string spellcheckLang { get; set; } = "ru-RU";
+    public string dohMode { get; set; } = "system";
+    public string dohCustom { get; set; } = "";
+    public string translateLang { get; set; } = "ru";
+    public string liveWallpaperPath { get; set; } = "";
+    public List<string> allowedSites { get; set; } = [];
+    public List<string> darkExcluded { get; set; } = [];
+    public Dictionary<string, Dictionary<string, string>> permissions { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> userAgents { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, double> siteZoom { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> siteNotes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, List<string>> cosmeticRules { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> downloadFolders { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public List<UserSnippet> snippets { get; set; } = [];
+    public List<TextTemplate> textTemplates { get; set; } = [];
+    public string shieldRevision { get; set; } = "";
+    public JsonElement? options { get; set; }
+    public List<Visit> history { get; set; } = [];
+    public List<DownloadItem> transfers { get; set; } = [];
+    public List<string> session { get; set; } = [];
+    public List<TabSessionItem> sessionItems { get; set; } = [];
+    public FingerprintProfile? fingerprint { get; set; }
+    public int active { get; set; }
+    public bool maximized { get; set; }
+    public int width { get; set; }
+    public int height { get; set; }
+
+    public int Number(string name, int fallback) =>
+        options is JsonElement o && o.TryGetProperty(name, out var item) &&
+        item.ValueKind == JsonValueKind.Number && item.TryGetInt32(out int n) ? n : fallback;
+
+    public bool On(string name, bool fallback = false) =>
+        options is JsonElement o && o.TryGetProperty(name, out var item) ? item.ValueKind == JsonValueKind.True : fallback;
+
+    public static Prefs Load(string file)
+    {
+        if (!File.Exists(file)) return new();
+        try { return JsonSerializer.Deserialize<Prefs>(File.ReadAllText(file)) ?? new(); }
+        catch (JsonException) { File.Move(file, file + ".broken-" + DateTime.UtcNow.Ticks); return new(); }
+    }
+
+    public void Save(string file)
+    {
+        string? dir = Path.GetDirectoryName(file);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        string tmp = file + ".tmp";
+        using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            JsonSerializer.Serialize(fs, this);
+            fs.Flush(true);
+        }
+        File.Move(tmp, file, true);
+    }
+
+    public Prefs Snapshot()
+    {
+        var copy = (Prefs)MemberwiseClone();
+        copy.history = [.. history];
+        copy.transfers = [.. transfers];
+        copy.allowedSites = [.. allowedSites];
+        copy.darkExcluded = [.. darkExcluded];
+        copy.snippets = snippets.Select(s => new UserSnippet { id = s.id, name = s.name, pattern = s.pattern, kind = s.kind, code = s.code, enabled = s.enabled }).ToList();
+        copy.textTemplates = textTemplates.Select(t => new TextTemplate { id = t.id, trigger = t.trigger, value = t.value }).ToList();
+        copy.permissions = permissions.ToDictionary(k => k.Key, v => new Dictionary<string, string>(v.Value, StringComparer.OrdinalIgnoreCase), StringComparer.OrdinalIgnoreCase);
+        copy.userAgents = new Dictionary<string, string>(userAgents, StringComparer.OrdinalIgnoreCase);
+        copy.siteZoom = new Dictionary<string, double>(siteZoom, StringComparer.OrdinalIgnoreCase);
+        copy.siteNotes = new Dictionary<string, string>(siteNotes, StringComparer.OrdinalIgnoreCase);
+        copy.cosmeticRules = cosmeticRules.ToDictionary(k => k.Key, v => new List<string>(v.Value), StringComparer.OrdinalIgnoreCase);
+        copy.session = [.. session];
+        copy.sessionItems = [.. sessionItems];
+        copy.fingerprint = fingerprint == null ? null : System.Text.Json.JsonSerializer.Deserialize<FingerprintProfile>(System.Text.Json.JsonSerializer.Serialize(fingerprint));
+        copy.downloadFolders = new Dictionary<string, string>(downloadFolders, StringComparer.OrdinalIgnoreCase);
+        return copy;
+    }
+}

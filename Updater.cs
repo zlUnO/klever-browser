@@ -1,0 +1,608 @@
+using System.Diagnostics;
+using System.IO.Compression;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace Klever;
+
+sealed class UpdaterConfig
+{
+    public const string DefaultRepo = "zlUnO/klever-browser";
+
+    public string repo { get; set; } = DefaultRepo;
+    public bool autoCheck { get; set; } = true;
+    public string skippedVersion { get; set; } = "";
+
+    public static UpdaterConfig Load(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                var cfg = JsonSerializer.Deserialize<UpdaterConfig>(File.ReadAllText(path)) ?? new();
+                if (string.IsNullOrWhiteSpace(cfg.repo)) cfg.repo = DefaultRepo;
+                return cfg;
+            }
+        }
+        catch (JsonException)
+        {
+            try { File.Move(path, path + ".broken-" + DateTime.UtcNow.Ticks); } catch (IOException) { }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        return new();
+    }
+
+    public void Save(string path)
+    {
+        string dir = Path.GetDirectoryName(path) ?? ".";
+        Directory.CreateDirectory(dir);
+        string tmp = path + ".tmp";
+        File.WriteAllText(tmp, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+        File.Move(tmp, path, true);
+    }
+}
+
+sealed record ReleaseInfo(
+    string tagName,
+    string version,
+    string name,
+    string body,
+    string htmlUrl,
+    string assetName,
+    string assetUrl,
+    long assetSize,
+    string expectedSha256,
+    string sumsUrl
+);
+
+sealed partial class Browser
+{
+    UpdaterConfig updaterCfg = new();
+    ReleaseInfo? availableRelease;
+    bool updaterChecking;
+    bool updaterDownloading;
+    string updaterStatus = "";
+    string updaterStatusKind = "idle"; // idle | checking | uptodate | available | downloading | error
+    CancellationTokenSource? updaterCts;
+    bool startupUpdateChecked;
+
+    string UpdaterFile => Path.Combine(profile, "updater.json");
+
+    static readonly Regex RepoRegex = new(@"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$", RegexOptions.Compiled);
+    static readonly HashSet<string> AllowedDownloadHosts = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "github.com",
+        "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com"
+    };
+
+    static readonly HttpClient sharedUpdaterHttp = BuildUpdaterHttp();
+    static HttpClient BuildUpdaterHttp()
+    {
+        var handler = new HttpClientHandler
+        {
+            AllowAutoRedirect = true,
+            MaxAutomaticRedirections = 5
+        };
+        var client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd($"KleverBrowser/{CurrentAppVersion}");
+        client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+        return client;
+    }
+
+    static string CurrentAppVersion
+    {
+        get
+        {
+            var v = typeof(Program).Assembly.GetName().Version;
+            return v == null ? "1.0.26" : $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
+        }
+    }
+
+    void InitUpdater()
+    {
+        updaterCfg = UpdaterConfig.Load(UpdaterFile);
+    }
+
+    void ShutdownUpdater()
+    {
+        try { updaterCts?.Cancel(); } catch (ObjectDisposedException) { }
+        try { updaterCts?.Dispose(); } catch (ObjectDisposedException) { }
+        updaterCts = null;
+    }
+
+    void ScheduleStartupUpdateCheck()
+    {
+        if (startupUpdateChecked || test || checkingStartup || exiting) return;
+        startupUpdateChecked = true;
+        if (!updaterCfg.autoCheck || !IsValidRepo(updaterCfg.repo)) return;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(2500);
+                if (exiting || IsDisposed) return;
+                await CheckForUpdatesAsync(manual: false);
+            }
+            catch (Exception ex) { StartupLog("updater startup check error: " + ex.GetType().Name); }
+        });
+    }
+
+    static bool IsValidRepo(string? repo) =>
+        !string.IsNullOrWhiteSpace(repo) && RepoRegex.IsMatch(repo.Trim());
+
+    static bool IsAllowedHttpsDownload(string? url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return false;
+        if (!string.Equals(uri.Scheme, "https", StringComparison.OrdinalIgnoreCase)) return false;
+        return AllowedDownloadHosts.Contains(uri.Host);
+    }
+
+    static bool TryParseReleaseVersion(string? raw, out Version ver, out string normalized)
+    {
+        ver = new Version(0, 0, 0);
+        normalized = "";
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+        string s = raw.Trim();
+        if (s.StartsWith('v') || s.StartsWith('V')) s = s[1..];
+        int dash = s.IndexOfAny(['-', '+']);
+        if (dash >= 0) s = s[..dash];
+        var parts = s.Split('.');
+        if (parts.Length < 2 || parts.Length > 4) return false;
+        var nums = new int[parts.Length];
+        for (int i = 0; i < parts.Length; i++)
+        {
+            if (!int.TryParse(parts[i], out int n) || n < 0) return false;
+            nums[i] = n;
+        }
+        ver = parts.Length switch
+        {
+            2 => new Version(nums[0], nums[1], 0),
+            3 => new Version(nums[0], nums[1], nums[2]),
+            _ => new Version(nums[0], nums[1], nums[2], nums[3])
+        };
+        normalized = parts.Length <= 3 ? $"{ver.Major}.{ver.Minor}.{ver.Build}" : ver.ToString();
+        return true;
+    }
+
+    void PublishUpdaterState(bool openModal = false)
+    {
+        var r = availableRelease;
+        Send(new
+        {
+            updater = new
+            {
+                currentVersion = CurrentAppVersion,
+                repo = updaterCfg.repo,
+                autoCheck = updaterCfg.autoCheck,
+                skippedVersion = updaterCfg.skippedVersion,
+                checking = updaterChecking,
+                downloading = updaterDownloading,
+                status = updaterStatus,
+                statusKind = updaterStatusKind,
+                openModal,
+                release = r == null ? null : new
+                {
+                    r.tagName,
+                    r.version,
+                    r.name,
+                    body = r.body.Length > 2500 ? r.body[..2500] + "…" : r.body,
+                    r.htmlUrl,
+                    r.assetName,
+                    r.assetSize,
+                    hasHash = r.expectedSha256.Length > 0 || r.sumsUrl.Length > 0
+                }
+            }
+        });
+    }
+
+    void HandleUpdater(JsonElement arg)
+    {
+        if (!arg.TryGetProperty("action", out var actEl)) return;
+        string action = actEl.GetString() ?? "";
+        switch (action)
+        {
+            case "get":
+                PublishUpdaterState();
+                break;
+            case "save":
+                string repo = arg.TryGetProperty("repo", out var rp) ? (rp.GetString() ?? "").Trim() : updaterCfg.repo;
+                // Strip leading https://github.com/ if user pasted a full URL
+                if (repo.StartsWith("https://github.com/", StringComparison.OrdinalIgnoreCase))
+                    repo = repo["https://github.com/".Length..].TrimEnd('/');
+                if (repo.EndsWith(".git", StringComparison.OrdinalIgnoreCase))
+                    repo = repo[..^4];
+                if (repo.Length > 0 && !IsValidRepo(repo))
+                {
+                    updaterStatus = "Неверный формат. Укажите owner/repo (например, username/Klever).";
+                    updaterStatusKind = "error";
+                    PublishUpdaterState();
+                    return;
+                }
+                bool resetDefault = repo.Length == 0;
+                updaterCfg.repo = resetDefault ? UpdaterConfig.DefaultRepo : repo;
+                if (arg.TryGetProperty("autoCheck", out var ac)) updaterCfg.autoCheck = ac.GetBoolean();
+                try { updaterCfg.Save(UpdaterFile); } catch (IOException) { }
+                updaterStatus = resetDefault ? $"Сброшено на репозиторий по умолчанию: {UpdaterConfig.DefaultRepo}." : "Настройки обновлений сохранены.";
+                updaterStatusKind = "idle";
+                PublishUpdaterState();
+                break;
+            case "check":
+                _ = CheckForUpdatesAsync(manual: true);
+                break;
+            case "skip":
+                if (availableRelease != null)
+                {
+                    updaterCfg.skippedVersion = availableRelease.version;
+                    try { updaterCfg.Save(UpdaterFile); } catch (IOException) { }
+                }
+                updaterStatus = "Эта версия пропущена.";
+                updaterStatusKind = "idle";
+                PublishUpdaterState();
+                break;
+            case "install":
+                if (availableRelease != null && !updaterDownloading)
+                    _ = DownloadAndInstallUpdateAsync(availableRelease);
+                break;
+            case "cancel":
+                try { updaterCts?.Cancel(); } catch (ObjectDisposedException) { }
+                break;
+            case "openRelease":
+                if (availableRelease != null && IsAllowedHttpsDownload(availableRelease.htmlUrl))
+                    NewTab(availableRelease.htmlUrl);
+                break;
+        }
+    }
+
+    async Task CheckForUpdatesAsync(bool manual)
+    {
+        if (updaterChecking || updaterDownloading) return;
+        string repo = updaterCfg.repo.Trim();
+        if (!IsValidRepo(repo))
+        {
+            if (manual)
+            {
+                updaterStatus = "Репозиторий GitHub не указан.";
+                updaterStatusKind = "error";
+                PublishUpdaterState();
+            }
+            return;
+        }
+
+        updaterChecking = true;
+        if (manual)
+        {
+            updaterStatus = "Проверка обновлений…";
+            updaterStatusKind = "checking";
+            PublishUpdaterState();
+        }
+
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            string apiUrl = $"https://api.github.com/repos/{repo}/releases/latest";
+            using var resp = await sharedUpdaterHttp.GetAsync(apiUrl, cts.Token);
+            if (!resp.IsSuccessStatusCode)
+            {
+                if (manual)
+                {
+                    updaterStatus = resp.StatusCode == System.Net.HttpStatusCode.NotFound
+                        ? "Релизы пока не найдены."
+                        : resp.StatusCode == System.Net.HttpStatusCode.Forbidden
+                            ? "Лимит запросов GitHub API. Попробуйте позже."
+                            : $"Ошибка проверки (HTTP {(int)resp.StatusCode}).";
+                    updaterStatusKind = "error";
+                }
+                return;
+            }
+
+            using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(cts.Token));
+            var root = doc.RootElement;
+            string tag = root.TryGetProperty("tag_name", out var t) ? t.GetString() ?? "" : "";
+            if (!TryParseReleaseVersion(tag, out var remoteVer, out var normVer))
+            {
+                if (manual) { updaterStatus = "Не удалось распознать версию релиза."; updaterStatusKind = "error"; }
+                return;
+            }
+
+            TryParseReleaseVersion(CurrentAppVersion, out var localVer, out _);
+            if (remoteVer <= localVer)
+            {
+                availableRelease = null;
+                if (manual)
+                {
+                    updaterStatus = $"У вас последняя версия (v{CurrentAppVersion}).";
+                    updaterStatusKind = "uptodate";
+                }
+                return;
+            }
+
+            // Pick best Windows x64 asset (.exe or .zip)
+            string assetName = "", assetUrl = "", expectedSha = "", sumsUrl = "";
+            long assetSize = 0;
+            int bestScore = -1;
+            if (root.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var a in assets.EnumerateArray())
+                {
+                    string an = a.TryGetProperty("name", out var nEl) ? nEl.GetString() ?? "" : "";
+                    string au = a.TryGetProperty("browser_download_url", out var uEl) ? uEl.GetString() ?? "" : "";
+                    long sz = a.TryGetProperty("size", out var sEl) && sEl.TryGetInt64(out var sv) ? sv : 0;
+                    string digest = a.TryGetProperty("digest", out var dEl) ? dEl.GetString() ?? "" : "";
+
+                    if (!IsAllowedHttpsDownload(au)) continue;
+
+                    if (an.Equals("SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase) ||
+                        an.Equals("checksums.txt", StringComparison.OrdinalIgnoreCase))
+                    {
+                        sumsUrl = au;
+                        continue;
+                    }
+
+                    string low = an.ToLowerInvariant();
+                    if (!low.EndsWith(".exe") && !low.EndsWith(".zip")) continue;
+
+                    int score = 0;
+                    if (low.EndsWith(".exe")) score += 4;
+                    if (low.Contains("win-x64") || low.Contains("x64")) score += 3;
+                    if (low.Contains("klever") || low.Contains("клевер")) score += 2;
+                    if (score > bestScore)
+                    {
+                        bestScore = score;
+                        assetName = an;
+                        assetUrl = au;
+                        assetSize = sz;
+                        expectedSha = digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)
+                            ? digest[7..].Trim().ToLowerInvariant()
+                            : "";
+                    }
+                }
+            }
+
+            string relName = root.TryGetProperty("name", out var rn) ? rn.GetString() ?? tag : tag;
+            string relBody = root.TryGetProperty("body", out var rb) ? rb.GetString() ?? "" : "";
+            string htmlUrl = root.TryGetProperty("html_url", out var hu) ? hu.GetString() ?? "" : "";
+
+            availableRelease = new ReleaseInfo(tag, normVer, relName, relBody, htmlUrl, assetName, assetUrl, assetSize, expectedSha, sumsUrl);
+            updaterStatus = $"Доступна версия v{normVer}.";
+            updaterStatusKind = "available";
+
+            bool skipped = !manual && string.Equals(updaterCfg.skippedVersion, normVer, StringComparison.OrdinalIgnoreCase);
+            if (!skipped && !exiting && !IsDisposed)
+                PublishUpdaterState(openModal: true);
+            else if (manual)
+                PublishUpdaterState(openModal: true);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or IOException)
+        {
+            // Strict silence on startup when offline/error
+            if (manual)
+            {
+                updaterStatus = "Не удалось проверить обновления. Проверьте соединение.";
+                updaterStatusKind = "error";
+            }
+        }
+        finally
+        {
+            updaterChecking = false;
+            if (manual && !exiting && !IsDisposed) PublishUpdaterState();
+        }
+    }
+
+    async Task DownloadAndInstallUpdateAsync(ReleaseInfo rel)
+    {
+        if (string.IsNullOrEmpty(rel.assetUrl) || !IsAllowedHttpsDownload(rel.assetUrl))
+        {
+            if (IsAllowedHttpsDownload(rel.htmlUrl)) NewTab(rel.htmlUrl);
+            return;
+        }
+
+        updaterDownloading = true;
+        updaterStatus = "Скачивание обновления…";
+        updaterStatusKind = "downloading";
+        updaterCts?.Dispose();
+        updaterCts = new CancellationTokenSource(TimeSpan.FromMinutes(10));
+        var ct = updaterCts.Token;
+        PublishUpdaterState(openModal: true);
+
+        string tempDir = Path.Combine(Path.GetTempPath(), "KleverUpdate-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(tempDir);
+        string safeName = Path.GetFileName(rel.assetName);
+        if (string.IsNullOrWhiteSpace(safeName)) safeName = "Klever-update.exe";
+        string dlPath = Path.Combine(tempDir, safeName);
+
+        try
+        {
+            // Fetch optional SHA256SUMS.txt if release API didn't include asset digest
+            string expectedHash = rel.expectedSha256;
+            if (expectedHash.Length == 0 && rel.sumsUrl.Length > 0 && IsAllowedHttpsDownload(rel.sumsUrl))
+            {
+                try
+                {
+                    using var sumsResp = await sharedUpdaterHttp.GetAsync(rel.sumsUrl, ct);
+                    if (sumsResp.IsSuccessStatusCode)
+                    {
+                        string sumsText = await sumsResp.Content.ReadAsStringAsync(ct);
+                        foreach (var line in sumsText.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            var m = Regex.Match(line.Trim(), @"^([0-9a-fA-F]{64})\s+\*?(.+)$");
+                            if (m.Success && Path.GetFileName(m.Groups[2].Value.Trim()).Equals(safeName, StringComparison.OrdinalIgnoreCase))
+                            {
+                                expectedHash = m.Groups[1].Value.ToLowerInvariant();
+                                break;
+                            }
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            // Stream asset download with progress
+            using (var resp = await sharedUpdaterHttp.GetAsync(rel.assetUrl, HttpCompletionOption.ResponseHeadersRead, ct))
+            {
+                resp.EnsureSuccessStatusCode();
+                long total = resp.Content.Headers.ContentLength ?? rel.assetSize;
+                long received = 0;
+                int lastPct = -1;
+                long lastSentMs = 0;
+                var sw = Stopwatch.StartNew();
+
+                await using var net = await resp.Content.ReadAsStreamAsync(ct);
+                await using var fs = File.Create(dlPath);
+                byte[] buf = new byte[64 * 1024];
+                int n;
+                while ((n = await net.ReadAsync(buf, ct)) > 0)
+                {
+                    await fs.WriteAsync(buf.AsMemory(0, n), ct);
+                    received += n;
+                    int pct = total > 0 ? (int)Math.Clamp(received * 100L / total, 0, 100) : 0;
+                    if (pct != lastPct || sw.ElapsedMilliseconds - lastSentMs >= 150)
+                    {
+                        lastPct = pct;
+                        lastSentMs = sw.ElapsedMilliseconds;
+                        Send(new
+                        {
+                            updateProgress = new
+                            {
+                                percent = pct,
+                                downloadedMb = Math.Round(received / 1048576.0, 1),
+                                totalMb = total > 0 ? Math.Round(total / 1048576.0, 1) : 0
+                            }
+                        });
+                    }
+                }
+            }
+
+            // Verify SHA-256 if provided
+            if (expectedHash.Length == 64)
+            {
+                updaterStatus = "Проверка контрольной суммы SHA-256…";
+                PublishUpdaterState(openModal: true);
+                string actual = await Task.Run(() =>
+                {
+                    using var f = File.OpenRead(dlPath);
+                    return Convert.ToHexString(SHA256.HashData(f)).ToLowerInvariant();
+                }, ct);
+                if (!string.Equals(actual, expectedHash, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidDataException("Контрольная сумма SHA-256 не совпала. Обновление отменено.");
+                }
+            }
+
+            // Extract .exe if downloaded asset is a .zip
+            string newExePath = dlPath;
+            if (dlPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            {
+                updaterStatus = "Распаковка обновления…";
+                PublishUpdaterState(openModal: true);
+                string extractDir = Path.Combine(tempDir, "extracted");
+                Directory.CreateDirectory(extractDir);
+                string fullRoot = Path.GetFullPath(extractDir).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+                string? foundExe = null;
+                long totalExtracted = 0;
+                const long maxBytes = 350L * 1024 * 1024;
+                using (var za = ZipFile.OpenRead(dlPath))
+                {
+                    foreach (var entry in za.Entries)
+                    {
+                        if (string.IsNullOrEmpty(entry.Name)) continue;
+                        string dest = Path.GetFullPath(Path.Combine(extractDir, entry.FullName.Replace('/', Path.DirectorySeparatorChar)));
+                        if (!dest.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase))
+                            throw new InvalidDataException("Обнаружен небезопасный путь в архиве обновления.");
+                        Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+                        using var inp = entry.Open();
+                        using var outp = File.Create(dest);
+                        byte[] cb = new byte[16384];
+                        int r;
+                        while ((r = inp.Read(cb, 0, cb.Length)) > 0)
+                        {
+                            totalExtracted += r;
+                            if (totalExtracted > maxBytes) throw new InvalidDataException("Архив обновления слишком велик.");
+                            outp.Write(cb, 0, r);
+                        }
+                        if (foundExe == null && dest.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                            foundExe = dest;
+                    }
+                }
+                if (foundExe == null) throw new InvalidDataException("В архиве не найден исполняемый файл .exe.");
+                newExePath = foundExe;
+            }
+
+            string currentExe = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName ?? "";
+            if (string.IsNullOrEmpty(currentExe) || !File.Exists(currentExe))
+                throw new InvalidOperationException("Не удалось определить путь к текущему Klever.exe.");
+
+            // Write detached .cmd updater script (never touches Profile\ or cores\)
+            int pid = Environment.ProcessId;
+            string cmdPath = Path.Combine(tempDir, "apply-update.cmd");
+            string script = $"""
+@echo off
+chcp 65001 >NUL
+setlocal
+set "PID={pid}"
+set "SRC={newExePath.Replace("\"", "")}"
+set "DST={currentExe.Replace("\"", "")}"
+set "BAK=%DST%.bak"
+set /a tries=0
+:waitloop
+tasklist /FI "PID eq %PID%" 2>NUL | find /I "%PID%" >NUL
+if "%ERRORLEVEL%"=="0" (
+    set /a tries+=1
+    if %tries% geq 40 exit /b 1
+    timeout /t 1 /nobreak >NUL
+    goto waitloop
+)
+if exist "%BAK%" del /f /q "%BAK%" >NUL 2>&1
+copy /y "%DST%" "%BAK%" >NUL 2>&1
+move /y "%SRC%" "%DST%" >NUL 2>&1
+if errorlevel 1 (
+    copy /y "%SRC%" "%DST%" >NUL 2>&1
+)
+start "" "%DST%"
+rmdir /s /q "{tempDir.Replace("\"", "")}" >NUL 2>&1
+""";
+            File.WriteAllText(cmdPath, script, new UTF8Encoding(false));
+
+            // Launch updater detached and gracefully exit Klever
+            Process.Start(new ProcessStartInfo("cmd.exe", $"/c \"{cmdPath}\"")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden
+            })?.Dispose();
+
+            updaterDownloading = false;
+            updaterStatus = "Перезапуск для установки обновления…";
+            PublishUpdaterState(openModal: false);
+
+            exiting = true;
+            try { if (ready && !incognitoMode && !secondaryWindow) Save(); } catch { }
+            BeginInvoke(() => { Close(); Application.Exit(); });
+        }
+        catch (OperationCanceledException)
+        {
+            TryCleanTempDir(tempDir);
+            updaterStatus = "Загрузка обновления отменена.";
+            updaterStatusKind = "available";
+        }
+        catch (Exception ex)
+        {
+            TryCleanTempDir(tempDir);
+            updaterStatus = "Ошибка обновления: " + ex.Message;
+            updaterStatusKind = "error";
+        }
+        finally
+        {
+            updaterDownloading = false;
+            if (!exiting && !IsDisposed) PublishUpdaterState(openModal: availableRelease != null && updaterStatusKind == "error");
+        }
+    }
+
+    static void TryCleanTempDir(string dir)
+    {
+        try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch { }
+    }
+}
