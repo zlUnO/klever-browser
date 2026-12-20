@@ -15,6 +15,8 @@ sealed class UpdaterConfig
     public string repo { get; set; } = DefaultRepo;
     public bool autoCheck { get; set; } = true;
     public string skippedVersion { get; set; } = "";
+    public string lastEtag { get; set; } = "";
+    public DateTime lastCheckedUtc { get; set; } = DateTime.MinValue;
 
     public static UpdaterConfig Load(string path)
     {
@@ -79,6 +81,10 @@ sealed partial class Browser
         "release-assets.githubusercontent.com"
     };
 
+    static readonly HttpClient sharedRedirectHttp = new(new HttpClientHandler { AllowAutoRedirect = false })
+    {
+        Timeout = TimeSpan.FromSeconds(10)
+    };
     static readonly HttpClient sharedUpdaterHttp = BuildUpdaterHttp();
     static HttpClient BuildUpdaterHttp()
     {
@@ -98,7 +104,7 @@ sealed partial class Browser
         get
         {
             var v = typeof(Program).Assembly.GetName().Version;
-            return v == null ? "1.0.27" : $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
+            return v == null ? "1.0.29" : $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
         }
     }
 
@@ -280,24 +286,54 @@ sealed partial class Browser
             PublishUpdaterState();
         }
 
+        // Short cooldown on automatic startup checks to avoid rapid-restart API spam
+        if (!manual && (DateTime.UtcNow - updaterCfg.lastCheckedUtc).TotalMinutes < 30)
+        {
+            updaterChecking = false;
+            return;
+        }
+
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             string apiUrl = $"https://api.github.com/repos/{repo}/releases/latest";
-            using var resp = await sharedUpdaterHttp.GetAsync(apiUrl, cts.Token);
+            using var req = new HttpRequestMessage(HttpMethod.Get, apiUrl);
+            if (!manual && !string.IsNullOrEmpty(updaterCfg.lastEtag))
+                req.Headers.TryAddWithoutValidation("If-None-Match", updaterCfg.lastEtag);
+
+            using var resp = await sharedUpdaterHttp.SendAsync(req, cts.Token);
+            if (resp.StatusCode == System.Net.HttpStatusCode.NotModified)
+            {
+                updaterCfg.lastCheckedUtc = DateTime.UtcNow;
+                try { updaterCfg.Save(UpdaterFile); } catch (IOException) { }
+                return;
+            }
+
             if (!resp.IsSuccessStatusCode)
             {
+                // Rate-limit-proof fallback: github.com/{repo}/releases/latest redirect (zero API quota!)
+                bool isRateLimit = resp.StatusCode is System.Net.HttpStatusCode.Forbidden or (System.Net.HttpStatusCode)429;
+                if (isRateLimit || (int)resp.StatusCode >= 500)
+                {
+                    bool handled = await TryCheckViaRedirectAsync(repo, manual, cts.Token);
+                    if (handled) return;
+                }
                 if (manual)
                 {
                     updaterStatus = resp.StatusCode == System.Net.HttpStatusCode.NotFound
                         ? "Релизы пока не найдены."
-                        : resp.StatusCode == System.Net.HttpStatusCode.Forbidden
-                            ? "Лимит запросов GitHub API. Попробуйте позже."
+                        : isRateLimit
+                            ? "Не удалось получить релиз через GitHub. Попробуйте позже."
                             : $"Ошибка проверки (HTTP {(int)resp.StatusCode}).";
                     updaterStatusKind = "error";
                 }
                 return;
             }
+
+            if (resp.Headers.ETag != null)
+                updaterCfg.lastEtag = resp.Headers.ETag.Tag;
+            updaterCfg.lastCheckedUtc = DateTime.UtcNow;
+            try { updaterCfg.Save(UpdaterFile); } catch (IOException) { }
 
             using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(cts.Token));
             var root = doc.RootElement;
@@ -378,6 +414,13 @@ sealed partial class Browser
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or IOException)
         {
+            // Try rate-limit-free redirect fallback once before reporting error
+            try
+            {
+                using var fbCts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+                if (await TryCheckViaRedirectAsync(repo, manual, fbCts.Token)) return;
+            }
+            catch { }
             // Strict silence on startup when offline/error
             if (manual)
             {
@@ -390,6 +433,70 @@ sealed partial class Browser
             updaterChecking = false;
             if (manual && !exiting && !IsDisposed) PublishUpdaterState();
         }
+    }
+
+    async Task<bool> TryCheckViaRedirectAsync(string repo, bool manual, CancellationToken ct)
+    {
+        try
+        {
+            string url = $"https://github.com/{repo}/releases/latest";
+            using var req = new HttpRequestMessage(HttpMethod.Head, url);
+            req.Headers.UserAgent.ParseAdd($"KleverBrowser/{CurrentAppVersion}");
+            using var resp = await sharedRedirectHttp.SendAsync(req, ct);
+            Uri? loc = resp.Headers.Location;
+            if (loc == null) return false;
+            string locPath = loc.IsAbsoluteUri ? loc.AbsolutePath : loc.OriginalString;
+            var m = Regex.Match(locPath, @"/releases/tag/([^/?#]+)", RegexOptions.IgnoreCase);
+            if (!m.Success) return false;
+            string tag = Uri.UnescapeDataString(m.Groups[1].Value);
+            if (!TryParseReleaseVersion(tag, out var remoteVer, out var normVer)) return false;
+
+            updaterCfg.lastCheckedUtc = DateTime.UtcNow;
+            try { updaterCfg.Save(UpdaterFile); } catch (IOException) { }
+
+            TryParseReleaseVersion(CurrentAppVersion, out var localVer, out _);
+            if (remoteVer <= localVer)
+            {
+                availableRelease = null;
+                if (manual)
+                {
+                    updaterStatus = $"У вас последняя версия (v{CurrentAppVersion}).";
+                    updaterStatusKind = "uptodate";
+                }
+                return true;
+            }
+
+            // Probe direct asset download URL (Klever-win-x64.exe -> fallback Klever.exe)
+            string baseDl = $"https://github.com/{repo}/releases/latest/download";
+            string assetName = "Klever-win-x64.exe";
+            string assetUrl = $"{baseDl}/{assetName}";
+            try
+            {
+                using var probeReq = new HttpRequestMessage(HttpMethod.Head, assetUrl);
+                using var probeResp = await sharedRedirectHttp.SendAsync(probeReq, ct);
+                if (probeResp.StatusCode == System.Net.HttpStatusCode.NotFound)
+                {
+                    assetName = "Klever.exe";
+                    assetUrl = $"{baseDl}/{assetName}";
+                }
+            }
+            catch { }
+
+            string htmlUrl = $"https://github.com/{repo}/releases/tag/{Uri.EscapeDataString(tag)}";
+            string sumsUrl = $"{baseDl}/SHA256SUMS.txt";
+            availableRelease = new ReleaseInfo(
+                tag, normVer, $"Клевер {tag}",
+                "Найдена новая версия на GitHub Releases (проверка без лимитов API).",
+                htmlUrl, assetName, assetUrl, 0, "", sumsUrl);
+            updaterStatus = $"Доступна версия v{normVer}.";
+            updaterStatusKind = "available";
+
+            bool skipped = !manual && string.Equals(updaterCfg.skippedVersion, normVer, StringComparison.OrdinalIgnoreCase);
+            if ((!skipped || manual) && !exiting && !IsDisposed)
+                PublishUpdaterState(openModal: true);
+            return true;
+        }
+        catch { return false; }
     }
 
     async Task DownloadAndInstallUpdateAsync(ReleaseInfo rel)

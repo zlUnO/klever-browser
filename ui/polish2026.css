@@ -467,10 +467,11 @@ button[data-form]:hover i,button[data-form][aria-pressed=true] i{
 
 /* === Klever v25: GitHub Releases Updater === */
 .updVerRow{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;margin-bottom:8px;opacity:.92}
-.updRepoRow{display:flex;gap:6px;margin-top:4px}
-.updRepoRow .field{flex:1;min-width:0}
+.updRepoRow{display:flex;align-items:center;gap:8px;margin-top:5px;width:100%}
+.updRepoRow input.field{flex:1 1 auto;min-width:0;width:100%;box-sizing:border-box}
+.updRepoRow button.secondary{flex:0 0 auto;width:auto!important;white-space:nowrap;padding:0 14px;min-height:34px;margin:0}
 .updActionsRow{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.updActionsRow button{display:inline-flex;align-items:center;gap:6px}
+.updActionsRow button{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:auto!important;flex:1 1 auto}
 .updStatus{margin-top:7px;font-size:12px;line-height:1.35;color:var(--muted,#94a3b8)}
 .updStatus.ok{color:#34d399}
 .updStatus.avail{color:#a78bfa;font-weight:600}
