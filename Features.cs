@@ -463,11 +463,11 @@ sealed partial class Browser
         string cssJson = JsonSerializer.Serialize(css);
         string js =
             "(()=>{" +
-            "const parseRgb=c=>{const m=c&&c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);if(!m)return null;const a=m[4]!==undefined?parseFloat(m[4]):1;if(a<0.15)return null;return[+m[1],+m[2],+m[3]];};" +
+            "const parseRgb=c=>{const m=c&&c.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/);if(!m)return null;const a=m[4]!==undefined?parseFloat(m[4]):1;if(a<0.15)return null;return[+m[1],+m[2],+m[3]];};" +
             "const lum=rgb=>(0.2126*rgb[0]+0.7152*rgb[1]+0.0722*rgb[2])/255;" +
             "const root=document.documentElement;const body=document.body;" +
-            "const meta=document.querySelector('meta[name="color-scheme"]');" +
-            "const metaDark=meta&&/\bdark\b/i.test(meta.content||'');" +
+            "const meta=document.querySelector('meta[name=\"color-scheme\"]');" +
+            "const metaDark=meta&&/\\bdark\\b/i.test(meta.content||'');" +
             "const bRgb=body?parseRgb(getComputedStyle(body).backgroundColor):null;" +
             "const hRgb=parseRgb(getComputedStyle(root).backgroundColor);" +
             "const bg=bRgb||hRgb;" +

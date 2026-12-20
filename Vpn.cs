@@ -873,7 +873,7 @@ sealed partial class Browser
 
     static string UnwrapSubscriptionLink(string raw)
     {
-        string s = raw.Trim().Trim('﻿', '"', ''');
+        string s = raw.Trim().Trim('\uFEFF', '"', '\'');
         if (s.StartsWith("happ://add/", StringComparison.OrdinalIgnoreCase))
             return s[11..].Trim();
         if (s.StartsWith("happ://crypt", StringComparison.OrdinalIgnoreCase) || s.StartsWith("happ://", StringComparison.OrdinalIgnoreCase))
@@ -893,8 +893,7 @@ sealed partial class Browser
 
     static string DetectSafeFormatHint(string body)
     {
-        string t = body.TrimStart('﻿', ' ', '	', '', '
-');
+        string t = body.TrimStart('\uFEFF', ' ', '\t', '\n', '\n');
         if (t.Length == 0) return "пустой ответ";
         if (t.StartsWith("<!DOCTYPE", StringComparison.OrdinalIgnoreCase) || t.StartsWith("<html", StringComparison.OrdinalIgnoreCase))
             return "HTML-страница (возможно, защита или неверная ссылка)";
@@ -1168,7 +1167,7 @@ sealed partial class Browser
 
     internal static (List<VpnNode> nodes, int skipped) ParseSubscriptionPayloadWithStats(string body)
     {
-        string text = body.Trim().TrimStart('﻿').Trim();
+        string text = body.Trim().TrimStart('\uFEFF').Trim();
         if (text.Length == 0) return ([], 0);
 
         // Decode Base64 if payload doesn't already look like URIs, JSON, YAML, or HTML
@@ -1177,7 +1176,7 @@ sealed partial class Browser
         {
             try
             {
-                string decoded = Encoding.UTF8.GetString(DecodeBase64Flexible(text)).TrimStart('﻿').Trim();
+                string decoded = Encoding.UTF8.GetString(DecodeBase64Flexible(text)).TrimStart('\uFEFF').Trim();
                 if (decoded.Length > 0) text = decoded;
             }
             catch (FormatException) { }
@@ -1201,10 +1200,9 @@ sealed partial class Browser
         }
 
         // Plain URI lines (supports vless/vmess/trojan/ss/hy2/hysteria2/tuic/socks/socks5/http/https)
-        foreach (string rawLine in text.Split(['', '
-'], StringSplitOptions.RemoveEmptyEntries))
+        foreach (string rawLine in text.Split(['\n', '\n'], StringSplitOptions.RemoveEmptyEntries))
         {
-            string line = rawLine.Trim().TrimStart('﻿');
+            string line = rawLine.Trim().TrimStart('\uFEFF');
             if (line.Length == 0 || line.StartsWith('#') || line.StartsWith("//")) continue;
             if (line.StartsWith("sub://", StringComparison.OrdinalIgnoreCase))
             {
@@ -1257,8 +1255,7 @@ sealed partial class Browser
             cur = null;
         }
 
-        foreach (string rawLine in yaml.Split(['', '
-']))
+        foreach (string rawLine in yaml.Split(['\n', '\n']))
         {
             string line = rawLine.TrimEnd();
             string trim = line.TrimStart();
@@ -1280,20 +1277,20 @@ sealed partial class Browser
                     foreach (var pair in rest[1..^1].Split(','))
                     {
                         var kv = pair.Split(':', 2);
-                        if (kv.Length == 2) cur[kv[0].Trim()] = kv[1].Trim().Trim('"', ''');
+                        if (kv.Length == 2) cur[kv[0].Trim()] = kv[1].Trim().Trim('"', '\'');
                     }
                     Flush();
                 }
                 else
                 {
                     var kv = rest.Split(':', 2);
-                    if (kv.Length == 2) cur[kv[0].Trim()] = kv[1].Trim().Trim('"', ''');
+                    if (kv.Length == 2) cur[kv[0].Trim()] = kv[1].Trim().Trim('"', '\'');
                 }
             }
             else if (cur != null)
             {
                 var kv = trim.Split(':', 2);
-                if (kv.Length == 2) cur[kv[0].Trim()] = kv[1].Trim().Trim('"', ''');
+                if (kv.Length == 2) cur[kv[0].Trim()] = kv[1].Trim().Trim('"', '\'');
             }
         }
         Flush();
