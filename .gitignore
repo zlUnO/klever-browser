@@ -59,3 +59,9 @@
 !/packaging/
 /packaging/*
 !/packaging/**
+!/src/
+/src/*
+!/src/**
+!/server/
+/server/*
+!/server/**

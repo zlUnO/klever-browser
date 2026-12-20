@@ -106,9 +106,11 @@ sealed partial class Browser : Form
         InitV27();
         InitStudio();
         InitV30();
-        InitGoogleSync();
+        InitProfileSync();
         InitContainers();
         InitFocusMode();
+        HookDpiAdaptation();
+        InitAdaptiveTheme();
 
         Text = "Клевер";
 
@@ -271,14 +273,14 @@ sealed partial class Browser : Form
         [
             "ui", "style", "chrome", "sites", "design", "widgets",
             "extensions", "vpn", "features", "v10", "polish2026",
-            "vault", "tgweb", "v27", "v30", "v31", "sync", "marketplace", "containers", "focus", "v37", "onboarding", "v37", "onboarding"
+            "vault", "tgweb", "v27", "v30", "v31", "sync", "marketplace", "containers", "focus", "v37", "onboarding", "visuals", "animations", "winter"
         ];
 
         string[] scripts =
         [
             "ui", "chrome", "sites", "design", "widgets",
             "extensions", "vpn", "features", "v10", "style",
-            "polish2026", "vault", "v27", "v30", "v31", "i18n", "sync", "marketplace", "containers", "focus"
+            "polish2026", "vault", "v27", "v30", "v31", "i18n", "sync", "marketplace", "containers", "focus", "visuals", "animations", "winter"
         ];
 
         using var css = new MemoryStream(256 * 1024);
@@ -951,6 +953,8 @@ sealed partial class Browser : Form
             case "translate": HandleTranslate(arg.Clone()); break;
             case "smartSearch": HandleSmartSearch(arg.Clone()); break;
             case "darkMode": HandleDarkMode(arg.Clone()); break;
+            case "adaptiveTheme": HandleAdaptiveTheme(arg.Clone()); break;
+            case "winterSiteTheme": HandleWinterSiteTheme(arg.Clone()); break;
             case "videoPerf": HandleVideoPerf(arg.Clone()); break;
             case "privacy": HandlePrivacy(arg.Clone()); break;
             case "features": HandleFeatures(arg.Clone()); break;

@@ -1,0 +1,116 @@
+/* Klever v2.2.0 — Modular GPU-Accelerated Animations */
+#klvAnimCanvas {
+ position: fixed;
+ inset: 0;
+ width: 100vw;
+ height: 100vh;
+ pointer-events: none;
+ z-index: 9998;
+}
+
+/* Directional Tab Page-Flip */
+@keyframes klvFlipInRight {
+ 0% { opacity: 0; transform: perspective(1200px) rotateY(-10deg) translateX(28px) scale(0.985); }
+ 100% { opacity: 1; transform: perspective(1200px) rotateY(0deg) translateX(0) scale(1); }
+}
+@keyframes klvFlipInLeft {
+ 0% { opacity: 0; transform: perspective(1200px) rotateY(10deg) translateX(-28px) scale(0.985); }
+ 100% { opacity: 1; transform: perspective(1200px) rotateY(0deg) translateX(0) scale(1); }
+}
+.klv-tab-flip-right {
+ animation: klvFlipInRight 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+ transform-origin: right center;
+}
+.klv-tab-flip-left {
+ animation: klvFlipInLeft 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+ transform-origin: left center;
+}
+
+/* Smooth gliding indicator pill on tab bar */
+#tabs {
+ position: relative;
+}
+#klvTabPill {
+ position: absolute;
+ bottom: 2px;
+ height: 2px;
+ border-radius: 999px;
+ background: linear-gradient(90deg, var(--accent, #8774e1), var(--b, #b6a4ff));
+ pointer-events: none;
+ transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), width 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+ z-index: 3;
+ opacity: 0;
+}
+
+/* Spring pop-in for modals, drawers & Command Palette */
+@keyframes klvSpringIn {
+ 0% { opacity: 0; transform: translateY(10px) scale(0.96); }
+ 65% { opacity: 1; transform: translateY(-2px) scale(1.01); }
+ 100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+body.klv-micro :is(#cmdPalette, .syncModal, #updateModal, #transPopover, #vaultModal > div, #marketModalBackdrop > div) {
+ animation: klvSpringIn 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Subtle magnetic lift/tilt on New Tab quick-link tiles */
+body.klv-micro :is(#tiles .tile, #shortcuts .tile) {
+ transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
+ will-change: transform;
+}
+body.klv-micro :is(#tiles .tile:hover, #shortcuts .tile:hover) {
+ transform: translateY(-4px) scale(1.045);
+}
+
+/* Shimmering beam along active loading progress bar */
+@keyframes klvBeam {
+ 0% { background-position: -180% 0; }
+ 100% { background-position: 180% 0; }
+}
+body.klv-micro #progress.busy,
+body.klv-micro #progress[style*="width"] {
+ background-image: linear-gradient(90deg, var(--accent, #8774e1) 0%, #ffffffb8 50%, var(--b, #b6a4ff) 100%);
+ background-size: 200% 100%;
+ animation: klvBeam 1.25s linear infinite;
+}
+
+/* Soft breathing focus ring on address bar & search input */
+@keyframes klvBreathRing {
+ 0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #8774e1) 28%, transparent); }
+ 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent, #8774e1) 46%, transparent), 0 0 18px color-mix(in srgb, var(--accent, #8774e1) 22%, transparent); }
+}
+body.klv-micro :is(#searchForm:focus-within, #addrWrap:focus-within) {
+ animation: klvBreathRing 2.8s ease-in-out infinite;
+}
+
+/* Animation settings rows inside Visuals modal */
+.animSectionTitle {
+ margin: 14px 0 6px;
+ font-size: 12px;
+ font-weight: 700;
+ text-transform: uppercase;
+ letter-spacing: 0.06em;
+ opacity: 0.72;
+}
+.animGrid {
+ display: grid;
+ grid-template-columns: repeat(2, minmax(0, 1fr));
+ gap: 8px 12px;
+}
+.animGrid label {
+ display: flex;
+ align-items: center;
+ gap: 8px;
+ font-size: 12.5px;
+ cursor: pointer;
+}
+@media (max-width: 600px) {
+ .animGrid { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+ #klvAnimCanvas { display: none !important; }
+ .klv-tab-flip-right, .klv-tab-flip-left,
+ body.klv-micro :is(#cmdPalette, .syncModal, #updateModal, #transPopover, #progress, #searchForm:focus-within, #addrWrap:focus-within) {
+  animation: none !important;
+ }
+}

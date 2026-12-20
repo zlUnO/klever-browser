@@ -382,27 +382,11 @@ body:not(.customForm) #windowKeys .sys{
  z-index:1;
 }
 
-#center::before{
- content:"";
- position:absolute;
- inset:-48px -62px;
- background:radial-gradient(
-  ellipse at 50% 42%,
-  rgba(5,9,19,.4),
-  rgba(5,9,19,.17) 48%,
-  transparent 74%
- );
- pointer-events:none;
- z-index:-1;
- border-radius:44px;
-}
-
+#center::before,
 body[data-theme="tgweb-light"] #center::before{
- background:radial-gradient(
-  ellipse at 50% 42%,
-  rgba(255,255,255,.4),
-  transparent 73%
- );
+ content:none;
+ display:none;
+ background:none;
 }
 
 #searchForm{

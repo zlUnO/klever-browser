@@ -1,0 +1,394 @@
+// Klever v2.2.0 — Modular Canvas2D + CSS Animation Engine
+(function () {
+ const KEY = "klever.anim";
+ const DEFAULTS = {
+  master: true,
+  tabFlip: true,
+  leafTyping: true,
+  particleErase: true,
+  clickRipple: true,
+  iceSelection: true,
+  microAnim: true,
+  snowIntensity: 70
+ };
+
+ const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+ let cfg = load();
+ let canvas = null, ctx = null, raf = 0;
+ let leaves = [], particles = [], ripples = [], sparkles = [];
+ let selRects = [], selTime = 0;
+ let lastTabIdx = -1;
+ let lastInputText = "";
+
+ function load() {
+  try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(KEY) || "{}")); }
+  catch { return Object.assign({}, DEFAULTS); }
+ }
+ function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch {}
+ }
+ function active(flag) {
+  return cfg.master && !reduced() && (flag ? !!cfg[flag] : true);
+ }
+
+ function ensureCanvas() {
+  if (canvas) return;
+  canvas = document.createElement("canvas");
+  canvas.id = "klvAnimCanvas";
+  canvas.setAttribute("aria-hidden", "true");
+  document.body.appendChild(canvas);
+  ctx = canvas.getContext("2d");
+  resize();
+  window.addEventListener("resize", resize);
+ }
+ function resize() {
+  if (!canvas) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.floor(window.innerWidth * dpr);
+  canvas.height = Math.floor(window.innerHeight * dpr);
+  canvas.style.width = window.innerWidth + "px";
+  canvas.style.height = window.innerHeight + "px";
+  if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+ }
+ function schedule() {
+  if (raf || !active()) return;
+  ensureCanvas();
+  raf = requestAnimationFrame(tick);
+ }
+ function accentColor() {
+  return getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#8774e1";
+ }
+ function isWinter() {
+  return document.body?.dataset?.theme === "winter";
+ }
+
+ // Exact screen caret position inside an input/textarea via hidden mirror span
+ function getCaretCoords(el) {
+  const rect = el.getBoundingClientRect();
+  if (el.isContentEditable) {
+   const sel = window.getSelection();
+   if (sel && sel.rangeCount) {
+    const r = sel.getRangeAt(0).cloneRange();
+    r.collapse(true);
+    const cr = r.getBoundingClientRect();
+    if (cr.width || cr.height) return { x: cr.left, y: cr.top + cr.height * 0.55 };
+   }
+  }
+  const pos = el.selectionStart ?? el.value?.length ?? 0;
+  const cs = getComputedStyle(el);
+  const mirror = document.createElement("span");
+  mirror.style.cssText = [
+   "position:fixed", "visibility:hidden", "white-space:pre", "top:-9999px", "left:-9999px",
+   "font:" + cs.font, "letter-spacing:" + cs.letterSpacing
+  ].join(";");
+  mirror.textContent = (el.value || "").slice(0, pos) || " ";
+  document.body.appendChild(mirror);
+  const w = mirror.getBoundingClientRect().width;
+  mirror.remove();
+  const padL = parseFloat(cs.paddingLeft) || 0;
+  const x = Math.min(rect.right - 10, rect.left + padL + w - (el.scrollLeft || 0));
+  const y = rect.top + rect.height * 0.52;
+  return { x, y };
+ }
+
+ // 2. Falling-Leaf Typing Letters
+ function spawnLeaf(ch, x, y) {
+  if (!active("leafTyping") || !ch || ch.length > 2) return;
+  const drop = 64 + Math.random() * 44;
+  leaves.push({
+   ch,
+   tx: x,
+   ty: y,
+   sx: x + (Math.random() - 0.5) * 26,
+   sy: y - drop,
+   t: 0,
+   dur: 420 + Math.random() * 140,
+   amp: 8 + Math.random() * 14,
+   freq: 2.2 + Math.random() * 1.4,
+   rot: (Math.random() - 0.5) * 0.9,
+   color: isWinter() ? "#e8f8ff" : "#ffffff",
+   glow: accentColor()
+  });
+  schedule();
+ }
+
+ // 3. Particle-Dissolve Erase (offscreen glyph sampling)
+ function spawnEraseBurst(ch, x, y) {
+  if (!active("particleErase") || !ch) return;
+  const off = document.createElement("canvas");
+  off.width = 24; off.height = 24;
+  const octx = off.getContext("2d");
+  octx.fillStyle = "#fff";
+  octx.font = "bold 18px Manrope, Segoe UI, sans-serif";
+  octx.textAlign = "center";
+  octx.textBaseline = "middle";
+  octx.fillText(ch[0], 12, 12);
+  const pts = [];
+  try {
+   const img = octx.getImageData(0, 0, 24, 24).data;
+   for (let py = 0; py < 24; py += 2) {
+    for (let px = 0; px < 24; px += 2) {
+     if (img[(py * 24 + px) * 4 + 3] > 110) pts.push([px - 12, py - 12]);
+    }
+   }
+  } catch {}
+  const count = Math.min(18, Math.max(10, pts.length || 12));
+  const color = isWinter() ? "#8ae8ff" : accentColor();
+  for (let i = 0; i < count; i++) {
+   const p = pts.length ? pts[Math.floor(Math.random() * pts.length)] : [0, 0];
+   const ang = Math.random() * Math.PI * 2;
+   const spd = 0.8 + Math.random() * 2.4;
+   particles.push({
+    x: x + p[0],
+    y: y + p[1],
+    vx: Math.cos(ang) * spd,
+    vy: Math.sin(ang) * spd - 0.6,
+    sz: 1.8 + Math.random() * 2.2,
+    life: 0,
+    dur: 450 + Math.random() * 200,
+    color
+   });
+  }
+  schedule();
+ }
+
+ // 4. Click Ripple Ring
+ function spawnRipple(x, y) {
+  if (!active("clickRipple")) return;
+  ripples.push({
+   x, y, t: 0, dur: 460,
+   color: isWinter() ? "#8ae8ff" : accentColor()
+  });
+  schedule();
+ }
+
+ // Sparkle trail for tab/sidebar dragging
+ function spawnSparkle(x, y) {
+  if (!active("microAnim")) return;
+  sparkles.push({
+   x: x + (Math.random() - 0.5) * 6,
+   y: y + (Math.random() - 0.5) * 6,
+   vx: (Math.random() - 0.5) * 0.8,
+   vy: -0.4 - Math.random() * 0.9,
+   sz: 2 + Math.random() * 2.5,
+   t: 0,
+   dur: 420,
+   color: isWinter() ? "#ffd875" : accentColor()
+  });
+  schedule();
+ }
+
+ function tick(now) {
+  if (!ctx || !canvas) { raf = 0; return; }
+  const w = window.innerWidth, h = window.innerHeight;
+  ctx.clearRect(0, 0, w, h);
+
+  // Per-character ice/snow selection outline
+  if (active("iceSelection") && selRects.length) {
+   const pulse = 0.55 + 0.35 * Math.sin(now * 0.004);
+   ctx.save();
+   ctx.strokeStyle = isWinter()
+    ? `rgba(195, 244, 255, ${pulse})`
+    : `rgba(182, 224, 255, ${pulse * 0.85})`;
+   ctx.lineWidth = 1.2;
+   ctx.fillStyle = `rgba(138, 232, 255, ${pulse * 0.14})`;
+   for (const r of selRects) {
+    ctx.beginPath();
+    ctx.roundRect(r.x - 1, r.y - 1, r.w + 2, r.h + 2, 3);
+    ctx.fill();
+    ctx.stroke();
+   }
+   ctx.restore();
+  }
+
+  // Leaves
+  leaves = leaves.filter(l => {
+   l.t += 16.6;
+   const p = Math.min(1, l.t / l.dur);
+   const ease = 1 - Math.pow(1 - p, 3);
+   const sway = Math.sin(p * Math.PI * l.freq) * l.amp * (1 - p);
+   const x = l.sx + (l.tx - l.sx) * ease + sway;
+   const y = l.sy + (l.ty - l.sy) * ease;
+   const rot = l.rot * (1 - p) + Math.sin(p * Math.PI * 2) * 0.25 * (1 - p);
+   const sx = 0.65 + 0.35 * Math.abs(Math.cos(p * Math.PI * 1.5));
+   ctx.save();
+   ctx.translate(x, y);
+   ctx.rotate(rot);
+   ctx.scale(sx, 1);
+   ctx.globalAlpha = Math.min(1, p * 2.2) * (1 - (p > 0.88 ? (p - 0.88) / 0.12 : 0));
+   ctx.font = "600 15px Manrope, Segoe UI, sans-serif";
+   ctx.fillStyle = l.color;
+   ctx.shadowColor = l.glow;
+   ctx.shadowBlur = p > 0.78 ? 10 : 4;
+   ctx.fillText(l.ch, -4, 5);
+   ctx.restore();
+   return p < 1;
+  });
+
+  // Erase particles
+  particles = particles.filter(pt => {
+   pt.life += 16.6;
+   const p = Math.min(1, pt.life / pt.dur);
+   pt.x += pt.vx;
+   pt.y += pt.vy;
+   pt.vx *= 0.96;
+   pt.vy += 0.04;
+   ctx.save();
+   ctx.globalAlpha = 1 - p;
+   ctx.fillStyle = pt.color;
+   ctx.beginPath();
+   ctx.arc(pt.x, pt.y, pt.sz * (1 - p * 0.5), 0, Math.PI * 2);
+   ctx.fill();
+   ctx.restore();
+   return p < 1;
+  });
+
+  // Click ripples
+  ripples = ripples.filter(rp => {
+   rp.t += 16.6;
+   const p = Math.min(1, rp.t / rp.dur);
+   const ease = 1 - Math.pow(1 - p, 2.2);
+   const rad = 6 + (64 - 6) * ease;
+   ctx.save();
+   ctx.globalAlpha = (1 - p) * 0.75;
+   ctx.strokeStyle = rp.color;
+   ctx.lineWidth = 1.5;
+   ctx.beginPath();
+   ctx.arc(rp.x, rp.y, rad, 0, Math.PI * 2);
+   ctx.stroke();
+   ctx.restore();
+   return p < 1;
+  });
+
+  // Drag sparkles
+  sparkles = sparkles.filter(sp => {
+   sp.t += 16.6;
+   const p = Math.min(1, sp.t / sp.dur);
+   sp.x += sp.vx;
+   sp.y += sp.vy;
+   ctx.save();
+   ctx.globalAlpha = 1 - p;
+   ctx.fillStyle = sp.color;
+   ctx.beginPath();
+   ctx.arc(sp.x, sp.y, sp.sz * (1 - p * 0.6), 0, Math.PI * 2);
+   ctx.fill();
+   ctx.restore();
+   return p < 1;
+  });
+
+  if (leaves.length || particles.length || ripples.length || sparkles.length || (active("iceSelection") && selRects.length)) {
+   raf = requestAnimationFrame(tick);
+  } else {
+   raf = 0;
+  }
+ }
+
+ // 1. Directional Tab Page-Flip + gliding active pill
+ function updateTabPill() {
+  const tabsEl = document.getElementById("tabs");
+  if (!tabsEl) return;
+  let pill = document.getElementById("klvTabPill");
+  if (!pill) {
+   pill = document.createElement("div");
+   pill.id = "klvTabPill";
+   tabsEl.appendChild(pill);
+  }
+  const activeTab = tabsEl.querySelector(".tab.active, .active");
+  if (!activeTab || !active("tabFlip")) {
+   pill.style.opacity = "0";
+   return;
+  }
+  const tr = tabsEl.getBoundingClientRect();
+  const ar = activeTab.getBoundingClientRect();
+  pill.style.width = Math.max(18, Math.round(ar.width - 16)) + "px";
+  pill.style.transform = `translateX(${Math.round(ar.left - tr.left + 8)}px)`;
+  pill.style.opacity = "1";
+ }
+ function onTabClick() {
+  const tabsEl = document.getElementById("tabs");
+  if (!tabsEl) return;
+  const list = Array.from(tabsEl.querySelectorAll(".tab"));
+  const idx = list.findIndex(el => el.classList.contains("active"));
+  if (idx >= 0 && lastTabIdx >= 0 && idx !== lastTabIdx && active("tabFlip")) {
+   const target = document.getElementById("start") || document.body;
+   const cls = idx > lastTabIdx ? "klv-tab-flip-right" : "klv-tab-flip-left";
+   target.classList.remove("klv-tab-flip-right", "klv-tab-flip-left");
+   void target.offsetWidth;
+   target.classList.add(cls);
+   setTimeout(() => target.classList.remove(cls), 290);
+  }
+  if (idx >= 0) lastTabIdx = idx;
+  updateTabPill();
+ }
+
+ // Global listeners
+ document.addEventListener("pointerdown", e => {
+  spawnRipple(e.clientX, e.clientY);
+  setTimeout(onTabClick, 40);
+ }, { passive: true });
+
+ document.addEventListener("keydown", e => {
+  const el = document.activeElement;
+  if (!el || !(el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+  if (el.type === "password") return;
+  if (e.key === "Backspace" || e.key === "Delete") {
+   const val = el.value || el.textContent || "";
+   const pos = el.selectionStart ?? val.length;
+   const delChar = e.key === "Backspace" ? val[pos - 1] : val[pos];
+   if (delChar && delChar.trim()) {
+    const c = getCaretCoords(el);
+    spawnEraseBurst(delChar, c.x, c.y);
+   }
+  } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+   const c = getCaretCoords(el);
+   spawnLeaf(e.key, c.x, c.y);
+  }
+ });
+
+ document.addEventListener("selectionchange", () => {
+  if (!active("iceSelection")) { selRects = []; return; }
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed || !sel.rangeCount) { selRects = []; return; }
+  const text = sel.toString();
+  if (!text || text.length > 160) { selRects = []; return; }
+  try {
+   const range = sel.getRangeAt(0);
+   const rects = Array.from(range.getClientRects()).slice(0, 60);
+   selRects = rects.filter(r => r.width > 1 && r.height > 1).map(r => ({ x: r.left, y: r.top, w: r.width, h: r.height }));
+   if (selRects.length) schedule();
+  } catch { selRects = []; }
+ });
+
+ document.addEventListener("drag", e => {
+  if (e.clientX || e.clientY) spawnSparkle(e.clientX, e.clientY);
+ }, { passive: true });
+
+ function applyFlags() {
+  document.body.classList.toggle("klv-micro", active("microAnim"));
+  updateTabPill();
+ }
+
+ window.kleverAnim = {
+  getConfig: () => Object.assign({}, cfg),
+  setConfig(patch) {
+   cfg = Object.assign({}, cfg, patch);
+   save();
+   applyFlags();
+   window.kleverWinter?.setIntensity?.(cfg.snowIntensity);
+  },
+  reset() {
+   cfg = Object.assign({}, DEFAULTS);
+   save();
+   applyFlags();
+   window.kleverWinter?.setIntensity?.(cfg.snowIntensity);
+  },
+  spawnSnowBurstAt: null
+ };
+
+ if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", () => { applyFlags(); setTimeout(onTabClick, 120); });
+ } else {
+  applyFlags();
+  setTimeout(onTabClick, 120);
+ }
+})();

@@ -1407,6 +1407,7 @@ sealed partial class Browser
 
                 vaultPendingPrompt = (url, domain, user, pass, match?.id);
                 Send(new { vaultPrompt = new { domain, username = user, isUpdate = match != null } });
+                ShowNativeVaultSavePrompt(domain, user, match != null);
             }
         }
         catch { }
@@ -1425,6 +1426,24 @@ sealed partial class Browser
   if (!window.chrome || !window.chrome.webview) return;
 
   const TOKEN = {{tokJson}};
+  const PENDING_USER_KEY = "__klever_pending_user__";
+  const rememberUser = (val) => {
+    try {
+      const v = String(val || "").trim();
+      if (v.length >= 2 && v.length <= 160) sessionStorage.setItem(PENDING_USER_KEY, v);
+    } catch {}
+  };
+  document.addEventListener("input", (e) => {
+    const el = e.target;
+    if (!el || el.tagName !== "INPUT") return;
+    const t = (el.type || "").toLowerCase();
+    const ac = (el.autocomplete || "").toLowerCase();
+    const hint = ((el.name || "") + " " + (el.id || "") + " " + (el.placeholder || "")).toLowerCase();
+    if (t === "email" || t === "tel" || ac === "username" || ac === "email" || ac === "tel" ||
+        (t === "text" && /(user|login|mail|phone|tel|логин|почт|телефон|identifier|account)/.test(hint))) {
+      rememberUser(el.value);
+    }
+  }, true);
   let activeInput = null;
   let activeKind = null;
   let shadowHost = null;
@@ -1754,4 +1773,145 @@ sealed class VaultPasskey
     public string note { get; set; } = "";
     public string createdAt { get; set; } = DateTime.UtcNow.ToString("O");
     public string lastUsedAt { get; set; } = "";
+}
+
+
+sealed partial class Browser
+{
+    Form? activeVaultSaveToast;
+
+    void ShowNativeVaultSavePrompt(string domain, string username, bool isUpdate)
+    {
+        void ShowUi()
+        {
+            if (exiting || IsDisposed) return;
+            try
+            {
+                activeVaultSaveToast?.Close();
+                activeVaultSaveToast?.Dispose();
+            }
+            catch { }
+
+            bool light = prefs?.theme == 1;
+            var bg = light ? Color.FromArgb(248, 250, 254) : Color.FromArgb(22, 26, 36);
+            var fg = light ? Color.FromArgb(24, 29, 39) : Color.FromArgb(238, 242, 250);
+            var sub = light ? Color.FromArgb(88, 96, 114) : Color.FromArgb(164, 174, 194);
+
+            var f = new Form
+            {
+                FormBorderStyle = FormBorderStyle.None,
+                ShowInTaskbar = false,
+                TopMost = true,
+                StartPosition = FormStartPosition.Manual,
+                Size = new Size(340, 122),
+                BackColor = bg,
+                ForeColor = fg
+            };
+            var wa = Bounds;
+            f.Location = new Point(Math.Max(0, wa.Right - f.Width - 20), Math.Max(0, wa.Top + 100));
+
+            var title = new Label
+            {
+                Text = isUpdate ? "Обновить пароль?" : "Сохранить пароль?",
+                Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
+                ForeColor = fg,
+                Location = new Point(14, 12),
+                AutoSize = true
+            };
+            string displayUser = string.IsNullOrWhiteSpace(username) ? "(без логина)" : username;
+            var info = new Label
+            {
+                Text = $"{domain}\n{displayUser}",
+                Font = new Font("Segoe UI", 9f),
+                ForeColor = sub,
+                Location = new Point(14, 36),
+                Size = new Size(312, 34)
+            };
+            var saveBtn = new Button
+            {
+                Text = isUpdate ? "Обновить" : "Сохранить",
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.FromArgb(135, 116, 225),
+                ForeColor = Color.White,
+                Location = new Point(14, 78),
+                Size = new Size(104, 30)
+            };
+            saveBtn.FlatAppearance.BorderSize = 0;
+            var skipBtn = new Button
+            {
+                Text = "Не сейчас",
+                FlatStyle = FlatStyle.Flat,
+                BackColor = light ? Color.FromArgb(228, 232, 240) : Color.FromArgb(40, 46, 62),
+                ForeColor = fg,
+                Location = new Point(126, 78),
+                Size = new Size(96, 30)
+            };
+            skipBtn.FlatAppearance.BorderSize = 0;
+            var neverBtn = new Button
+            {
+                Text = "Никогда",
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.Transparent,
+                ForeColor = sub,
+                Location = new Point(230, 78),
+                Size = new Size(96, 30)
+            };
+            neverBtn.FlatAppearance.BorderSize = 0;
+
+            saveBtn.Click += (_, _) =>
+            {
+                try
+                {
+                    var p = vaultPendingPrompt;
+                    if (p.HasValue && vaultData != null && !vaultLocked)
+                    {
+                        var val = p.Value;
+                        var ex = !string.IsNullOrEmpty(val.existingId) ? vaultData.logins.Find(x => x.id == val.existingId) : null;
+                        if (ex != null)
+                        {
+                            ex.password = val.password;
+                            ex.lastUsedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                        }
+                        else
+                        {
+                            vaultData.logins.Insert(0, new VaultLogin
+                            {
+                                title = val.domain,
+                                domain = val.domain,
+                                username = val.username,
+                                password = val.password
+                            });
+                        }
+                        SaveVaultEncrypted();
+                        PublishVaultState();
+                        vaultPendingPrompt = null;
+                    }
+                }
+                catch { }
+                f.Close();
+            };
+            skipBtn.Click += (_, _) => { vaultPendingPrompt = null; f.Close(); };
+            neverBtn.Click += (_, _) =>
+            {
+                try
+                {
+                    if (vaultData != null && !vaultLocked && !vaultData.settings.neverSaveDomains.Contains(domain, StringComparer.OrdinalIgnoreCase))
+                    {
+                        vaultData.settings.neverSaveDomains.Add(domain);
+                        SaveVaultEncrypted();
+                    }
+                    vaultPendingPrompt = null;
+                }
+                catch { }
+                f.Close();
+            };
+
+            f.Controls.AddRange([title, info, saveBtn, skipBtn, neverBtn]);
+            activeVaultSaveToast = f;
+            f.Show(this);
+        }
+
+        if (InvokeRequired) BeginInvoke((Action)ShowUi);
+        else ShowUi();
+    }
 }

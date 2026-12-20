@@ -686,12 +686,22 @@ function clockMarkup(type, d, preview = false) {
                 ? zones?.[world.zone] || world.zone
                 : world.zone;
 
-        face += `
-            <div class="away">
-                <small>${chromeEscape(zoneName)}</small>
-                <b>${chromeEscape(other)}</b>
-            </div>
-        `;
+        const localHm24 = `${two(current.getHours())}:${two(current.getMinutes())}`;
+        const localHm12 = `${h}:${m}`;
+        const normOther = other.replace(/^0(?=\d:)/, "");
+        const sameAsLocal = !preview && (
+            other === localHm24 ||
+            normOther === localHm12 ||
+            other.slice(0, 5) === localHm24
+        );
+        if (!sameAsLocal) {
+            face += `
+                <div class="away">
+                    <small>${chromeEscape(zoneName)}</small>
+                    <b>${chromeEscape(other)}</b>
+                </div>
+            `;
+        }
     }
 
     return `

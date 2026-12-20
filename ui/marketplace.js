@@ -141,6 +141,7 @@
     <button type="button" class="syncBtn" data-mkt="refresh">Обновить с GitHub</button>
     <button type="button" class="syncBtn" data-mkt="share">Скопировать код темы</button>
     <button type="button" class="syncBtn" data-mkt="import">Импорт по коду</button>
+    <button type="button" class="syncBtn" data-mkt="submit">Добавить свой мод (GitHub)</button>
     <button type="button" class="syncBtn ghost" data-mkt="reset">Выключить шейдер</button>
    </div>
    <div class="mktGrid">
@@ -180,6 +181,7 @@
   if(act === "open") openMarketplace();
   else if(act === "close") closeMarketplace();
   else if(act === "refresh") refreshCatalog();
+  else if(act === "submit"){ const u = "https://github.com/zlUnO/klever-browser/issues/new?template=mod_submission.yml&labels=mod-submission"; try{ send("newUrl", u); }catch{ window.open(u, "_blank"); } }
   else if(act === "reset"){ state.shader = "none"; saveShaderState(); applyShader(); renderMarketplace(); }
   else if(act === "share"){
    const code = encodeThemeShare({

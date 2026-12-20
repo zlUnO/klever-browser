@@ -6,7 +6,7 @@
 
     <AssemblyName>Клевер</AssemblyName>
     <RootNamespace>Klever</RootNamespace>
-    <Version>2.0.1</Version>
+    <Version>2.1.0</Version>
     <Product>Клевер</Product>
     <Description>Браузер Клевер для Windows</Description>
 
@@ -45,7 +45,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="*.cs" />
+    <Compile Include="src\**\*.cs" />
 
     <PackageReference
       Include="Microsoft.Web.WebView2"

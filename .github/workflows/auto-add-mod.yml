@@ -1,0 +1,82 @@
+name: Auto-Add Approved Mod to Marketplace
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  add-mod:
+    if: github.event.label.name == 'approved'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Parse issue and update catalog.json
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          python3 - << 'EOF'
+          import json, os, re
+
+          body = os.environ.get("ISSUE_BODY", "")
+          def field(label):
+              m = re.search(rf"### {re.escape(label)}\s*\n+([^\n]+)", body)
+              val = m.group(1).strip() if m else ""
+              return "" if val == "_No response_" else val
+
+          item_id = field("ID (lowercase letters, digits, hyphens)").lower()
+          item_type = field("Package type")
+          name = field("Name")
+          author = field("Author")
+          version = field("Version") or "1.0.0"
+          repo_url = field("Repository URL")
+          download_url = field("Download / Raw URL")
+          description = field("Description")
+          tags = [t.strip() for t in field("Tags (comma-separated)").split(",") if t.strip()]
+
+          allowed = {"theme", "shader", "sound-pack", "plugin", "style", "extension"}
+          assert re.match(r"^[a-z0-9-]+$", item_id), f"Invalid id: {item_id}"
+          assert item_type in allowed, f"Invalid type: {item_type}"
+          assert name and author and description, "Missing required fields"
+
+          cat_path = "marketplace/catalog.json"
+          cat = json.load(open(cat_path, encoding="utf-8"))
+          entry = {
+              "id": item_id, "type": item_type, "version": version,
+              "name": name, "author": author, "description": description
+          }
+          if repo_url: entry["repo_url"] = repo_url
+          if download_url: entry["download_url"] = download_url
+          if tags: entry["tags"] = tags
+
+          items = [x for x in cat["items"] if x.get("id") != item_id]
+          items.append(entry)
+          cat["items"] = items
+          with open(cat_path, "w", encoding="utf-8") as f:
+              json.dump(cat, f, ensure_ascii=False, indent=2)
+          print(f"Updated catalog with {item_id}")
+          EOF
+      - name: Commit catalog update
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add marketplace/catalog.json
+          git diff --cached --quiet || git commit -m "chore(marketplace): approve mod from issue #${{ github.event.issue.number }}"
+          git push
+      - name: Comment confirmation
+        uses: actions/github-script@v7
+        with:
+          script: |
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: "✅ Мод добавлен в `marketplace/catalog.json` и скоро появится на GitHub Pages."
+            });

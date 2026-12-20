@@ -49,12 +49,28 @@ function receiveV31Message(m){
  if(m.translateQuick){
   const out=document.getElementById("trQuickOut");
   const det=document.getElementById("trDetected");
+  const note=document.getElementById("trNote");
   if(m.translateQuick.ok){
    if(out)out.textContent=m.translateQuick.text;
    if(det)det.textContent="Определён: "+(m.translateQuick.detected||transState.sl);
-   const line=m.translateQuick.original+" → "+m.translateQuick.text;
-   transHist=[line,...transHist.filter(x=>x!==line)].slice(0,15);
-   renderTransHistory();
+   if(m.translateQuick.sameLang&&m.translateQuick.suggestTl&&note){
+    const sTl=m.translateQuick.suggestTl;
+    const sName=sTl==="en"?"English":"Русский";
+    note.innerHTML=`${esc(m.translateQuick.note||"Текст уже на языке цели.")} <button type="button" class="secondary" style="width:auto!important;padding:2px 8px;font-size:10px;margin-left:6px" id="trSwitchSuggested">→ ${sName}</button>`;
+    const sw=document.getElementById("trSwitchSuggested");
+    if(sw)sw.onclick=()=>{
+     const tlSel=document.getElementById("trTl");
+     if(tlSel)tlSel.value=sTl;
+     note.textContent="";
+     const val=document.getElementById("trQuickIn")?.value.trim();
+     if(val)send("translate",{action:"quick",text:val,sl:document.getElementById("trSl")?.value||"auto",tl:sTl});
+    };
+   }else{
+    if(note&&m.translateQuick.note)note.textContent=m.translateQuick.note;
+    const line=m.translateQuick.original+" → "+m.translateQuick.text;
+    transHist=[line,...transHist.filter(x=>x!==line)].slice(0,15);
+    renderTransHistory();
+   }
   }else if(out){
    out.textContent=m.translateQuick.error||"Ошибка перевода.";
   }

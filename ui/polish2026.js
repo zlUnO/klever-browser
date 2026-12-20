@@ -879,6 +879,12 @@ function getCmdCandidates(q = "") {
  add("Тема: Матовый — светлый", "Оформление",
   () => polishSetTheme("tgweb-light"), "light светлая");
 
+ add("Тема: Адаптивная (под цвет сайта)", "Оформление",
+  () => polishSetTheme("adaptive"), "adaptive адаптивная авто цвет");
+
+ add("Тема: Зимняя сказка ❄", "Оформление",
+  () => polishSetTheme("winter"), "winter зима снег сказка новогодняя");
+
  if (polishId("clock")?.classList.contains("moved")) {
   add("Вернуть часы на место", "Новая вкладка", () => {
    polishClockReset?.();

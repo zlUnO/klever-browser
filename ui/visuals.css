@@ -1,0 +1,338 @@
+/* Klever v2.1.0: Deep Visual Customization, Micro-interactions & High-DPI Responsive CSS */
+:root {
+  --k-ui-scale: 1;
+  --k-radius: 12px;
+  --k-blur: 14px;
+  --k-glass-alpha: 0.86;
+  --k-pad-scale: 1;
+  --k-font: "Manrope", "Segoe UI", system-ui, sans-serif;
+}
+
+body {
+  font-family: var(--k-font);
+}
+
+/* Density modes */
+body[data-density="compact"] { --k-pad-scale: 0.82; }
+body[data-density="comfortable"] { --k-pad-scale: 1; }
+body[data-density="spacious"] { --k-pad-scale: 1.18; }
+
+/* Animated ambient glow (auto-disabled under prefers-reduced-motion) */
+@keyframes kleverAmbientPulse {
+  0%, 100% { box-shadow: inset 0 0 60px rgba(135, 116, 225, 0.08); }
+  50% { box-shadow: inset 0 0 110px rgba(135, 116, 225, 0.16); }
+}
+body[data-ambient-glow="1"]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  animation: kleverAmbientPulse 9s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-ambient-glow="1"]::after { animation: none; }
+}
+
+/* Polished scrollbars */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.32);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.52);
+}
+
+/* Refined focus rings */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent, #8774e1);
+  outline-offset: 2px;
+}
+
+/* Customization modal */
+#visualsModalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 982;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 10, 18, .66);
+  backdrop-filter: blur(var(--k-blur, 12px));
+}
+#visualsModalBackdrop[hidden] { display: none; }
+.visGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+  font-size: 12.5px;
+}
+.visField {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.visField input[type="range"] {
+  accent-color: var(--accent, #8774e1);
+}
+.visField select,
+.visField input[type="color"] {
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, .15);
+  background: rgba(0, 0, 0, .2);
+  color: inherit;
+  padding: 5px 8px;
+}
+.visToggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.visToggle input {
+  accent-color: var(--accent, #8774e1);
+  width: 15px;
+  height: 15px;
+}
+
+/* Responsive rules for 1280x720, 1366x768, low-height & high-DPI viewports */
+@media (max-width: 1180px), (max-height: 740px) {
+  .syncModal,
+  .marketModal,
+  .pdfAnnotModal,
+  .onbModal {
+    width: min(94vw, 680px);
+    max-height: calc(100vh - 36px);
+    padding: 14px 16px;
+  }
+  .visGrid,
+  .syncChecks,
+  .mktControls {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* === Klever v2.1.0 New Tab & Rail Polish === */
+#center::before,
+#start #center::before,
+body[data-theme="tgweb-light"] #center::before,
+.game #center::before,
+.eco #start #center::before {
+ content: none !important;
+ display: none !important;
+ background: none !important;
+ box-shadow: none !important;
+}
+
+#center,
+#center h1 {
+ background: transparent !important;
+ border: none !important;
+ box-shadow: none !important;
+ backdrop-filter: none !important;
+ -webkit-backdrop-filter: none !important;
+}
+
+#center h1 {
+ gap: clamp(10px, 1.1vw, 18px);
+ margin-bottom: clamp(14px, 2.2vh, 26px);
+}
+
+#center h1 svg {
+ filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.36));
+}
+
+#center h1 span {
+ text-shadow: 0 4px 20px rgba(0, 0, 0, 0.42), 0 1px 3px rgba(0, 0, 0, 0.32);
+}
+
+/* Harmonized New Tab vertical rhythm */
+#start #center {
+ display: flex;
+ flex-direction: column;
+ align-items: center;
+ gap: clamp(12px, 1.8vh, 22px);
+}
+
+#start #searchForm {
+ border-radius: var(--k-radius, 16px);
+}
+
+#tiles,
+#topSites,
+#shortcuts {
+ gap: clamp(10px, 1.2vw, 18px);
+}
+
+#tiles .tile,
+#topSites a,
+#shortcuts a {
+ border-radius: calc(var(--k-radius, 14px) - 2px);
+}
+
+/* Clock widget alignment & typography */
+#clock .watch {
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+ gap: 16px;
+ padding: 11px 22px;
+ border-radius: var(--k-radius, 16px);
+ font-variant-numeric: tabular-nums;
+ letter-spacing: -0.01em;
+}
+
+#clock .watch time {
+ font-variant-numeric: tabular-nums;
+ line-height: 1;
+}
+
+#clock .watch .away {
+ display: flex;
+ flex-direction: column;
+ align-items: flex-start;
+ gap: 2px;
+ padding-left: 14px;
+ border-left: 1px solid rgba(255, 255, 255, 0.16);
+ line-height: 1.15;
+}
+
+#clock .watch .stamp {
+ display: flex;
+ flex-direction: column;
+ align-items: flex-start;
+ gap: 2px;
+ padding-left: 14px;
+ border-left: 1px solid rgba(255, 255, 255, 0.16);
+ line-height: 1.2;
+}
+
+#clock .watch .stamp strong {
+ font-size: 13px;
+ font-weight: 650;
+}
+
+#clock .watch .stamp small {
+ font-size: 12px;
+ opacity: 0.78;
+}
+
+/* Sidebar (#rail) consistent vertical grid & clearer add-action grouping */
+#rail {
+ display: flex;
+ flex-direction: column;
+ align-items: center;
+ gap: 4px;
+}
+
+#rail > button,
+#rail #pins > button,
+#rail #wsBar > button,
+#rail #wpBar > button {
+ flex: 0 0 auto;
+ display: grid;
+ place-items: center;
+}
+
+#rail .line {
+ width: 22px;
+ height: 1px;
+ margin: 6px auto;
+ opacity: 0.5;
+}
+
+#rail #pinAdd {
+ opacity: 0.72;
+ border: 1px dashed rgba(255, 255, 255, 0.22);
+ border-radius: 10px;
+}
+
+#rail #pinAdd:hover {
+ opacity: 1;
+ border-color: rgba(255, 255, 255, 0.48);
+}
+
+/* Bottom-right Customize button polish */
+#themeBtn {
+ border-radius: calc(var(--k-radius, 12px) - 2px);
+}
+
+@media (max-width: 1366px), (max-height: 760px) {
+ #start #center {
+  gap: 12px;
+ }
+ #clock .watch {
+  padding: 9px 18px;
+  gap: 12px;
+ }
+}
+
+@media (min-width: 2200px) {
+ #center h1 svg {
+  width: 68px;
+  height: 68px;
+ }
+ #start #center {
+  gap: 24px;
+ }
+}
+
+
+/* === Klever v2.2.0 Adaptive Theme ("Адаптивная") === */
+body[data-theme="adaptive"] {
+ --k-ad-bg: #12141b;
+ --k-ad-surface: #181a22;
+ --k-ad-border: rgba(135, 116, 225, 0.24);
+ --k-ad-accent: #8774e1;
+ --k-ad-accent2: #b6a4ff;
+ --k-ad-glow: rgba(135, 116, 225, 0.16);
+ --accent: var(--k-ad-accent);
+ --a: var(--k-ad-accent);
+ --b: var(--k-ad-accent2);
+ transition: background-color 0.35s ease, border-color 0.35s ease, color 0.35s ease;
+}
+
+body[data-theme="adaptive"] #rail,
+body[data-theme="adaptive"] #strip,
+body[data-theme="adaptive"] header,
+body[data-theme="adaptive"] #nav {
+ background-color: var(--k-ad-bg);
+ border-color: var(--k-ad-border);
+ transition: background-color 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+body[data-theme="adaptive"] .tab.active,
+body[data-theme="adaptive"] #addrWrap,
+body[data-theme="adaptive"] #address,
+body[data-theme="adaptive"] #rail button.active,
+body[data-theme="adaptive"] #rail button[aria-pressed="true"] {
+ background-color: var(--k-ad-surface);
+ border-color: var(--k-ad-border);
+ box-shadow: 0 0 0 1px var(--k-ad-border), 0 6px 20px -8px var(--k-ad-glow);
+ transition: background-color 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+.adaptiveSample {
+ background: linear-gradient(135deg, #12141b 0%, #2a1829 45%, #e11d48 78%, #ec4899 100%) !important;
+ position: relative;
+}
+.adaptiveSample::after {
+ content: "AUTO";
+ position: absolute;
+ right: 8px;
+ bottom: 6px;
+ font-size: 9px;
+ font-weight: 700;
+ letter-spacing: 0.08em;
+ color: rgba(255, 255, 255, 0.9);
+ background: rgba(0, 0, 0, 0.45);
+ padding: 2px 6px;
+ border-radius: 6px;
+}

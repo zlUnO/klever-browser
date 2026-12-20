@@ -11,7 +11,9 @@ const themes = [
  ["Полночь", "midnight", "#96ceff", "#406aff", "#65baff", "#2956ff"],
  ["Сияние", "aurora", "#90ffb5", "#20d9b4", "#00ff91", "#4b8aff"],
  ["Матовый (тёмный)", "tgweb", "#8774e1", "#b6a4ff", "#9c87f5", "#c084fc"],
- ["Матовый (светлый)", "tgweb-light", "#7b61ff", "#a78bfa", "#7c3aed", "#a855f7"]
+ ["Матовый (светлый)", "tgweb-light", "#7b61ff", "#a78bfa", "#7c3aed", "#a855f7"],
+ ["Адаптивная", "adaptive", "#8774e1", "#b6a4ff", "#9c87f5", "#c084fc"],
+ ["Зимняя сказка", "winter", "#8ae8ff", "#ffd875", "#38bdf8", "#f4f9ff"]
 ];
 
 let section = "themes";
@@ -236,7 +238,9 @@ function styleArtUrl(key) {
  if (
   key === "gradient" ||
   key === "tgweb" ||
-  key === "tgweb-light"
+  key === "tgweb-light" ||
+  key === "adaptive" ||
+  key === "winter"
  ) {
   return "";
  }
@@ -447,6 +451,7 @@ function appearance() {
  p.theme = styleThemeIndex(p.theme);
 
  const theme = themes[p.theme];
+ if (typeof send === "function") { send("adaptiveTheme", { enabled: theme[1] === "adaptive" }); send("winterSiteTheme", { active: theme[1] === "winter", enabled: localStorage.getItem("klever.winterSites") !== "0" }); }
  const colors = pairColors(theme);
 
  const a = p.customColors
@@ -620,6 +625,14 @@ function styleThemePreview(file) {
 
  if (file === "tgweb-light") {
   return '<div class="sample tgwebLightSample"></div>';
+ }
+
+ if (file === "adaptive") {
+  return '<div class="sample adaptiveSample"></div>';
+ }
+
+ if (file === "winter") {
+  return '<div class="sample winterSample"></div>';
  }
 
  return `

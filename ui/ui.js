@@ -2371,9 +2371,7 @@ function uiModalOpen() {
     "#focusModalBackdrop",
     "#pdfAnnotBackdrop",
     "#onboardingBackdrop",
-    "#pdfAnnotBackdrop",
-    "#onboardingBackdrop",
-    "#containersModalBackdrop",
+    "#visualsModalBackdrop",
     "#focusModalBackdrop",
     "#v27CmdOverlay",
     "#studioModal",
@@ -3011,6 +3009,7 @@ if (typeof ResizeObserver !== "undefined") {
     "#shotEditor",
     "#v30ShotOverlay",
     "#vaultModal",
+    "#visualsModalBackdrop",
     ".v27-modal-bg",
     ".v30-modal-bg",
     ".v31-overlay"
