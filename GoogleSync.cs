@@ -167,15 +167,6 @@ sealed partial class Browser
         return el.ValueKind == JsonValueKind.True || (el.ValueKind != JsonValueKind.False && fallback);
     }
 
-    static int GetFreeLoopbackPort()
-    {
-        using var l = new TcpListener(IPAddress.Loopback, 0);
-        l.Start();
-        int port = ((IPEndPoint)l.LocalEndpoint).Port;
-        l.Stop();
-        return port;
-    }
-
     static string Base64UrlEncode(byte[] bytes) =>
         Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
