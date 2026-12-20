@@ -1,9 +1,8 @@
-## Клевер v2.3.0
+## Клевер v2.3.1
 
-### Мега-обновление интерфейса, визуала, безопасности и AgentBridge
-- **Полировка выделения текста (`animations.css`, `animations.js`, `AdaptiveTheme.cs`):** увеличен горизонтальный отступ до `6px` (`-6px` / `+12px`), поджат вертикальный отступ до `1px` для воздуха между строками, обводка `-webkit-text-stroke` утончена с `1.35px` до `0.95px` для идеальной читаемости кириллицы.
-- **14 атмосферных тем + визуальный движок (`src/Features/V230Suite.cs`, `ui/v230.css`, `ui/v230.js`):** `winter`, `sakura`, `rain`, `autumn`, `nordic`, `tokyo-night`, `midnight-glass`, `slate-minimal`, `desert-dusk`, `deep-forest`, `monolith`, `ocean-depth`, `amber-lounge`, `aurora-dark`, реактивная Яндекс Погода, чекбокс эмбиента на Новой вкладке, Spotlight Border, Cursor Trail, CRT/Warp, 3D X-Ray и Game Mode с FPS/Frame Time метром.
-- **Окна и продуктивность:** Ghost Window (`WS_EX_LAYERED | WS_EX_TRANSPARENT`), Always-on-Top с прозрачностью, Presentation/Stream Mode, Whiteboard Canvas, Mind-Map карта вкладок, Glance (Shift+клик), Drag Shelf, локальное голосовое управление (RU/EN) и авто-перевод раскладки адресной строки.
-- **Приватность, Vault 2.0 и сеть:** Streamer Blur на полях ввода, Anti-Phishing Shield (punycode/homoglyph/двойники), генератор паролей и пассфраз, TOTP 2FA (RFC 6238), Aliased Email, локальный k-anonymity SHA-1 префикс, многопоточные Range-загрузки (4–8 потоков) с автосортировкой и SHA-256, правила Split-Tunneling прокси, загрузчик распакованных расширений WebView2 и детектор `yt-dlp`.
-- **Локальный мост для ИИ-агентов (`src/Network/AgentBridge.cs`, `tools/klever-cli.py`, `docs/AGENT_CLI.md`):** loopback-only `127.0.0.1` HTTP JSON API с токеном и MCP stdio-обёрткой для Codex, Claude Code и Antigravity.
-- **Обновлённые `site/`, `README.md` и `realese.bat`:** возвращена простая схема релиза через GitHub Actions (3 слоя `actions/cache@v4`, строго предыдущий тег для дельты `KLVDIFF1`, `SHA256SUMS.txt`, `KleverSetup-x64.exe`, `klever-ui-<VER>.zip`).
+### Критический фикс самообновления (`src/Network/Updater.cs`)
+- **Надёжная замена EXE через PowerShell (`apply-update.ps1`, UTF-8 с BOM, `-LiteralPath`):** полностью устранены тихие сбои при переносе браузера в папки с пробелами, скобками или кириллицей (`Рабочий стол`, `Загрузки`, `Новая папка`, `Program Files (x86)`).
+- **Проверка прав записи до закрытия + UAC (`Verb = "runas"`):** если целевая папка защищена от записи, апдейтер запрашивает повышение прав вместо молчаливого падения.
+- **15 попыток замены с паузой 400 мс + откат из `.bak`:** корректно ждёт освобождения файла от `msedgewebview2.exe`/антивируса; при ошибке новый `.exe` **не удаляется**, выполняется откат из резервной копии и показывается понятное окно с путём к файлу и логу.
+- **Подробное логирование в `%TEMP%\klever-update.log` и `update.log`:** фиксируется каждый шаг (`SRC`, `DST`, `PID`, попытки замены, очистка устаревшего `Profile/ui-override`, перезапуск из `WorkingDirectory`).
+- **Сохранены все улучшения `v2.3.0`:** полировка выделения текста (`6px` / `1px` / `0.95px`), 14 тем, `V230Suite.cs`, `AgentBridge.cs`, `site/`, чистый `realese.bat`.

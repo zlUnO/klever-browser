@@ -976,44 +976,119 @@ sealed partial class Browser
             }
             } // end if (!usedDelta)
 
-            // Write detached .cmd updater script (never touches Profile\ or cores\)
-            int pid = Environment.ProcessId;
-            string cmdPath = Path.Combine(tempDir, "apply-update.cmd");
-            string script = $"""
-@echo off
-chcp 65001 >NUL
-setlocal
-set "PID={pid}"
-set "SRC={newExePath.Replace("\"", "")}"
-set "DST={currentExe.Replace("\"", "")}"
-set "BAK=%DST%.bak"
-set /a tries=0
-:waitloop
-tasklist /FI "PID eq %PID%" 2>NUL | find /I "%PID%" >NUL
-if "%ERRORLEVEL%"=="0" (
-    set /a tries+=1
-    if %tries% geq 40 exit /b 1
-    timeout /t 1 /nobreak >NUL
-    goto waitloop
-)
-if exist "%BAK%" del /f /q "%BAK%" >NUL 2>&1
-copy /y "%DST%" "%BAK%" >NUL 2>&1
-move /y "%SRC%" "%DST%" >NUL 2>&1
-if errorlevel 1 (
-    copy /y "%SRC%" "%DST%" >NUL 2>&1
-)
-start "" "%DST%"
-rmdir /s /q "{tempDir.Replace("\"", "")}" >NUL 2>&1
-""";
-            File.WriteAllText(cmdPath, script, new UTF8Encoding(false));
-
-            // Launch updater detached and gracefully exit Klever
-            Process.Start(new ProcessStartInfo("cmd.exe", $"/c \"{cmdPath}\"")
+            // Check write permission to target directory BEFORE closing Klever
+            string targetDir = Path.GetDirectoryName(currentExe) ?? AppContext.BaseDirectory;
+            bool needElevation = false;
+            try
             {
-                UseShellExecute = false,
-                CreateNoWindow = true,
+                string probe = Path.Combine(targetDir, ".klever-write-probe-" + Guid.NewGuid().ToString("N")[..8]);
+                File.WriteAllText(probe, "ok");
+                File.Delete(probe);
+            }
+            catch (Exception wex) when (wex is UnauthorizedAccessException or IOException)
+            {
+                needElevation = true;
+                LogUpdate($"target dir not writable without elevation ({wex.GetType().Name}): {targetDir}");
+            }
+
+            // Prepare safe single-quoted PowerShell literals (handles spaces, parens, brackets, Cyrillic)
+            static string PsQuote(string s) => "'" + s.Replace("'", "''") + "'";
+            int pid = Environment.ProcessId;
+            string psPath = Path.Combine(tempDir, "apply-update.ps1");
+            string tempLogPath = Path.Combine(Path.GetTempPath(), "klever-update.log");
+            string uiOverridePath = Path.Combine(profile, "ui-override");
+
+            string psScript = string.Join("\r\n", new[]
+            {
+                "$ErrorActionPreference = 'Continue'",
+                $"$targetPid = {pid}",
+                $"$src = {PsQuote(newExePath)}",
+                $"$dst = {PsQuote(currentExe)}",
+                $"$dstDir = {PsQuote(targetDir)}",
+                "$bak = $dst + '.bak'",
+                $"$tempDir = {PsQuote(tempDir)}",
+                $"$logFile = {PsQuote(tempLogPath)}",
+                $"$uiOverride = {PsQuote(uiOverridePath)}",
+                $"$targetVer = {PsQuote(nextVer3)}",
+                "function Write-UpdLog([string]$msg) {",
+                "    $line = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + '  ' + $msg",
+                "    try { Add-Content -LiteralPath $logFile -Value $line -Encoding UTF8 } catch {}",
+                "}",
+                "Write-UpdLog ('=== Klever updater start: PID=' + $targetPid + ' targetVer=' + $targetVer + ' ===')",
+                "Write-UpdLog ('SRC=' + $src)",
+                "Write-UpdLog ('DST=' + $dst)",
+                "try {",
+                "    if (Get-Process -Id $targetPid -ErrorAction SilentlyContinue) {",
+                "        Write-UpdLog 'Waiting for main process exit (up to 20s)...'",
+                "        Wait-Process -Id $targetPid -Timeout 20 -ErrorAction SilentlyContinue",
+                "    }",
+                "} catch { Write-UpdLog ('Wait-Process note: ' + $_.Exception.Message) }",
+                "$replaced = $false",
+                "$lastErr = ''",
+                "if (Test-Path -LiteralPath $bak) { Remove-Item -LiteralPath $bak -Force -ErrorAction SilentlyContinue }",
+                "for ($i = 1; $i -le 15; $i++) {",
+                "    try {",
+                "        if ((Test-Path -LiteralPath $dst) -and -not (Test-Path -LiteralPath $bak)) {",
+                "            Copy-Item -LiteralPath $dst -Destination $bak -Force -ErrorAction Stop",
+                "        }",
+                "        Copy-Item -LiteralPath $src -Destination $dst -Force -ErrorAction Stop",
+                "        $replaced = $true",
+                "        Write-UpdLog ('Replaced successfully on attempt ' + $i)",
+                "        break",
+                "    } catch {",
+                "        $lastErr = $_.Exception.Message",
+                "        Write-UpdLog ('Attempt ' + $i + ' failed: ' + $lastErr)",
+                "        Start-Sleep -Milliseconds 400",
+                "    }",
+                "}",
+                "if (-not $replaced) {",
+                "    Write-UpdLog ('UPDATE FAILED: ' + $lastErr)",
+                "    if (Test-Path -LiteralPath $bak) {",
+                "        try {",
+                "            Copy-Item -LiteralPath $bak -Destination $dst -Force -ErrorAction Stop",
+                "            Write-UpdLog 'Rolled back DST from BAK.'",
+                "        } catch { Write-UpdLog ('Rollback error: ' + $_.Exception.Message) }",
+                "    }",
+                "    try {",
+                "        Add-Type -AssemblyName System.Windows.Forms",
+                "        $errMsg = "Не удалось обновить Клевер.`n`nПричина: $lastErr`n`nНовый файл сохранён:`n$src`n`nЛог: $logFile"",
+                "        [System.Windows.Forms.MessageBox]::Show($errMsg, 'Клевер · Ошибка обновления', 'OK', 'Error') | Out-Null",
+                "    } catch {}",
+                "    exit 1",
+                "}",
+                "if (Test-Path -LiteralPath $bak) { Remove-Item -LiteralPath $bak -Force -ErrorAction SilentlyContinue }",
+                "try {",
+                "    $ovVerFile = Join-Path $uiOverride 'version.txt'",
+                "    if (Test-Path -LiteralPath $ovVerFile) {",
+                "        $ovRaw = (Get-Content -LiteralPath $ovVerFile -Raw -ErrorAction SilentlyContinue).Trim()",
+                "        if ($ovRaw -and ([version]$ovRaw -le [version]$targetVer)) {",
+                "            Remove-Item -LiteralPath $uiOverride -Recurse -Force -ErrorAction SilentlyContinue",
+                "            Write-UpdLog ('Removed older ui-override v' + $ovRaw)",
+                "        }",
+                "    }",
+                "} catch { Write-UpdLog ('ui-override cleanup note: ' + $_.Exception.Message) }",
+                "try {",
+                "    Start-Process -FilePath $dst -WorkingDirectory $dstDir",
+                "    Write-UpdLog 'Relaunched updated EXE from target directory.'",
+                "} catch { Write-UpdLog ('Relaunch error: ' + $_.Exception.Message) }",
+                "Start-Sleep -Milliseconds 600",
+                "try { Remove-Item -LiteralPath $tempDir -Recurse -Force -ErrorAction SilentlyContinue } catch {}",
+                "Write-UpdLog '=== Klever updater finished ==='"
+            });
+
+            // Save PowerShell script as UTF-8 WITH BOM so Windows PowerShell 5.1 reads Cyrillic properly
+            File.WriteAllText(psPath, psScript, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+            LogUpdate($"launching apply-update.ps1: src={newExePath} dst={currentExe} elevate={needElevation} pid={pid}");
+
+            var psi = new ProcessStartInfo("powershell.exe", $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{psPath}"")
+            {
+                WorkingDirectory = targetDir,
+                UseShellExecute = needElevation,
+                CreateNoWindow = !needElevation,
                 WindowStyle = ProcessWindowStyle.Hidden
-            })?.Dispose();
+            };
+            if (needElevation) psi.Verb = "runas";
+            Process.Start(psi)?.Dispose();
 
             updaterDownloading = false;
             updaterStatus = "Перезапуск для установки обновления…";
