@@ -22,8 +22,8 @@ sealed partial class Browser
         {
             using var dialog = new OpenFileDialog
             {
-                Title = "Импорт куки из файла (cookies.txt или JSON)",
-                Filter = "Файлы куки|*.txt;*.json|Все файлы|*.*"
+                Title = "Импорт куки из файла (cookies.txt, JSON или cookies.sqlite)",
+                Filter = "Файлы куки|*.txt;*.json;*.sqlite;*.sqlite3;*.db|Все файлы|*.*"
             };
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
 
@@ -35,8 +35,31 @@ sealed partial class Browser
                 return;
             }
 
-            string content = File.ReadAllText(path);
-            var (cookies, skipped) = ParseCookieFile(content, Path.GetExtension(path));
+            string ext = Path.GetExtension(path).ToLowerInvariant();
+            bool isSqlite = ext is ".sqlite" or ".sqlite3" or ".db";
+            List<ParsedCookie> cookies;
+            int skipped;
+            if (!isSqlite)
+            {
+                using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                byte[] magic = new byte[16];
+                int read = fs.Read(magic, 0, magic.Length);
+                if (read == 16 && System.Text.Encoding.ASCII.GetString(magic, 0, 15) == "SQLite format 3")
+                    isSqlite = true;
+            }
+            if (isSqlite)
+            {
+                byte[] db = ReadSharedFileBytes(path);
+                if (db.Length < 100 || System.Text.Encoding.ASCII.GetString(db, 0, 15) != "SQLite format 3")
+                    throw new InvalidDataException("Файл повреждён, пуст или не является базой SQLite 3.");
+                var reader = new SimpleSqliteReader(db);
+                (cookies, skipped) = reader.ReadFirefoxCookies();
+            }
+            else
+            {
+                string content = File.ReadAllText(path);
+                (cookies, skipped) = ParseCookieFile(content, ext);
+            }
             var manager = shell.CoreWebView2.CookieManager;
             int imported = 0;
 
@@ -67,9 +90,11 @@ sealed partial class Browser
                 }
             }
 
-            string msg = $"Импортировано: {imported}, пропущено: {skipped}";
+            string msg = isSqlite
+                ? $"Импортировано {imported} cookies из {Path.GetFileName(path)}" + (skipped > 0 ? $" (пропущено: {skipped})" : "")
+                : $"Импортировано: {imported}, пропущено: {skipped}";
             Send(new { cookieImport = new { ok = true, message = msg, imported, skipped } });
-            Notify("Куки: " + msg);
+            Notify(isSqlite ? msg : "Куки: " + msg);
         }
         catch (Exception ex)
         {
@@ -213,5 +238,29 @@ sealed partial class Browser
         if (el.ValueKind == JsonValueKind.String)
             return double.TryParse(el.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out value);
         return false;
+    }
+
+    static byte[] ReadSharedFileBytes(string path)
+    {
+        try
+        {
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var ms = new MemoryStream();
+            fs.CopyTo(ms);
+            return ms.ToArray();
+        }
+        catch (IOException)
+        {
+            string tmp = Path.Combine(Path.GetTempPath(), "klv_ck_" + Guid.NewGuid().ToString("N") + ".sqlite");
+            try
+            {
+                File.Copy(path, tmp, true);
+                return File.ReadAllBytes(tmp);
+            }
+            finally
+            {
+                try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+            }
+        }
     }
 }

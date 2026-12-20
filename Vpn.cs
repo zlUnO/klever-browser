@@ -501,7 +501,8 @@ sealed partial class Browser
         "Happ/3.4.0 (Windows NT 10.0; Win64; x64)",
         "v2rayN/6.59",
         "clash-verge/2.0.3",
-        "KleverBrowser/1.0.32"
+        "mihomo/1.19.0",
+        "KleverBrowser/1.0.33"
     ];
 
     static readonly HttpClient sharedVpnHttp = BuildVpnHttp();
@@ -944,7 +945,8 @@ sealed partial class Browser
     async Task RefreshOrAddSubscription(string url, string? existingId)
     {
         if (vpnLoading) return;
-        var sub = existingId != null ? vpn.subscriptions.FirstOrDefault(s => s.id == existingId) : null;
+        vpn.subscriptions ??= [];
+        var sub = existingId != null ? vpn.subscriptions.FirstOrDefault(s => s != null && s.id == existingId) : null;
         string rawInput = sub?.url ?? url;
         string unwrapped = UnwrapSubscriptionLink(rawInput);
 
@@ -1028,7 +1030,7 @@ sealed partial class Browser
                             continue;
                         break;
                     }
-                    string body = await resp.Content.ReadAsStringAsync();
+                    string body = resp.Content != null ? (await resp.Content.ReadAsStringAsync() ?? "") : "";
                     lastBody = body;
                     var (nodes, sk) = ParseSubscriptionPayloadWithStats(body);
                     if (nodes.Count > 0)
@@ -1102,7 +1104,9 @@ sealed partial class Browser
         }
         catch (Exception ex)
         {
-            string friendly = FormatVpnHttpError(ex);
+            string friendly = ex is NullReferenceException
+                ? "внутренняя ошибка разбора ответа панели (NullReferenceException). Проверьте, что ссылка ведёт на подписку, а не на HTML-страницу."
+                : FormatVpnHttpError(ex);
             if (sub != null) sub.error = friendly;
             vpnError = "Не удалось добавить подписку: " + friendly;
             vpnStatusText = vpn.enabled ? "Подключён (только браузер)" : "Отключён";
@@ -1114,8 +1118,11 @@ sealed partial class Browser
         }
     }
 
-    static void ApplySubscriptionHeaders(VpnSubscription sub, HttpResponseMessage resp)
+    static void ApplySubscriptionHeaders(VpnSubscription sub, HttpResponseMessage? resp)
     {
+        if (sub == null || resp?.Headers == null) return;
+        try
+        {
         if (resp.Headers.TryGetValues("profile-title", out var titles))
         {
             string raw = titles.FirstOrDefault() ?? "";
@@ -1141,6 +1148,8 @@ sealed partial class Browser
             sub.total = info.total;
             sub.expire = info.expire;
         }
+        }
+        catch { }
     }
 
     internal static (long upload, long download, long total, long expire) ParseUserInfoHeader(string header)
@@ -1335,7 +1344,7 @@ sealed partial class Browser
                 if (ob.TryGetProperty("settings", out var st) && st.TryGetProperty("vnext", out var vn) && vn.GetArrayLength() > 0)
                 {
                     host = vn[0].TryGetProperty("address", out var a) ? a.GetString() ?? "" : "";
-                    port = vn[0].TryGetProperty("port", out var pt) ? pt.GetInt32() : 443;
+                    port = vn[0].TryGetProperty("port", out var pt) && pt.ValueKind == JsonValueKind.Number && pt.TryGetInt32(out int pNum) ? pNum : 443;
                 }
                 if (ob.TryGetProperty("streamSettings", out var ss))
                 {
@@ -1365,7 +1374,7 @@ sealed partial class Browser
                 int port = 443;
                 if (r.TryGetProperty("port", out var pEl))
                 {
-                    if (pEl.ValueKind == JsonValueKind.Number) port = pEl.GetInt32();
+                    if (pEl.ValueKind == JsonValueKind.Number && pEl.TryGetInt32(out int vpNum)) port = vpNum;
                     else if (pEl.ValueKind == JsonValueKind.String) int.TryParse(pEl.GetString(), out port);
                 }
                 string net = r.TryGetProperty("net", out var nEl) ? nEl.GetString() ?? "tcp" : "tcp";

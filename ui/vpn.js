@@ -86,7 +86,7 @@ function renderVpn(){
   +(tab.url?'<div class="vpnLiveRow"><span>Переключение без перезапуска</span><button class="secondary" data-vpn-reload="1">Обновить вкладку</button></div>':"")
   +(v.error?'<p class="extStatus warn">'+icon("x")+'<span>'+esc(v.error)+'</span></p>':"")
   +'<h3>Подписка (Happ / VLESS / VMess / Trojan)</h3>'
-  +'<div class="vpnAddRow"><input id="vpnSubUrl" class="field" placeholder="https://..., sub:// или vless://..." spellcheck="false" value="'+esc(vpnSubUrlDraft)+'"><button class="secondary" data-vpn-paste="1" title="Вставить из буфера" aria-label="Вставить из буфера">'+icon("plus")+'</button><button class="primary" data-vpn-add-sub="1" '+(v.loading?"disabled":"")+'>'+(v.loading?"Загрузка…":icon("plus")+"Добавить")+'</button></div>'
+  +'<div class="vpnAddRow"><input id="vpnSubUrl" class="field" placeholder="https://..., sub:// или vless://..." spellcheck="false" value="'+esc(vpnSubUrlDraft)+'"><button class="secondary" data-vpn-paste="1" title="Вставить из буфера" aria-label="Вставить из буфера">'+icon("copy")+'</button><button class="primary" data-vpn-add-sub="1" '+(v.loading?"disabled":"")+'>'+(v.loading?"Загрузка…":icon("plus")+"Добавить")+'</button></div>'
   +'<div class="vpnToolsRow"><input id="vpnFilter" class="field" placeholder="Поиск сервера..." value="'+esc(vpnSearch)+'">'
   +'<button class="secondary" data-vpn-ping="" '+(v.pinging?"disabled":"")+'>'+icon("ping")+(v.pinging?"Пинг…":"Тест пинга")+'</button></div>'
   +(subs.length?'<div class="vpnInlineBtns"><button class="secondary" data-vpn-best="1">'+icon("zap")+'Лучший сервер</button><button class="secondary" data-vpn-cores="1">'+icon("folder")+'Папка cores</button></div>':"")

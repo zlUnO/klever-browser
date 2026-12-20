@@ -357,6 +357,53 @@ sealed partial class Browser
             return (list, skipped);
         }
 
+        public (List<ParsedCookie> cookies, int skipped) ReadFirefoxCookies()
+        {
+            if (!tables.TryGetValue("moz_cookies", out var tbl))
+                throw new InvalidDataException("В базе SQLite не найдена таблица moz_cookies.");
+            var cols = ParseCreateTableColumns(tbl.sql);
+            int iHost = cols.IndexOf("host");
+            int iPath = cols.IndexOf("path");
+            int iName = cols.IndexOf("name");
+            int iVal = cols.IndexOf("value");
+            int iExp = cols.IndexOf("expiry");
+            int iSec = cols.IndexOf("issecure");
+            int iHttp = cols.IndexOf("ishttponly");
+            int iSame = cols.IndexOf("samesite");
+            if (iHost < 0 || iName < 0 || iVal < 0)
+                throw new InvalidDataException("Таблица moz_cookies не содержит обязательные столбцы (host, name, value).");
+
+            var list = new List<ParsedCookie>();
+            int skipped = 0;
+            foreach (var row in ReadTableRows(tbl.root))
+            {
+                string host = iHost < row.Length ? (row[iHost] as string ?? "").Trim() : "";
+                string name = iName < row.Length ? (row[iName] as string ?? "").Trim() : "";
+                string val = iVal < row.Length ? (row[iVal] as string ?? "") : "";
+                if (host.Length == 0 || name.Length == 0) { skipped++; continue; }
+                string path = iPath >= 0 && iPath < row.Length ? (row[iPath] as string ?? "/") : "/";
+                if (string.IsNullOrEmpty(path)) path = "/";
+                long rawExp = iExp >= 0 && iExp < row.Length ? AsInt(row[iExp]) : 0;
+                DateTime? expUtc = null;
+                if (rawExp > 0)
+                {
+                    try
+                    {
+                        expUtc = rawExp > 10_000_000_000L
+                            ? DateTimeOffset.FromUnixTimeMilliseconds(rawExp).UtcDateTime
+                            : DateTimeOffset.FromUnixTimeSeconds(rawExp).UtcDateTime;
+                    }
+                    catch (ArgumentOutOfRangeException) { expUtc = null; }
+                }
+                bool secure = iSec >= 0 && iSec < row.Length && AsInt(row[iSec]) != 0;
+                bool httpOnly = iHttp >= 0 && iHttp < row.Length && AsInt(row[iHttp]) != 0;
+                long ss = iSame >= 0 && iSame < row.Length ? AsInt(row[iSame]) : 0;
+                string sameSite = ss switch { 0 => "none", 2 => "strict", _ => "lax" };
+                list.Add(new ParsedCookie(name, val, host, path, secure, httpOnly, sameSite, expUtc));
+            }
+            return (list, skipped);
+        }
+
         static List<string> ParseCreateTableColumns(string sql)
         {
             var cols = new List<string>();

@@ -17,8 +17,10 @@
 .vpnProxyState button{margin-left:auto;min-width:24px;height:24px;padding:0;color:var(--dim)}
 .vpnProxyState button svg{width:13px;height:13px}
 .vpnAddRow,.vpnToolsRow{display:flex;align-items:center;gap:7px;margin:8px 0;width:100%}
-.vpnAddRow .field,.vpnToolsRow .field{flex:1 1 auto;min-width:0;width:100%;margin:0;height:38px}
-.vpnAddRow .primary,.vpnToolsRow .secondary{flex:0 0 auto;width:auto;margin:0;height:38px;padding:0 12px;font-size:12.5px;white-space:nowrap;gap:6px}
+.vpnAddRow .field,.vpnToolsRow .field{flex:1 1 auto!important;min-width:0!important;width:auto!important;margin:0!important;height:36px!important}
+.vpnAddRow .secondary{flex:0 0 36px!important;width:36px!important;height:36px!important;padding:0!important;margin:0!important;display:inline-flex!important;align-items:center!important;justify-content:center!important}
+.vpnAddRow .primary,.vpnToolsRow .secondary{flex:0 0 auto!important;width:auto!important;margin:0!important;height:36px!important;padding:0 12px!important;font-size:12.5px!important;white-space:nowrap!important;gap:6px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important}
+.vpnAddRow .secondary svg{width:15px!important;height:15px!important;flex:none!important}
 .vpnToolsRow .secondary svg,.vpnAddRow .primary svg{width:15px;height:15px}
 .vpnSub{background:color-mix(in srgb,var(--bar) 65%,#ffffff06);border:1px solid var(--line);border-radius:13px;padding:10px;margin:8px 0;contain:layout style}
 .vpnSubHead{display:flex;align-items:center;gap:4px;min-width:0}
@@ -53,6 +55,6 @@
 .game .vpnHero,.game .vpnSub,.game .vpnNode,.game .vpnLiveRow,.game .vpnProxyState{border-radius:10px 3px}
 
 .empty button[data-vpn-paste]{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:6px!important;width:auto!important;height:34px!important;padding:0 16px!important;margin:10px auto 0!important;border-radius:10px!important;font-size:12.5px!important}
-.empty button[data-vpn-paste] svg{width:14px!important;height:14px!important;flex:none!important}
+.empty button[data-vpn-paste] svg,.empty button svg{display:inline-block!important;width:14px!important;height:14px!important;padding:0!important;margin:0!important;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;flex:none!important;color:currentColor!important}
 .vpnLiveRow{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 10px!important;margin:8px 0!important;border-radius:11px!important;border:1px solid var(--line)!important;background:rgba(255,255,255,0.04)!important}
 .vpnLiveRow .secondary{width:auto!important;margin:0!important;height:28px!important;padding:0 11px!important;font-size:12px!important;flex:none!important}

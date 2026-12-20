@@ -422,9 +422,11 @@ sealed partial class Browser
     static bool VaultDomainMatches(string entryDomain, string pageDomain)
     {
         if (string.IsNullOrEmpty(entryDomain) || string.IsNullOrEmpty(pageDomain)) return false;
-        return entryDomain.Equals(pageDomain, StringComparison.OrdinalIgnoreCase)
-            || pageDomain.EndsWith("." + entryDomain, StringComparison.OrdinalIgnoreCase)
-            || entryDomain.EndsWith("." + pageDomain, StringComparison.OrdinalIgnoreCase);
+        string a = entryDomain.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? entryDomain[4..] : entryDomain;
+        string b = pageDomain.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? pageDomain[4..] : pageDomain;
+        return a.Equals(b, StringComparison.OrdinalIgnoreCase)
+            || b.EndsWith("." + a, StringComparison.OrdinalIgnoreCase)
+            || a.EndsWith("." + b, StringComparison.OrdinalIgnoreCase);
     }
 
     static bool IsValidLuhn(string? raw)
@@ -1594,14 +1596,144 @@ sealed partial class Browser
     setTimeout(hidePill, 180);
   }, true);
 
-  document.addEventListener("submit", (e) => {
-    const form = e.target;
-    if (!form || !form.querySelector) return;
-    const pw = form.querySelector('input[type="password"]');
-    if (!pw || !pw.value) return;
+  const USER_KEY = "__klvLastUser";
+  const USER_TTL_MS = 120000;
+  let lastCredSig = "";
+  let lastCredAt = 0;
+  let trackedPw = null;
+  let trackedPwVal = "";
+  let trackedUserVal = "";
+
+  function rememberUser(val) {
+    const v = String(val || "").trim();
+    if (!v || v.length > 200) return;
+    try { sessionStorage.setItem(USER_KEY, JSON.stringify({ u: v, t: Date.now() })); } catch {}
+    trackedUserVal = v;
+  }
+
+  function recallUser() {
+    if (trackedUserVal) return trackedUserVal;
+    try {
+      const raw = sessionStorage.getItem(USER_KEY);
+      if (!raw) return "";
+      const obj = JSON.parse(raw);
+      if (obj && obj.u && Date.now() - (obj.t || 0) < USER_TTL_MS) return String(obj.u);
+    } catch {}
+    return "";
+  }
+
+  function isVisible(el) {
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 && r.height === 0) return false;
+    const st = getComputedStyle(el);
+    return st.display !== "none" && st.visibility !== "hidden" && st.opacity !== "0";
+  }
+
+  function pickFilledPassword(scope) {
+    const root = scope && scope.querySelectorAll ? scope : document;
+    const list = [...root.querySelectorAll('input[type="password"]')].filter(el => el.value && el.value.length > 0);
+    if (!list.length) return null;
+    return list.find(isVisible) || list[0];
+  }
+
+  function emitCaptured(user, pass) {
+    if (!pass || pass.length === 0) return;
+    const u = String(user || recallUser() || "").trim();
+    const sig = u + "\0" + pass;
+    const now = Date.now();
+    if (sig === lastCredSig && now - lastCredAt < 2500) return;
+    lastCredSig = sig;
+    lastCredAt = now;
+    post({ action: "captured", username: u, password: pass });
+  }
+
+  function captureFromScope(scope) {
+    const pw = pickFilledPassword(scope);
+    if (!pw) return;
     const userEl = findUsernameInput(pw);
-    post({ action: "captured", username: userEl ? (userEl.value || "") : "", password: pw.value });
+    const u = userEl && userEl.value ? userEl.value : recallUser();
+    if (userEl && userEl.value) rememberUser(userEl.value);
+    emitCaptured(u, pw.value);
+  }
+
+  // Track username/email typing for 2-step logins (Google/Yandex/Microsoft/GitHub)
+  document.addEventListener("input", (e) => {
+    const el = e.target;
+    if (!el || el.tagName !== "INPUT") return;
+    const t = (el.type || "text").toLowerCase();
+    const ac = (el.autocomplete || "").toLowerCase();
+    if (t === "password") {
+      if (el.value) {
+        trackedPw = el;
+        trackedPwVal = el.value;
+        const ue = findUsernameInput(el);
+        if (ue && ue.value) rememberUser(ue.value);
+      }
+      return;
+    }
+    if (t === "email" || ac === "username" || ac === "email" ||
+        (t === "text" && /user|login|mail|phone|id/i.test((el.name || "") + " " + (el.id || "") + " " + (el.placeholder || "")))) {
+      if (el.value) rememberUser(el.value);
+    }
   }, true);
+
+  // 1) Native form submit
+  document.addEventListener("submit", (e) => {
+    captureFromScope(e.target || document);
+  }, true);
+
+  // 2) Enter key on password field
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    const el = e.target;
+    if (el && el.tagName === "INPUT" && (el.type || "").toLowerCase() === "password" && el.value) {
+      captureFromScope(el.form || document);
+    }
+  }, true);
+
+  // 3) Click on SPA submit / login buttons (even type="button" or role="button")
+  const LOGIN_BTN_RE = /\b(войти|вход|далее|готово|подтвердить|продолжить|login|log\s*in|sign\s*in|submit|next|continue|enter)\b/i;
+  document.addEventListener("click", (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest('button, input[type="submit"], input[type="button"], [role="button"], a[role="button"]') : null;
+    if (!btn) return;
+    const type = (btn.type || "").toLowerCase();
+    const label = ((btn.innerText || btn.value || btn.getAttribute("aria-label") || "") + "").trim();
+    if (type === "submit" || LOGIN_BTN_RE.test(label)) {
+      const scope = btn.form || btn.closest("form, [role='dialog'], main, section") || document;
+      captureFromScope(scope);
+    }
+  }, true);
+
+  // 4) Password change/blur & page navigation away
+  document.addEventListener("change", (e) => {
+    const el = e.target;
+    if (el && el.tagName === "INPUT" && (el.type || "").toLowerCase() === "password" && el.value) {
+      trackedPw = el;
+      trackedPwVal = el.value;
+      const ue = findUsernameInput(el);
+      if (ue && ue.value) rememberUser(ue.value);
+    }
+  }, true);
+
+  window.addEventListener("pagehide", () => {
+    if (trackedPwVal) emitCaptured(trackedUserVal, trackedPwVal);
+    else captureFromScope(document);
+  });
+
+  // 5) Classic React/Vue/SPA login success: filled password input disappears from DOM
+  try {
+    const pwObs = new MutationObserver(() => {
+      if (trackedPw && trackedPwVal && !document.contains(trackedPw)) {
+        const u = trackedUserVal;
+        const p = trackedPwVal;
+        trackedPw = null;
+        trackedPwVal = "";
+        emitCaptured(u, p);
+      }
+    });
+    pwObs.observe(document.documentElement, { childList: true, subtree: true });
+  } catch {}
 })();
 """;
     }

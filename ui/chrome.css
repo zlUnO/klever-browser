@@ -100,7 +100,7 @@ h2,.game h2{font:760 22px Manrope,sans-serif;letter-spacing:-.035em}
 .listFoot button{color:var(--dim);font-size:12px}
 .listFoot .warn:hover{color:#ff94aa}
 .empty{padding:14% 14px 6%;text-align:center}
-.empty svg{display:block;width:60px;height:60px;padding:16px;background:var(--sel);color:var(--accent);margin:0 auto 15px;border-radius:19px}
+.empty>svg{display:block;width:60px;height:60px;padding:16px;background:var(--sel);color:var(--accent);margin:0 auto 15px;border-radius:19px}
 .empty strong{font:680 17px Manrope,sans-serif}
 .empty p{color:var(--dim);line-height:1.55;font-size:13px;margin:7px auto;max-width:230px}
 .fileTabs button{background:#ffffff07;font-size:13px}
