@@ -6,3 +6,5 @@
 filters/*.txt -text
 licenses/*.txt -text
 ui/OFL.txt -text
+*.png binary
+*.zip binary

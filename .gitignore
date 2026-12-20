@@ -45,9 +45,3 @@
 !/.github/workflows/
 /.github/workflows/*
 !/.github/workflows/*.yml
-
-!/.github/
-/.github/*
-!/.github/workflows/
-/.github/workflows/*
-!/.github/workflows/*.yml

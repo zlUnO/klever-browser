@@ -62,6 +62,7 @@ sealed partial class Browser : Form
         InitFeatures();
         InitVault();
         InitUpdater();
+        InitV27();
         Text = "Клевер";
         using (var icoStream = Program.Resource("clover.ico")) Icon = new Icon(icoStream);
         FormBorderStyle = FormBorderStyle.None;
@@ -106,14 +107,14 @@ sealed partial class Browser : Form
         const string style = "/* klever-styles */", script = "<!-- klever-code -->";
         int head = template.IndexOf(style, StringComparison.Ordinal), body = template.IndexOf(script, StringComparison.Ordinal);
         using var cssMs = new MemoryStream(128 * 1024);
-        foreach (string name in new[] { "ui", "style", "chrome", "sites", "design", "widgets", "extensions", "vpn", "features", "v10", "polish2026", "vault", "tgweb" })
+        foreach (string name in new[] { "ui", "style", "chrome", "sites", "design", "widgets", "extensions", "vpn", "features", "v10", "polish2026", "vault", "tgweb", "v27" })
         {
             using var part = Program.Resource(name + ".css");
             part.CopyTo(cssMs);
             cssMs.WriteByte(10);
         }
         using var jsMs = new MemoryStream(256 * 1024);
-        foreach (string name in new[] { "ui", "chrome", "sites", "design", "widgets", "extensions", "vpn", "features", "v10", "style", "polish2026", "vault" })
+        foreach (string name in new[] { "ui", "chrome", "sites", "design", "widgets", "extensions", "vpn", "features", "v10", "style", "polish2026", "vault", "v27" })
         {
             using var part = Program.Resource(name + ".js");
             part.CopyTo(jsMs);
@@ -308,6 +309,8 @@ sealed partial class Browser : Form
             case "extensions":_ = HandleExtensions(arg.Clone());break;
             case "vault":HandleVault(arg.Clone());break;
             case "updater":HandleUpdater(arg.Clone());break;
+            case "v27":HandleV27(arg.Clone());break;
+            case "ai":HandleAi(arg.Clone());break;
             case "importCookies":BeginInvoke(PromptCookieImport);break;
             case "historyImport":BeginInvoke(()=>HandleHistoryImport(arg.Clone()));break;
             case "privacy":HandlePrivacy(arg.Clone());break;
@@ -456,7 +459,7 @@ sealed partial class Browser : Form
             : [];
         prefs.session = saveTabs.Select(t => t.Url).ToList();
         prefs.sessionItems = saveTabs
-            .Select(t => new TabSessionItem(t.Url, t.Title, t.Pinned, t.Group, t.StackId))
+            .Select(t => new TabSessionItem(t.Url, t.Title, t.Pinned, t.Group, t.StackId, string.IsNullOrEmpty(t.WsId) ? "default" : t.WsId))
             .ToList();
         prefs.active = Math.Max(0, selected != null ? saveTabs.IndexOf(selected) : 0);
         if (!full && WindowState != FormWindowState.Minimized)
