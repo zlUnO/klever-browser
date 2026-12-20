@@ -1,90 +1,727 @@
-.featBox{display:grid;gap:8px;padding:11px;border-radius:14px;border:1px solid var(--line);background:#ffffff07;margin:6px 0 10px}
-.featList{display:grid;gap:6px;margin:8px 0 12px}
-.fieldLabel{display:grid;gap:5px;font-size:12px;color:var(--dim)}
-.permRow{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;color:#eef2fa}
-.permRow select{width:128px;flex:none}
-.taskRow{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:11px;border:1px solid var(--line);background:#ffffff07}
-.taskRow .trim{flex:1;min-width:0;display:grid;gap:2px}
-.taskRow b{font-size:12.5px;color:#f5f8fe;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.taskRow small{font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.eqRow{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;font-size:12.5px;color:#eef2fa}
-.eqRow b{font-size:12px;color:var(--accent);font-variant-numeric:tabular-nums}
-.eqRow input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent)}
-.qrBox{display:grid;justify-items:center;gap:10px;padding:14px;border-radius:16px;border:1px solid var(--line);background:#ffffff07}
-.qrSvg{width:196px;height:196px;border-radius:12px;box-shadow:0 8px 26px #0006}
-.qrBox small{max-width:100%;font-size:11.5px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#liveWall{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:0}
-body.incognito #rail{border-right-color:color-mix(in srgb,var(--accent) 55%,transparent)}
-body.incognito #addressForm{box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent)}
-.tab.pinned{flex:none;width:40px;min-width:40px;justify-content:center;padding:0}
-.tab.pinned span,.tab.pinned button{display:none}
-.tab[data-group="blue"]{border-bottom:2px solid #5aa9ff}
-.tab[data-group="purple"]{border-bottom:2px solid #b388ff}
-.tab[data-group="green"]{border-bottom:2px solid #57e3a2}
-.tab[data-group="amber"]{border-bottom:2px solid #ffc95c}
-.tab[data-group="red"]{border-bottom:2px solid #ff7389}
+/* Клевер — дополнительные функции */
 
-/* v13 Tools 4-tab segmented bar & compact 2-col tile grid */
+.featBox,.taskRow,.qrBox,.toolsTabs,.toolsTile{
+ box-sizing:border-box
+}
+
+/* Карточки настроек */
+
+.featBox{
+ display:grid;
+ gap:11px;
+ padding:13px;
+ margin:7px 0 12px;
+ border-radius:16px;
+ border:1px solid var(--line);
+ background:linear-gradient(145deg,#ffffff09,#ffffff04);
+ box-shadow:inset 0 1px 0 #ffffff05
+}
+
+.featList{
+ display:grid;
+ gap:7px;
+ margin:9px 0 13px
+}
+
+.fieldLabel{
+ display:grid;
+ gap:7px;
+ min-width:0;
+ font-size:12px;
+ font-weight:550;
+ color:var(--dim)
+}
+
+.fieldLabel :is(input,select,textarea){
+ box-sizing:border-box;
+ min-width:0;
+ max-width:100%;
+ transition:border-color .18s,box-shadow .18s
+}
+
+.fieldLabel :is(input:not([type=range]),select,textarea):focus-visible{
+ border-color:var(--accent);
+ box-shadow:0 0 0 3px var(--design-soft,#ffffff0a)
+}
+
+/* Разрешения сайтов */
+
+.permRow{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:12px;
+ min-height:35px;
+ font-size:13px;
+ font-weight:500;
+ color:#eef2fa
+}
+
+.permRow select{
+ box-sizing:border-box;
+ width:135px;
+ max-width:52%;
+ min-width:0;
+ flex:none;
+ min-height:32px;
+ padding-inline:9px;
+ border-radius:9px;
+ border:1px solid var(--line);
+ background-color:#ffffff08;
+ color:#e8eef9;
+ font-size:12px;
+ color-scheme:dark;
+ cursor:pointer;
+ transition:background-color .16s,border-color .16s
+}
+
+.permRow select:hover{
+ background-color:#ffffff10;
+ border-color:var(--design-border,var(--accent))
+}
+
+.permRow select:focus-visible{
+ outline:2px solid var(--accent);
+ outline-offset:2px
+}
+
+.permRow+.permRow{
+ padding-top:8px;
+ border-top:1px solid #ffffff09
+}
+
+/* Диспетчер задач */
+
+.taskRow{
+ display:flex;
+ align-items:center;
+ gap:10px;
+ min-width:0;
+ padding:11px 12px;
+ border-radius:14px;
+ border:1px solid var(--line);
+ background:#ffffff06;
+ transition:background-color .16s,border-color .16s
+}
+
+.taskRow:hover{
+ background:#ffffff0c;
+ border-color:var(--design-border,var(--line))
+}
+
+.taskRow .trim{
+ display:grid;
+ flex:1;
+ min-width:0;
+ gap:4px
+}
+
+.taskRow b,
+.taskRow small{
+ overflow:hidden;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+ font-variant-numeric:tabular-nums
+}
+
+.taskRow b{
+ font-size:13px;
+ font-weight:650;
+ color:#f5f8fe
+}
+
+.taskRow small{
+ font-size:11.5px;
+ color:var(--dim)
+}
+
+.taskRow>svg{
+ flex:none;
+ width:19px;
+ height:19px;
+ color:var(--accent)
+}
+
+.taskRow>button{
+ flex:none;
+ border-radius:9px
+}
+
+.taskRow>button:not(:disabled):hover{
+ background:var(--sel);
+ color:var(--accent)
+}
+
+.taskRow>button.warn:not(:disabled):hover{
+ background:#ff718815;
+ color:#ff97a9
+}
+
+/* Эквалайзер */
+
+.eqRow{
+ display:grid;
+ grid-template-columns:minmax(0,1fr) auto;
+ align-items:center;
+ gap:6px 10px;
+ padding:3px 0;
+ font-size:13px;
+ font-weight:550;
+ color:#eef2fa
+}
+
+.eqRow b{
+ min-width:39px;
+ padding:3px 7px;
+ border-radius:7px;
+ background:var(--sel);
+ color:var(--accent);
+ font-size:12px;
+ font-weight:650;
+ text-align:center;
+ font-variant-numeric:tabular-nums
+}
+
+.eqRow input[type=range]{
+ grid-column:1/-1;
+ box-sizing:border-box;
+ width:100%;
+ min-width:0;
+ height:20px;
+ margin:0;
+ padding:0;
+ appearance:none;
+ -webkit-appearance:none;
+ background:transparent;
+ accent-color:var(--accent);
+ cursor:pointer
+}
+
+.eqRow input[type=range]::-webkit-slider-runnable-track{
+ height:5px;
+ border-radius:10px;
+ background:
+  linear-gradient(90deg,
+   transparent 49.5%,
+   #ffffff65 49.5% 50.5%,
+   transparent 50.5%),
+  color-mix(in srgb,var(--accent) 18%,#253044)
+}
+
+.eqRow input[type=range]::-webkit-slider-thumb{
+ appearance:none;
+ -webkit-appearance:none;
+ width:15px;
+ height:15px;
+ margin-top:-5px;
+ border-radius:50%;
+ border:2px solid #ffffffcc;
+ background:var(--accent);
+ box-shadow:0 2px 5px #0004;
+ transition:transform .16s var(--ease),box-shadow .16s
+}
+
+.eqRow input[type=range]:hover::-webkit-slider-thumb{
+ transform:scale(1.12);
+ box-shadow:0 0 0 5px var(--design-soft,#ffffff10)
+}
+
+.eqRow input[type=range]:active::-webkit-slider-thumb{
+ transform:scale(1.2)
+}
+
+.eqRow input[type=range]:focus-visible{
+ outline:2px solid var(--accent);
+ outline-offset:3px;
+ border-radius:8px
+}
+
+.eqRow input[type=range]:disabled{
+ opacity:.42;
+ cursor:not-allowed
+}
+
+/* QR-код */
+
+.qrBox{
+ display:grid;
+ justify-items:center;
+ gap:13px;
+ padding:18px 14px;
+ border-radius:18px;
+ border:1px solid var(--line);
+ background:
+  radial-gradient(ellipse at 50% 20%,var(--sel),transparent 85%),
+  #ffffff04
+}
+
+.qrSvg{
+ display:block;
+ box-sizing:border-box;
+ width:min(100%,220px);
+ height:auto;
+ aspect-ratio:1;
+ padding:12px;
+ border-radius:15px;
+ background:#fff;
+ color:#000;
+ box-shadow:0 8px 25px #00000030
+}
+
+.qrBox small{
+ max-width:100%;
+ font-size:12px;
+ color:var(--dim);
+ overflow:hidden;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+ user-select:text
+}
+
+/* Живые обои */
+
+#liveWall{
+ position:absolute;
+ inset:0;
+ width:100%;
+ height:100%;
+ object-fit:cover;
+ object-position:center;
+ pointer-events:none;
+ user-select:none;
+ z-index:0
+}
+
+#liveWall[hidden]{
+ display:none
+}
+
+/* Инкогнито */
+
+body.incognito{
+ --private-accent:#b49aff
+}
+
+body.incognito #rail{
+ border-right-color:#b49aff55;
+ box-shadow:inset -1px 0 0 #b49aff22
+}
+
+body.incognito #strip{
+ background-image:linear-gradient(
+  110deg,#241d3c,#17182d 65%,#111527
+ )
+}
+
+body.incognito #addressForm{
+ border-color:#b49aff35;
+ box-shadow:inset 0 0 0 1px #b49aff40
+}
+
+body.incognito #addressForm:focus-within{
+ border-color:var(--private-accent);
+ box-shadow:
+  inset 0 0 0 1px #b49aff99,
+  0 0 0 3px #b49aff18
+}
+
+body.incognito #tabs .tab.selected{
+ background:linear-gradient(115deg,#493762,#29304c);
+ color:#fff
+}
+
+/* Закреплённые вкладки */
+
+#tabs .tab.pinned,
+body.iconTabs #tabs .tab.pinned{
+ box-sizing:border-box;
+ flex:0 0 40px;
+ width:40px;
+ min-width:40px;
+ max-width:40px;
+ justify-content:center;
+ padding-inline:0;
+ gap:0
+}
+
+#tabs .tab.pinned>span:not(.spin),
+#tabs .tab.pinned>button{
+ display:none
+}
+
+#tabs .tab.pinned>img{
+ width:18px;
+ height:18px;
+ object-fit:contain
+}
+
+#tabs .tab.pinned:not(.selected):hover{
+ background-color:var(--sel)
+}
+
+/* Группы вкладок */
+
+.tab[data-group=blue]{--group-color:#61acff}
+.tab[data-group=purple]{--group-color:#b58aff}
+.tab[data-group=green]{--group-color:#57dfaa}
+.tab[data-group=amber]{--group-color:#ffca65}
+.tab[data-group=red]{--group-color:#ff7891}
+
+#tabs .tab:is(
+ [data-group=blue],
+ [data-group=purple],
+ [data-group=green],
+ [data-group=amber],
+ [data-group=red]
+){
+ position:relative
+}
+
+#tabs .tab:is(
+ [data-group=blue],
+ [data-group=purple],
+ [data-group=green],
+ [data-group=amber],
+ [data-group=red]
+)::after{
+ content:"";
+ position:absolute;
+ left:12%;
+ right:12%;
+ bottom:1px;
+ height:2px;
+ border-radius:4px;
+ background:var(--group-color);
+ opacity:.75;
+ pointer-events:none;
+ transition:opacity .16s,left .2s var(--ease),right .2s var(--ease)
+}
+
+#tabs .tab[data-group].selected::after{
+ left:7%;
+ right:7%;
+ height:3px;
+ opacity:1
+}
+
+#tabs .tab[data-group]:hover::after{
+ opacity:1
+}
+
+/* Навигация по инструментам */
+
 .toolsTabs{
  position:sticky;
  top:0;
  z-index:4;
  display:grid;
- grid-template-columns:repeat(4,1fr);
+ grid-template-columns:repeat(4,minmax(0,1fr));
  gap:4px;
  padding:4px;
- margin:0 0 10px;
- border-radius:12px;
+ margin:0 0 13px;
+ border-radius:14px;
  border:1px solid var(--line);
- background:color-mix(in srgb,var(--bar) 94%,#000 6%);
- backdrop-filter:blur(10px);
+ background:color-mix(in srgb,var(--bar) 92%,#050914);
+ box-shadow:0 4px 14px #00000012
 }
+
 .toolsTab{
+ min-width:0;
+ min-height:33px;
+ padding:7px 4px;
  border:0;
+ border-radius:10px;
  background:transparent;
  color:var(--dim);
- font-size:11px;
+ font-size:11.5px;
  font-weight:600;
- padding:7px 4px;
- border-radius:9px;
  cursor:pointer;
  white-space:nowrap;
  overflow:hidden;
  text-overflow:ellipsis;
- transition:background .15s var(--ease),color .15s var(--ease);
+ transition:
+  background-color .17s,
+  color .17s,
+  box-shadow .17s
 }
-.toolsTab:hover{color:#eef2fa;background:var(--hover)}
-.toolsTab.on{background:var(--sel);color:#fff;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent)}
+
+.toolsTab:not(:disabled):hover{
+ color:#fff;
+ background:#ffffff0c
+}
+
+.toolsTab.on,
+.toolsTab[aria-selected=true]{
+ background:var(--sel);
+ color:var(--accent);
+ box-shadow:
+  inset 0 0 0 1px var(--design-border,var(--line)),
+  0 2px 5px #00000010
+}
+
+.toolsTab.on:hover{
+ color:#fff;
+ background:var(--design-hover,var(--sel))
+}
+
+/* Сетка инструментов */
 
 .toolsGrid{
  display:grid;
  grid-template-columns:repeat(2,minmax(0,1fr));
- gap:7px;
- margin:4px 0 12px;
+ gap:8px;
+ margin:6px 0 14px
 }
+
 .toolsTile{
  display:flex;
  align-items:center;
- gap:8px;
- padding:9px 10px;
- border-radius:12px;
+ justify-content:flex-start;
+ gap:10px;
+ min-width:0;
+ min-height:49px;
+ height:auto;
+ padding:11px;
+ border-radius:14px;
  border:1px solid var(--line);
- background:#ffffff07;
+ background:
+  linear-gradient(135deg,#ffffff09,#ffffff03);
  color:#eef2fa;
  font-size:12px;
- font-weight:500;
+ font-weight:580;
+ line-height:1.35;
  text-align:left;
  cursor:pointer;
- min-width:0;
- transition:background .15s var(--ease),border-color .15s var(--ease),transform .12s var(--ease);
+ transition:
+  background-color .18s,
+  border-color .18s,
+  box-shadow .18s,
+  transform .2s var(--ease)
 }
-.toolsTile svg{width:16px;height:16px;flex:none;color:var(--accent)}
-.toolsTile span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.toolsTile:hover{background:var(--hover);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
-.toolsTile:active{transform:scale(.98)}
-.toolsTile.full{grid-column:1/-1}
-.toolsQuickRow{display:flex;gap:6px;flex-wrap:wrap}
-.toolsQuickRow .secondary,.toolsQuickRow .primary{flex:1;min-width:0;padding:8px 10px;font-size:12px}
-.toolsSubTitle{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--dim);margin:10px 2px 5px}
-.game .featBox,.game .taskRow,.game .qrBox,.game .toolsTabs,.game .toolsTile{border-radius:10px 3px}
-.game .toolsTab{border-radius:7px 2px}
+
+.toolsTile svg{
+ flex:none;
+ width:19px;
+ height:19px;
+ color:var(--accent);
+ transition:transform .22s var(--ease)
+}
+
+.toolsTile span{
+ min-width:0;
+ white-space:normal;
+ overflow-wrap:anywhere
+}
+
+.toolsTile:not(:disabled):hover{
+ background-color:var(--design-soft,#ffffff08);
+ border-color:var(--design-border,var(--accent));
+ color:#fff;
+ transform:translateY(-2px);
+ box-shadow:0 5px 13px #00000015
+}
+
+.toolsTile:not(:disabled):hover svg{
+ transform:scale(1.09)
+}
+
+.toolsTile:not(:disabled):active{
+ transform:scale(.97)
+}
+
+.toolsTile.full{
+ grid-column:1/-1
+}
+
+.toolsTile.active,
+.toolsTile[aria-pressed=true]{
+ background:var(--sel);
+ border-color:var(--design-border,var(--accent));
+ color:var(--accent)
+}
+
+.toolsTile:disabled{
+ opacity:.45;
+ cursor:not-allowed
+}
+
+/* Быстрые действия */
+
+.toolsQuickRow{
+ display:flex;
+ align-items:stretch;
+ flex-wrap:wrap;
+ gap:7px
+}
+
+.toolsQuickRow .secondary,
+.toolsQuickRow .primary{
+ flex:1 1 100px;
+ min-width:0;
+ min-height:37px;
+ height:auto;
+ margin-top:0;
+ padding:8px 10px;
+ border-radius:11px;
+ font-size:12px;
+ font-weight:600;
+ white-space:normal;
+ line-height:1.35
+}
+
+.toolsQuickRow .secondary{
+ background:#ffffff07;
+ border:1px solid var(--line)
+}
+
+.toolsQuickRow .secondary:not(:disabled):hover{
+ background:var(--sel);
+ border-color:var(--design-border,var(--accent));
+ color:#fff
+}
+
+.toolsSubTitle{
+ display:flex;
+ align-items:center;
+ gap:10px;
+ margin:15px 2px 8px;
+ font-size:11px;
+ font-weight:700;
+ letter-spacing:.06em;
+ text-transform:uppercase;
+ color:var(--dim)
+}
+
+.toolsSubTitle::after{
+ content:"";
+ flex:1;
+ height:1px;
+ background:linear-gradient(90deg,var(--line),transparent)
+}
+
+/* Фокус */
+
+.toolsTab:focus-visible,
+.toolsTile:focus-visible,
+.toolsQuickRow button:focus-visible{
+ outline:2px solid var(--accent);
+ outline-offset:2px
+}
+
+/* Game */
+
+.game .featBox,
+.game .taskRow,
+.game .qrBox,
+.game .toolsTabs,
+.game .toolsTile{
+ border-radius:12px 4px
+}
+
+.game .toolsTab,
+.game .eqRow b,
+.game .permRow select{
+ border-radius:8px 3px
+}
+
+.game .toolsTile:not(:disabled):hover{
+ border-color:var(--edge,var(--design-border));
+ box-shadow:
+  inset 0 0 10px var(--design-soft),
+  0 0 11px var(--design-glow)
+}
+
+.game .toolsTab.on{
+ box-shadow:
+  inset 0 -2px 0 var(--accent),
+  inset 0 0 0 1px var(--design-border)
+}
+
+/* Пользовательские формы */
+
+.customForm .toolsTile,
+.customForm .toolsTab,
+.customForm .toolsQuickRow button{
+ border-radius:var(--button-radius,11px);
+ corner-shape:var(--button-corner,round)
+}
+
+/* Компактный интерфейс */
+
+@media(max-width:850px){
+ .toolsTabs{
+  gap:3px;
+  padding:3px
+ }
+
+ .toolsTab{
+  padding-inline:3px;
+  font-size:11px
+ }
+
+ .toolsGrid{gap:6px}
+
+ .toolsTile{
+  padding:9px;
+  gap:8px;
+  font-size:11.5px
+ }
+
+ .toolsTile svg{
+  width:17px;
+  height:17px
+ }
+
+ .featBox{padding:11px}
+
+ .permRow{
+  gap:8px;
+  font-size:12px
+ }
+
+ .permRow select{width:120px}
+}
+
+@media(max-width:600px){
+ .toolsTabs{
+  grid-template-columns:repeat(2,minmax(0,1fr))
+ }
+
+ .toolsTab{min-height:30px}
+
+ .qrSvg{width:min(100%,190px)}
+}
+
+@media(max-height:540px){
+ .toolsTile{
+  min-height:42px;
+  padding-block:8px
+ }
+
+ .toolsSubTitle{margin-top:10px}
+
+ .featBox{
+  gap:8px;
+  padding:10px
+ }
+
+ .qrSvg{width:min(100%,175px)}
+}
+
+/* Отключение движения */
+
+@media(prefers-reduced-motion:reduce){
+ .toolsTile,
+ .toolsTile svg,
+ .toolsTab,
+ .taskRow,
+ #tabs .tab[data-group]::after,
+ .eqRow input[type=range]::-webkit-slider-thumb{
+  transition:none
+ }
+
+ .toolsTile:not(:disabled):hover,
+ .toolsTile:not(:disabled):hover svg{
+  transform:none
+ }
+}

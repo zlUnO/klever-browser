@@ -1,7 +1,9 @@
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
+using System.Text;
 using System.Text.Json;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using Timer = System.Windows.Forms.Timer;
 
 namespace Klever;
@@ -10,53 +12,92 @@ sealed partial class Browser : Form
 {
     readonly WebView2 shell = new();
     readonly List<Tab> tabs = [];
-    readonly Stack<string> closed = new();
-    readonly Timer sleeper = new() { Interval = 15000 }, writer = new() { Interval = 650 };
+    readonly Stack<string> closed = [];
+
+    readonly Timer sleeper = new() { Interval = 15000 };
+    readonly Timer writer = new() { Interval = 650 };
     readonly Timer titleTimer = new() { Interval = 100 };
+
     readonly Prefs prefs;
     readonly string file, profile;
     readonly bool test;
-    Task pendingSave = Task.CompletedTask;
-    bool importing;
+
+    readonly HashSet<string> openShellOverlays =
+        new(StringComparer.OrdinalIgnoreCase);
+
     const string Home = "https://ui.klever.invalid/";
+
     CoreWebView2Environment engine = null!;
     Tab selected = null!;
+
+    Task pendingSave = Task.CompletedTask;
+
     int next, top = 92, left = 56, right;
-    bool ready, exiting, full;
-    FormWindowState previous;
-    Rectangle beforeFull;
-    FormWindowState lastVisible = FormWindowState.Normal;
-    string Wallpaper => Path.Combine(profile, "wallpaper.jpg");
-    [DllImport("dwmapi.dll")]
-    static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
-    [DllImport("dwmapi.dll")]
-    static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out int value, int size);
     int cornerMode;
+
+    bool ready, exiting, full, importing, placing;
+    bool starting, sleeping, clearingData, placeQueued;
+
+    FormWindowState previous;
+    FormWindowState lastVisible = FormWindowState.Normal;
+
+    Rectangle beforeFull;
+
+    string Wallpaper => Path.Combine(profile, "wallpaper.jpg");
+
+    [DllImport("dwmapi.dll")]
+    static extern int DwmSetWindowAttribute(
+        IntPtr hwnd, int attribute, ref int value, int size);
+
+    [DllImport("dwmapi.dll")]
+    static extern int DwmGetWindowAttribute(
+        IntPtr hwnd, int attribute, out int value, int size);
 
     void UpdateFrame()
     {
+        if (!IsHandleCreated || IsDisposed) return;
+
         int mode = !full && WindowState == FormWindowState.Normal ? 2 : 1;
-        if (cornerMode == mode || !IsHandleCreated) return;
+
+        if (cornerMode == mode) return;
+
         cornerMode = mode;
+
         if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
             DwmSetWindowAttribute(Handle, 33, ref mode, sizeof(int));
+
         Send(new { maximized = mode == 1 });
     }
 
     public void ShowExisting()
     {
-        if (WindowState == FormWindowState.Minimized) WindowState = lastVisible;
+        if (exiting || IsDisposed) return;
+
+        if (WindowState == FormWindowState.Minimized)
+            WindowState = lastVisible;
+
+        if (!Visible) Show();
+
         Activate();
     }
 
-    public Browser(string folder, bool smoke, bool incognito = false, bool secondaryWindow = false)
+    public Browser(
+        string folder,
+        bool smoke,
+        bool incognito = false,
+        bool secondaryWindow = false)
     {
         test = smoke;
         incognitoMode = incognito;
         this.secondaryWindow = secondaryWindow;
+
         profile = folder;
         file = Path.Combine(profile, "browser.json");
+
+        Directory.CreateDirectory(profile);
+
         prefs = incognito ? new Prefs() : Prefs.Load(file);
+
         InitDownloads();
         InitVpn();
         InitFeatures();
@@ -65,394 +106,1311 @@ sealed partial class Browser : Form
         InitV27();
         InitStudio();
         InitV30();
+
         Text = "Клевер";
-        using (var icoStream = Program.Resource("clover.ico")) Icon = new Icon(icoStream);
+
+        using (var stream = Program.Resource("clover.ico"))
+        using (var icon = new Icon(stream))
+            Icon = (Icon)icon.Clone();
+
         FormBorderStyle = FormBorderStyle.None;
         BackColor = Color.FromArgb(14, 23, 30);
         StartPosition = FormStartPosition.CenterScreen;
-        var area = Screen.PrimaryScreen!.WorkingArea;
+
+        var area = Screen.PrimaryScreen?.WorkingArea
+            ?? SystemInformation.WorkingArea;
+
         MaximizedBounds = new Rectangle(Point.Empty, area.Size);
         MinimumSize = new Size(720, 470);
-        Size = new Size(Math.Min(area.Width, prefs.width > 0 ? prefs.width : 1360),
-            Math.Min(area.Height, prefs.height > 0 ? prefs.height : 854));
+
+        Size = new Size(
+            Math.Min(area.Width, prefs.width > 0 ? prefs.width : 1360),
+            Math.Min(area.Height, prefs.height > 0 ? prefs.height : 854)
+        );
+
         shell.DefaultBackgroundColor = BackColor;
+        shell.AllowExternalDrop = false;
+
         Controls.Add(shell);
+
         InitStartupCheck();
         ShowGreeting(false);
+
         Resize += (_, _) => Place();
-        DpiChanged += (_, _) => Place();
-        Shown += async (_, _) => await Start();
-        writer.Tick += (_, _) => Save();
-        titleTimer.Tick += (_, _) => { titleTimer.Stop(); Sync(); };
-        sleeper.Tick += async (_, _) => await SleepTabs();
-        FormClosing += (_, e) => {
-            if (!test && (tabs.Any(t => t.Audio) || downloads.Count > 0) &&
-                MessageBox.Show(this, downloads.Count > 0 ? "Есть незавершённые загрузки. Прервать их и выйти?" : "Вкладка воспроизводит звук. Выйти из браузера?", "Клевер",
-                    MessageBoxButtons.YesNo) != DialogResult.Yes) { e.Cancel = true; return; }
-            exiting = true;
-            sleeper.Stop();
-            if (ready && !incognitoMode && !secondaryWindow) Save();
-            ShutdownVpn();
-            ShutdownFeatures();
-            ShutdownVault();
-            ShutdownUpdater();
-            ShutdownWebPanels();
-            DisposeParkedDownloadHosts();
-            StopAgentServer();
+
+        DpiChanged += (_, _) =>
+        {
+            cornerMode = 0;
+            QueueBrowserPlace();
         };
-        FormClosed += (_, _) => { sleeper.Dispose(); writer.Dispose(); titleTimer.Dispose(); downloadTimer.Dispose(); };
+
+        Shown += async (_, _) => await Start();
+
+        writer.Tick += (_, _) => Save();
+
+        titleTimer.Tick += (_, _) =>
+        {
+            titleTimer.Stop();
+
+            if (!exiting && ready)
+                Sync();
+        };
+
+        sleeper.Tick += async (_, _) =>
+        {
+            if (sleeping || exiting || !ready) return;
+
+            sleeping = true;
+
+            try
+            {
+                await SleepTabs();
+            }
+            catch (Exception ex) when (
+                ex is COMException or InvalidOperationException
+                or OperationCanceledException)
+            {
+                StartupLog("SleepTabs: " + ex.Message);
+            }
+            finally
+            {
+                sleeping = false;
+            }
+        };
+
+        FormClosing += BrowserClosing;
+
+        FormClosed += (_, _) =>
+        {
+            sleeper.Dispose();
+            writer.Dispose();
+            titleTimer.Dispose();
+            downloadTimer.Dispose();
+        };
     }
 
-    static readonly (byte[] head, byte[] css, byte[] mid, byte[] js, byte[] tail) shellBundle = BuildShellBundle();
+    void BrowserClosing(object? sender, FormClosingEventArgs e)
+    {
+        if (exiting) return;
+
+        bool userClosing = e.CloseReason == CloseReason.UserClosing;
+        bool downloading = downloads.Count > 0;
+        bool playing = tabs.Any(t => t.Audio);
+
+        if (!test && userClosing && (downloading || playing))
+        {
+            string message = downloading
+                ? "Есть незавершённые загрузки. Прервать их и выйти?"
+                : "Вкладка воспроизводит звук. Выйти из браузера?";
+
+            if (MessageBox.Show(
+                this, message, "Клевер",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question,
+                MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            {
+                e.Cancel = true;
+                return;
+            }
+        }
+
+        exiting = true;
+
+        sleeper.Stop();
+        writer.Stop();
+        titleTimer.Stop();
+
+        if (ready && !incognitoMode && !secondaryWindow)
+            Save();
+
+        void StopModule(Action stop)
+        {
+            try { stop(); }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(ex);
+            }
+        }
+
+        StopModule(ShutdownVpn);
+        StopModule(ShutdownFeatures);
+        StopModule(ShutdownVault);
+        StopModule(ShutdownUpdater);
+        StopModule(ShutdownWebPanels);
+        StopModule(DisposeParkedDownloadHosts);
+        StopModule(StopAgentServer);
+    }
+
+    // Сборка интерфейса из встроенных ресурсов.
+
+    static readonly Lazy<(
+        byte[] head,
+        byte[] css,
+        byte[] mid,
+        byte[] js,
+        byte[] tail)> shellBundle = new(BuildShellBundle);
+
     static (byte[], byte[], byte[], byte[], byte[]) BuildShellBundle()
     {
-        var template = Program.Read("index.html");
-        const string style = "/* klever-styles */", script = "<!-- klever-code -->";
-        int head = template.IndexOf(style, StringComparison.Ordinal), body = template.IndexOf(script, StringComparison.Ordinal);
-        using var cssMs = new MemoryStream(128 * 1024);
-        foreach (string name in new[] { "ui", "style", "chrome", "sites", "design", "widgets", "extensions", "vpn", "features", "v10", "polish2026", "vault", "tgweb", "v27", "v30", "v31" })
+        string template = Program.Read("index.html");
+
+        const string styleMarker = "/* klever-styles */";
+        const string scriptMarker = "<!-- klever-code -->";
+
+        int head = template.IndexOf(styleMarker, StringComparison.Ordinal);
+        int body = template.IndexOf(scriptMarker, StringComparison.Ordinal);
+
+        if (head < 0 || body < head + styleMarker.Length)
+            throw new InvalidDataException(
+                "В index.html отсутствуют маркеры подключения интерфейса.");
+
+        string[] styles =
+        [
+            "ui", "style", "chrome", "sites", "design", "widgets",
+            "extensions", "vpn", "features", "v10", "polish2026",
+            "vault", "tgweb", "v27", "v30", "v31"
+        ];
+
+        string[] scripts =
+        [
+            "ui", "chrome", "sites", "design", "widgets",
+            "extensions", "vpn", "features", "v10", "style",
+            "polish2026", "vault", "v27", "v30", "v31"
+        ];
+
+        using var css = new MemoryStream(256 * 1024);
+        using var js = new MemoryStream(512 * 1024);
+
+        foreach (string name in styles)
         {
             using var part = Program.Resource(name + ".css");
-            part.CopyTo(cssMs);
-            cssMs.WriteByte(10);
+
+            part.CopyTo(css);
+            css.WriteByte(10);
         }
-        using var jsMs = new MemoryStream(256 * 1024);
-        foreach (string name in new[] { "ui", "chrome", "sites", "design", "widgets", "extensions", "vpn", "features", "v10", "style", "polish2026", "vault", "v27", "v30", "v31" })
+
+        foreach (string name in scripts)
         {
             using var part = Program.Resource(name + ".js");
-            part.CopyTo(jsMs);
-            jsMs.Write("\n;\n"u8);
+
+            part.CopyTo(js);
+            js.Write("\n;\n"u8);
         }
+
+        // Геометрия заголовка веб-панели приходит из нативного Place().
+        js.Write(Encoding.UTF8.GetBytes("""
+        (() => {
+          const bridge = window.chrome?.webview;
+          if (!bridge) return;
+
+          let last = null;
+          let frame = 0;
+
+          function apply() {
+            frame = 0;
+            if (!last) return;
+
+            const h = document.getElementById("wpHeader");
+            const r = document.getElementById("wpResize");
+
+            if (!h || !r) return;
+
+            const [x,y,w,height] = last;
+
+            h.style.left = x + "px";
+            h.style.top = y + "px";
+            h.style.height = height + "px";
+            r.style.top = y + "px";
+
+            if (!r.classList.contains("dragging")) {
+              h.style.width = w + "px";
+              r.style.left = (x + w - 3) + "px";
+            }
+          }
+
+          bridge.addEventListener("message", e => {
+            const data = e.data;
+
+            if (Array.isArray(data?.webPanelBounds) &&
+                data.webPanelBounds.length === 4 &&
+                data.webPanelBounds.every(Number.isFinite)) {
+              last = data.webPanelBounds;
+            } else if (!data?.sidebar &&
+                       !("activeWebPanelId" in (data || {}))) {
+              return;
+            }
+
+            if (!frame) frame = requestAnimationFrame(apply);
+          });
+        })();
+        """));
+
         return (
-            System.Text.Encoding.UTF8.GetBytes(template[..head]),
-            cssMs.ToArray(),
-            System.Text.Encoding.UTF8.GetBytes(template[(head + style.Length)..body]),
-            jsMs.ToArray(),
-            System.Text.Encoding.UTF8.GetBytes(template[(body + script.Length)..])
+            Encoding.UTF8.GetBytes(template[..head]),
+            css.ToArray(),
+            Encoding.UTF8.GetBytes(
+                template[(head + styleMarker.Length)..body]),
+            js.ToArray(),
+            Encoding.UTF8.GetBytes(
+                template[(body + scriptMarker.Length)..])
         );
     }
-    // Only the embedded script bundle gets this document's nonce. Preferences arrive later via IPC.
+
     static MemoryStream ShellDocument(string nonce)
     {
-        var b = shellBundle;
-        var page = new MemoryStream(b.head.Length + b.css.Length + b.mid.Length + b.js.Length + b.tail.Length + 64);
+        var b = shellBundle.Value;
+
+        var page = new MemoryStream(
+            b.head.Length + b.css.Length + b.mid.Length +
+            b.js.Length + b.tail.Length + 128
+        );
+
         page.Write(b.head);
         page.Write(b.css);
         page.Write(b.mid);
-        page.Write(System.Text.Encoding.UTF8.GetBytes($"<script nonce=\"{nonce}\">"));
+
+        page.Write(Encoding.UTF8.GetBytes(
+            $"<script nonce=\"{nonce}\">"));
+
         page.Write(b.js);
         page.Write("</script>"u8);
         page.Write(b.tail);
+
         page.Position = 0;
+
         return page;
     }
 
+    // Запуск WebView2.
+
     async Task Start()
     {
+        if (starting || exiting) return;
+
+        starting = true;
+
         try
         {
-            if(checkingStartup)_=CheckStartup();
+            if (checkingStartup)
+                _ = CheckStartup();
+
             Place();
-            if (prefs.maximized || Width == Screen.FromControl(this).WorkingArea.Width) Maximize();
-            var envOptions = new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled=true, AdditionalBrowserArguments = BuildVpnBrowserArgs() + BuildDohArgs() + BuildVideoBrowserArgs() + (prefs.webrtcProtect ? " --force-webrtc-ip-handling-policy=disable_non_proxied_udp" : "") };
-            engine = await CoreWebView2Environment.CreateAsync(null, Path.Combine(profile, "WebView"), envOptions);
-            if (exiting) return;
+
+            if (WindowState != FormWindowState.Maximized &&
+                (prefs.maximized ||
+                 Width == Screen.FromControl(this).WorkingArea.Width))
+            {
+                Maximize();
+            }
+
+            string arguments = string.Join(" ",
+                new[]
+                {
+                    BuildVpnBrowserArgs(),
+                    BuildDohArgs(),
+                    BuildVideoBrowserArgs(),
+                    prefs.webrtcProtect
+                        ? "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"
+                        : ""
+                }
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .Select(s => s!.Trim()));
+
+            var options = new CoreWebView2EnvironmentOptions
+            {
+                AreBrowserExtensionsEnabled = true,
+                AdditionalBrowserArguments = arguments
+            };
+
+            engine = await CoreWebView2Environment.CreateAsync(
+                null,
+                Path.Combine(profile, "WebView"),
+                options
+            );
+
+            if (exiting || IsDisposed) return;
+
             await shell.EnsureCoreWebView2Async(engine);
-            if (exiting) return;
+
+            if (exiting || IsDisposed || shell.IsDisposed) return;
+
             var ui = shell.CoreWebView2;
+
             WatchStartup(ui);
-            ui.Settings.AreDevToolsEnabled = ui.Settings.AreDefaultContextMenusEnabled =
-                ui.Settings.IsZoomControlEnabled = ui.Settings.IsPinchZoomEnabled =
-                ui.Settings.AreBrowserAcceleratorKeysEnabled = false;
-            ui.Settings.IsNonClientRegionSupportEnabled = true;
-            shell.AllowExternalDrop = false;
+
+            var settings = ui.Settings;
+
+            settings.AreDevToolsEnabled = false;
+            settings.AreDefaultContextMenusEnabled = false;
+            settings.AreBrowserAcceleratorKeysEnabled = false;
+            settings.AreHostObjectsAllowed = false;
+            settings.IsZoomControlEnabled = false;
+            settings.IsPinchZoomEnabled = false;
+            settings.IsStatusBarEnabled = false;
+            settings.IsNonClientRegionSupportEnabled = true;
+
             BindKeys(shell);
-            ui.AddWebResourceRequestedFilter(Home + "*", CoreWebView2WebResourceContext.All);
-            ui.WebResourceRequested += (_, e) => {
-                string name = e.Request.Uri[Home.Length..];
-                if(name.Length==0){
-                    StartupLog("shell resource page");
-                    string nonce=Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(18));
-                    e.Response=engine.CreateWebResourceResponse(ShellDocument(nonce),200,"OK",
-                        "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\n"+
-                        $"Content-Security-Policy: default-src 'none'; script-src 'nonce-{nonce}'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'");
-                    return;
-                }
-                if (name.StartsWith("wallpaper?", StringComparison.Ordinal) && File.Exists(Wallpaper))
-                {
-                    e.Response = engine.CreateWebResourceResponse(new FileStream(Wallpaper, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete),
-                        200, "OK", "Content-Type: image/jpeg\r\nCache-Control: no-store");
-                    return;
-                }
-                if (name.StartsWith("wallpaper-video?", StringComparison.Ordinal) && prefs.liveWallpaperPath.Length > 0 && File.Exists(prefs.liveWallpaperPath))
-                {
-                    string mime = prefs.liveWallpaperPath.EndsWith(".webm", StringComparison.OrdinalIgnoreCase) ? "video/webm" : "video/mp4";
-                    e.Response = engine.CreateWebResourceResponse(new FileStream(prefs.liveWallpaperPath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete),
-                        200, "OK", $"Content-Type: {mime}\r\nCache-Control: no-store");
-                    return;
-                }
-                var (resource, type) = name switch {
-                    "Manrope.ttf" => (name, "font/ttf"),
-                    _ when name.EndsWith(".jpg", StringComparison.Ordinal) &&
-                        typeof(Program).Assembly.GetManifestResourceInfo(name) != null => (name, "image/jpeg"),
-                    _ => ("", "")
-                };
-                e.Response = resource.Length == 0 ? engine.CreateWebResourceResponse(null, 404, "Missing", "") :
-                    engine.CreateWebResourceResponse(Program.Resource(resource), 200, "OK",
-                    "Content-Type: " + type + "\r\nCache-Control: " + "private, max-age=3600");
+
+            ui.AddWebResourceRequestedFilter(
+                Home + "*",
+                CoreWebView2WebResourceContext.All
+            );
+
+            ui.WebResourceRequested += ShellResourceRequested;
+
+            ui.NavigationStarting += (_, e) =>
+            {
+                if (!string.Equals(e.Uri, Home, StringComparison.Ordinal))
+                    e.Cancel = true;
             };
-            ui.NavigationStarting += (_, e) => { if(e.Uri != Home)e.Cancel = true; };
+
             ui.NewWindowRequested += (_, e) => e.Handled = true;
-            ui.WebMessageReceived += (_, e) => {
-                if (e.Source != Home || exiting) return;
-                try { Receive(JsonSerializer.Deserialize<JsonElement>(e.WebMessageAsJson)); }
-                catch (Exception ex) { Notify(ex.Message); }
+
+            ui.WebMessageReceived += (_, e) =>
+            {
+                if (exiting ||
+                    !string.Equals(e.Source, Home, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                try
+                {
+                    using var document = JsonDocument.Parse(
+                        e.WebMessageAsJson
+                    );
+
+                    Receive(document.RootElement);
+                }
+                catch (Exception ex) when (
+                    ex is JsonException or InvalidOperationException
+                    or ArgumentException or FormatException
+                    or OverflowException or COMException
+                    or IOException or UnauthorizedAccessException)
+                {
+                    StartupLog("Shell message: " + ex.Message);
+
+                    if (!exiting)
+                        Notify("Не удалось выполнить действие.");
+                }
             };
+
+            _ = shellBundle.Value;
+
             LoadShell();
         }
         catch (WebView2RuntimeNotFoundException) when (!test && !exiting)
         {
-            const string download = "https://go.microsoft.com/fwlink/p/?LinkId=2124703";
-            if (MessageBox.Show(this, "Для открытия сайтов нужен Microsoft Edge WebView2 Runtime.\n\n" +
-                "Скачать установщик с сайта Microsoft через системный браузер? " +
-                "После установки снова откройте Клевер.", "Клевер · Первый запуск",
-                MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+            const string download =
+                "https://go.microsoft.com/fwlink/p/?LinkId=2124703";
+
+            if (MessageBox.Show(
+                this,
+                "Для работы Клевера необходим Microsoft Edge WebView2 Runtime.\n\n" +
+                "Скачать установщик с официального сайта Microsoft?",
+                "Клевер · Первый запуск",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Information) == DialogResult.Yes)
             {
-                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(download) { UseShellExecute = true })?.Dispose(); }
-                catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+                try
                 {
-                    MessageBox.Show(this, "Откройте ссылку в браузере и установите WebView2 Runtime.\n" + download, Text);
+                    System.Diagnostics.Process.Start(
+                        new System.Diagnostics.ProcessStartInfo(download)
+                        {
+                            UseShellExecute = true
+                        })?.Dispose();
+                }
+                catch (Exception ex) when (
+                    ex is System.ComponentModel.Win32Exception
+                    or InvalidOperationException)
+                {
+                    MessageBox.Show(
+                        this,
+                        "Установите WebView2 Runtime:\n" + download,
+                        Text
+                    );
                 }
             }
+
             Close();
         }
         catch (Exception ex) when (!exiting)
         {
-            if (test) { Environment.ExitCode = 1; File.WriteAllText("smoke.log", ex.ToString()); }
-            else MessageBox.Show(this, "Не удалось запустить WebView2.\n" + ex.Message, Text);
+            if (test)
+            {
+                Environment.ExitCode = 1;
+
+                try { File.WriteAllText("smoke.log", ex.ToString()); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+            else
+            {
+                MessageBox.Show(
+                    this,
+                    "Не удалось запустить Клевер.\n\n" + ex.Message,
+                    Text,
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error
+                );
+            }
+
             Close();
         }
         catch (Exception) when (exiting) { }
     }
 
-    void Receive(JsonElement msg)
+    void ShellResourceRequested(
+        object? sender,
+        CoreWebView2WebResourceRequestedEventArgs e)
     {
-        string action = msg.GetProperty("cmd").GetString()!;
-        msg.TryGetProperty("arg", out var arg);
-        if (action == "ready")
-        {
-            StartupLog("ready");
-            if (!ready)
-            {
-                if (prefs.On("restore", true) || vpn.restoreOnce)
-                {
-                    if (prefs.sessionItems.Count > 0)
-                    {
-                        foreach (var item in prefs.sessionItems)
-                            tabs.Add(new(++next) { Url = Web(item.url) ? item.url : "", Title = item.title ?? "", Pinned = item.pinned, Group = item.group ?? "", StackId = item.stackId ?? "" });
-                    }
-                    else
-                    {
-                        foreach (string url in prefs.session)
-                            tabs.Add(new(++next) { Url = Web(url) ? url : "" });
-                    }
-                    if (vpn.restoreOnce) { vpn.restoreOnce = false; vpn.Save(VpnFile); }
-                }
-                StartupLog($"restoring {tabs.Count} tabs (restore={prefs.On("restore", true)}, sessionItems={prefs.sessionItems.Count}, session={prefs.session.Count}, active={prefs.active})");
-                if (tabs.Count == 0) tabs.Add(new(++next));
-                ready = true;
-                if(cover is {} greeting)_=WaitForPaint(greeting);
-                sleeper.Start();
-                StartFilterWhenReady();
-            }
-            Send(new { init = true, prefs.options, prefs.history, wallpaper = File.Exists(Wallpaper), liveWallpaper = prefs.liveWallpaperPath.Length > 0 && File.Exists(prefs.liveWallpaperPath), liveWallpaperExt = Path.GetExtension(prefs.liveWallpaperPath), incognito = incognitoMode, maximized = cornerMode == 1 });
-            if (Program.StartupVpnOn) { vpn.enabled = true; vpn.Save(VpnFile); ApplyVpnRuntimeState(); }
-            else if (Program.StartupVpnOff) { vpn.enabled = false; vpn.Save(VpnFile); ApplyVpnRuntimeState(); }
-            if (Program.StartupUrl.Length > 0 && Web(Program.StartupUrl)) NewTab(Program.StartupUrl);
-            // Instantiate WebView2 ONLY for the active tab immediately; background tabs stay lazy until clicked.
-            SelectTab(selected ?? tabs[Math.Clamp(prefs.active, 0, tabs.Count - 1)]);
-            StartupLog("active tab selected");
-            // Defer secondary panel state broadcasts until after the active frame paints.
-            BeginInvoke(() => {
-                if (exiting) return;
-                PublishDownloads();
-                ShieldState();
-                PublishVpn();
-                PublishPrivacyState();
-                PublishV10State();
-                PublishFingerprintState();
-                _ = PublishExtensions();
-                PublishVaultState();
-                InitAgentControl();
-            });
-            if (test && !checkingStartup) _ = Environment.GetCommandLineArgs().Contains("--frames") ? FrameTest() :
-                Environment.GetCommandLineArgs().Contains("--bench") ? Benchmark() : Smoke();
+        string url = e.Request.Uri;
+
+        if (!url.StartsWith(Home, StringComparison.Ordinal))
             return;
-        }
-        if (!ready) return;
-        var page = selected.View?.CoreWebView2;
-        switch (action)
+
+        string name = url[Home.Length..];
+
+        try
         {
-            case "about":
-                Send(new {
-                    about = typeof(Program).Assembly.GetName().Version!.ToString(3),
-                    runtime = engine.BrowserVersionString,
-                    notices = new Dictionary<string, string> {
-                        ["Правила блокировки"] = Program.Read("NOTICE.md"),
-                        ["Manrope"] = Program.Read("OFL.txt"),
-                        ["Microsoft WebView2 SDK"] = Program.Read("WebView2-LICENSE.txt") + "\n" + Program.Read("WebView2-NOTICE.txt"),
-                        [".NET и Windows Desktop"] = Program.Read("Dotnet-LICENSE.txt") + "\n" + Program.Read("Desktop-LICENSE.txt"),
-                        ["Компоненты .NET"] = Program.Read("Dotnet-NOTICES.txt")
-                    }
-                });
-                break;
-            case "welcome": ShowGreeting(true);break;
-            case "painted": StartupLog("page painted");cover?.Ready();break;
-            case "shield":if(startupFilter.Task.IsCompleted)_ = ConfigureShield(arg.Clone());break;
-            case "extensions":_ = HandleExtensions(arg.Clone());break;
-            case "vault":HandleVault(arg.Clone());break;
-            case "updater":HandleUpdater(arg.Clone());break;
-            case "v27":HandleV27(arg.Clone());break;
-            case "ai":HandleAi(arg.Clone());break;
-            case "v30":HandleV30(arg.Clone());break;
-            case "studio":HandleStudio(arg.Clone());break;
-            case "translate":HandleTranslate(arg.Clone());break;
-            case "smartSearch":HandleSmartSearch(arg.Clone());break;
-            case "darkMode":HandleDarkMode(arg.Clone());break;
-            case "videoPerf":HandleVideoPerf(arg.Clone());break;
-            case "shell-overlay": { string id = arg.TryGetProperty("id", out var oid) ? oid.GetString() ?? "" : ""; bool op = arg.TryGetProperty("open", out var oop) && oop.ValueKind == JsonValueKind.True; SetShellOverlay(id, op); break; }
-            case "importCookies":BeginInvoke(PromptCookieImport);break;
-            case "historyImport":BeginInvoke(()=>HandleHistoryImport(arg.Clone()));break;
-            case "privacy":HandlePrivacy(arg.Clone());break;
-            case "features":HandleFeatures(arg.Clone());break;
-            case "bookmarksIo":BeginInvoke(()=>HandleBookmarksIo(arg.Clone()));break;
-            case "v10":HandleV10(arg.Clone());break;
-            case "fingerprint":BeginInvoke(()=>HandleFingerprint(arg.Clone()));break;
-            case "pinTab":
-                if (Find(arg) is Tab pt) { pt.Pinned = !pt.Pinned; Sync(); Dirty(); }
-                break;
-            case "groupTab":
-                if (arg.TryGetProperty("id", out var gid) && Find(gid) is Tab gt)
+            if (name.Length == 0)
+            {
+                StartupLog("shell resource page");
+
+                string nonce = Convert.ToBase64String(
+                    RandomNumberGenerator.GetBytes(18)
+                );
+
+                string headers =
+                    "Content-Type: text/html; charset=utf-8\r\n" +
+                    "Cache-Control: no-store\r\n" +
+                    "X-Content-Type-Options: nosniff\r\n" +
+                    "Referrer-Policy: no-referrer\r\n" +
+                    "Content-Security-Policy: " +
+                    "default-src 'none'; " +
+                    $"script-src 'nonce-{nonce}'; " +
+                    "style-src 'unsafe-inline'; " +
+                    "font-src 'self'; " +
+                    "img-src 'self' data: blob: https:; " +
+                    "media-src 'self'; " +
+                    "object-src 'none'; " +
+                    "base-uri 'none'; " +
+                    "form-action 'none'; " +
+                    "frame-ancestors 'none'";
+
+                e.Response = engine.CreateWebResourceResponse(
+                    ShellDocument(nonce), 200, "OK", headers
+                );
+
+                return;
+            }
+
+            if (name.StartsWith("wallpaper?", StringComparison.Ordinal) &&
+                File.Exists(Wallpaper))
+            {
+                e.Response = BrowserFileResponse(
+                    Wallpaper, "image/jpeg"
+                );
+
+                return;
+            }
+
+            if (name.StartsWith("wallpaper-video?", StringComparison.Ordinal) &&
+                !string.IsNullOrWhiteSpace(prefs.liveWallpaperPath) &&
+                File.Exists(prefs.liveWallpaperPath))
+            {
+                string mime = Path.GetExtension(prefs.liveWallpaperPath)
+                    .ToLowerInvariant() switch
                 {
-                    gt.Group = arg.TryGetProperty("group", out var gv) ? gv.GetString() ?? "" : "";
-                    Sync(); Dirty();
-                }
-                break;
-            case "vpn":_ = HandleVpn(arg.Clone());break;
-            case "find":_ = FindInPage(arg.Clone());break;
-            case "marked" when test:
-                if (arg.GetInt32() == selected.Id) tabRendered?.TrySetResult(selected.Id);
-                break;
-            case "layout":
-                left = arg[0].GetInt32(); top = arg[1].GetInt32(); right = arg[2].GetInt32();
-                if(!placing)Place(); break;
-            case "options":
-                int oldSleep = prefs.Number("sleep", 5);
-                prefs.options = arg.Clone(); Dirty();
-                if (oldSleep > 0 && prefs.Number("sleep", 5) <= 0)
+                    ".webm" => "video/webm",
+                    ".mp4" => "video/mp4",
+                    ".m4v" => "video/mp4",
+                    _ => ""
+                };
+
+                if (mime.Length > 0)
                 {
-                    foreach (var item in tabs.Where(v => v.Asleep))
-                    {
-                        item.View?.CoreWebView2?.Resume();
-                        item.Asleep = false;
-                    }
-                    Sync();
+                    e.Response = BrowserFileResponse(
+                        prefs.liveWallpaperPath, mime
+                    );
+
+                    return;
                 }
-                break;
-            case "clearHistory":
-                prefs.history.Clear(); Dirty(); Send(new { prefs.history }); break;
-            case "forget":
-                prefs.history.RemoveAll(v => v.url == arg.GetString());
-                Dirty(); Send(new { prefs.history }); break;
-            case "transfer": HandleDownload(arg); break;
-            case "clearData": _ = ClearData(); break;
-            case "pickWallpaper": BeginInvoke(PickWallpaper); break;
-            case "resetWallpaper":
-                File.Delete(Wallpaper);
-                Send(new { wallpaper = false }); break;
-            case "new": NewTab(); break;
-            case "open": { string openUrl = arg.GetString()!; if (!TryHandleKleverProtocol(openUrl)) Navigate(selected, openUrl); break; }
-            case "newUrl": if (Web(arg.GetString())) NewTab(arg.GetString()!); break;
-            case "select": if (Find(arg) is Tab t) SelectTab(t); break;
-            case "keep":
-                selected.Keep = !selected.Keep;
-                Sync(); break;
-            case "close": if (Find(arg) is Tab c) CloseTab(c); break;
-            case "mute":
-                if (Find(arg)?.View?.CoreWebView2 is { } audio) { audio.IsMuted = !audio.IsMuted; Sync(); }
-                break;
-            case "move":
-                if (Find(arg[0]) is Tab src && Find(arg[1]) is Tab dst)
-                {
-                    int index = tabs.IndexOf(dst);
-                    tabs.Remove(src); tabs.Insert(index, src); Sync(); Dirty();
-                }
-                break;
-            case "restore": Reopen(); break;
-            case "back": if (page?.CanGoBack == true) page.GoBack(); break;
-            case "forward": if (page?.CanGoForward == true) page.GoForward(); break;
-            case "reload": if (selected.Busy) page?.Stop(); else page?.Reload(); break;
-            case "archive":
-                var owner = page ?? shell.CoreWebView2;
-                if (owner.IsDefaultDownloadDialogOpen) owner.CloseDefaultDownloadDialog();
-                else owner.OpenDefaultDownloadDialog();
-                break;
-            case "zoom":
-                if (selected.View is { } w) w.ZoomFactor = Math.Clamp(arg.GetDouble(), .25, 4);
-                Sync(); break;
-            case "min": WindowState = FormWindowState.Minimized; break;
-            case "max": Maximize(); break;
-            case "quit": Close(); break;
-            case "full": Fullscreen(!full); break;
-            case "focus": selected.View?.Focus(); break;
+            }
+
+            string type = name switch
+            {
+                "Manrope.ttf" => "font/ttf",
+
+                _ when name.EndsWith(".jpg", StringComparison.Ordinal) &&
+                    typeof(Program).Assembly
+                        .GetManifestResourceInfo(name) != null
+                    => "image/jpeg",
+
+                _ => ""
+            };
+
+            if (type.Length > 0)
+            {
+                e.Response = engine.CreateWebResourceResponse(
+                    Program.Resource(name),
+                    200,
+                    "OK",
+                    $"Content-Type: {type}\r\n" +
+                    "Cache-Control: private, max-age=3600\r\n" +
+                    "X-Content-Type-Options: nosniff"
+                );
+
+                return;
+            }
+        }
+        catch (Exception ex) when (
+            ex is IOException or UnauthorizedAccessException
+            or ArgumentException)
+        {
+            StartupLog("Resource: " + ex.Message);
+        }
+
+        e.Response = engine.CreateWebResourceResponse(
+            null, 404, "Missing", "Cache-Control: no-store"
+        );
+    }
+
+    CoreWebView2WebResourceResponse BrowserFileResponse(
+        string path,
+        string mime)
+    {
+        var stream = new FileStream(
+            path,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.Read | FileShare.Delete,
+            65536,
+            FileOptions.SequentialScan
+        );
+
+        try
+        {
+            return engine.CreateWebResourceResponse(
+                stream,
+                200,
+                "OK",
+                $"Content-Type: {mime}\r\n" +
+                "Cache-Control: no-store\r\n" +
+                "X-Content-Type-Options: nosniff"
+            );
+        }
+        catch
+        {
+            stream.Dispose();
+            throw;
         }
     }
 
-    async void PickWallpaper()
+    // Восстановление вкладок и первоначальная синхронизация.
+
+    void BrowserReady()
     {
-        if (importing) return;
-        using var dialog = new OpenFileDialog { Title = "Обои Клевера", Filter = "Изображения|*.png;*.jpg;*.jpeg;*.bmp" };
-        if (dialog.ShowDialog(this) != DialogResult.OK) return;
-        importing = true;
-        string path = dialog.FileName;
+        StartupLog("ready");
+
+        bool first = !ready;
+
+        if (first)
+        {
+            if (prefs.On("restore", true) || vpn.restoreOnce)
+            {
+                if (prefs.sessionItems.Count > 0)
+                {
+                    foreach (var item in prefs.sessionItems)
+                    {
+                        tabs.Add(new(++next)
+                        {
+                            Url = Web(item.url) ? item.url : "",
+                            Title = item.title ?? "",
+                            Pinned = item.pinned,
+                            Group = item.group ?? "",
+                            StackId = item.stackId ?? "",
+                            WsId = string.IsNullOrWhiteSpace(item.wsId)
+                                ? "default"
+                                : item.wsId
+                        });
+                    }
+                }
+                else
+                {
+                    foreach (string url in prefs.session)
+                    {
+                        tabs.Add(new(++next)
+                        {
+                            Url = Web(url) ? url : ""
+                        });
+                    }
+                }
+
+                if (vpn.restoreOnce)
+                {
+                    vpn.restoreOnce = false;
+                    vpn.Save(VpnFile);
+                }
+            }
+
+            if (tabs.Count == 0)
+                tabs.Add(new(++next));
+
+            StartupLog($"Restoring {tabs.Count} tabs, active={prefs.active}");
+
+            ready = true;
+
+            if (cover is { } greeting)
+                _ = WaitForPaint(greeting);
+
+            sleeper.Start();
+            StartFilterWhenReady();
+        }
+        else
+        {
+            openShellOverlays.Clear();
+
+            if (!shell.IsDisposed)
+                shell.SendToBack();
+        }
+
+        Send(new
+        {
+            init = true,
+            prefs.options,
+            prefs.history,
+            wallpaper = File.Exists(Wallpaper),
+            liveWallpaper =
+                !string.IsNullOrWhiteSpace(prefs.liveWallpaperPath) &&
+                File.Exists(prefs.liveWallpaperPath),
+            liveWallpaperExt = Path.GetExtension(prefs.liveWallpaperPath),
+            incognito = incognitoMode,
+            maximized = cornerMode == 1,
+            full
+        });
+
+        if (first && (Program.StartupVpnOn || Program.StartupVpnOff))
+        {
+            vpn.enabled = Program.StartupVpnOn;
+
+            vpn.Save(VpnFile);
+            ApplyVpnRuntimeState();
+        }
+
+        if (first &&
+            Program.StartupUrl.Length > 0 &&
+            Web(Program.StartupUrl))
+        {
+            NewTab(Program.StartupUrl);
+        }
+
+        if (selected == null)
+        {
+            SelectTab(tabs[Math.Clamp(
+                prefs.active, 0, tabs.Count - 1
+            )]);
+        }
+        else
+        {
+            SelectTab(selected);
+        }
+
+        StartupLog("active tab selected");
+
+        BrowserPost(() =>
+        {
+            PublishDownloads();
+            ShieldState();
+            PublishVpn();
+            PublishPrivacyState();
+            PublishV10State();
+            PublishFingerprintState();
+            PublishV30State();
+
+            _ = PublishExtensions();
+
+            PublishVaultState();
+
+            if (first)
+                InitAgentControl();
+
+            Place();
+        });
+
+        if (first && test && !checkingStartup)
+        {
+            string[] args = Environment.GetCommandLineArgs();
+
+            _ = args.Contains("--frames")
+                ? FrameTest()
+                : args.Contains("--bench")
+                    ? Benchmark()
+                    : Smoke();
+        }
+    }
+
+    void BrowserPost(Action action)
+    {
+        if (exiting || IsDisposed || !IsHandleCreated)
+            return;
+
         try
         {
-            await Task.Run(() => ImportWallpaper(path));
-            Send(new { wallpaper = true });
+            BeginInvoke(new Action(() =>
+            {
+                if (!exiting && !IsDisposed)
+                    action();
+            }));
         }
-        catch (Exception ex) { Notify("Не удалось открыть обои. " + ex.Message); }
-        finally { importing = false; }
+        catch (InvalidOperationException) { }
+    }
+
+    // Сообщения от интерфейса.
+
+    void Receive(JsonElement msg)
+    {
+        if (msg.ValueKind != JsonValueKind.Object ||
+            !msg.TryGetProperty("cmd", out var command) ||
+            command.ValueKind != JsonValueKind.String)
+        {
+            return;
+        }
+
+        string action = command.GetString() ?? "";
+
+        msg.TryGetProperty("arg", out var arg);
+
+        if (action == "ready")
+        {
+            BrowserReady();
+            return;
+        }
+
+        if (!ready || exiting) return;
+
+        var page = selected?.View?.CoreWebView2;
+
+        switch (action)
+        {
+            case "about":
+                Send(new
+                {
+                    about = typeof(Program).Assembly
+                        .GetName().Version?.ToString(3) ?? "1.0.33",
+
+                    runtime = engine.BrowserVersionString,
+
+                    notices = new Dictionary<string, string>
+                    {
+                        ["Правила блокировки"] = Program.Read("NOTICE.md"),
+                        ["Manrope"] = Program.Read("OFL.txt"),
+
+                        ["Microsoft WebView2 SDK"] =
+                            Program.Read("WebView2-LICENSE.txt") + "\n" +
+                            Program.Read("WebView2-NOTICE.txt"),
+
+                        [".NET и Windows Desktop"] =
+                            Program.Read("Dotnet-LICENSE.txt") + "\n" +
+                            Program.Read("Desktop-LICENSE.txt"),
+
+                        ["Компоненты .NET"] =
+                            Program.Read("Dotnet-NOTICES.txt")
+                    }
+                });
+                break;
+
+            case "welcome":
+                ShowGreeting(true);
+                break;
+
+            case "painted":
+                StartupLog("page painted");
+                cover?.Ready();
+                break;
+
+            case "shield":
+                if (startupFilter.Task.IsCompleted)
+                    _ = ConfigureShield(arg.Clone());
+                break;
+
+            case "extensions": _ = HandleExtensions(arg.Clone()); break;
+            case "vault": HandleVault(arg.Clone()); break;
+            case "updater": HandleUpdater(arg.Clone()); break;
+            case "v27": HandleV27(arg.Clone()); break;
+            case "ai": HandleAi(arg.Clone()); break;
+            case "v30": HandleV30(arg.Clone()); break;
+            case "studio": HandleStudio(arg.Clone()); break;
+            case "translate": HandleTranslate(arg.Clone()); break;
+            case "smartSearch": HandleSmartSearch(arg.Clone()); break;
+            case "darkMode": HandleDarkMode(arg.Clone()); break;
+            case "videoPerf": HandleVideoPerf(arg.Clone()); break;
+            case "privacy": HandlePrivacy(arg.Clone()); break;
+            case "features": HandleFeatures(arg.Clone()); break;
+            case "v10": HandleV10(arg.Clone()); break;
+            case "vpn": _ = HandleVpn(arg.Clone()); break;
+            case "find": _ = FindInPage(arg.Clone()); break;
+
+            case "shell-overlay":
+                if (arg.ValueKind == JsonValueKind.Object &&
+                    arg.TryGetProperty("id", out var overlayId) &&
+                    overlayId.ValueKind == JsonValueKind.String &&
+                    arg.TryGetProperty("open", out var overlayOpen) &&
+                    overlayOpen.ValueKind is JsonValueKind.True
+                        or JsonValueKind.False)
+                {
+                    SetShellOverlay(
+                        overlayId.GetString() ?? "",
+                        overlayOpen.GetBoolean()
+                    );
+                }
+                break;
+
+            case "importCookies":
+                BrowserPost(PromptCookieImport);
+                break;
+
+            case "historyImport":
+            {
+                var data = arg.Clone();
+                BrowserPost(() => HandleHistoryImport(data));
+                break;
+            }
+
+            case "bookmarksIo":
+            {
+                var data = arg.Clone();
+                BrowserPost(() => HandleBookmarksIo(data));
+                break;
+            }
+
+            case "fingerprint":
+            {
+                var data = arg.Clone();
+                BrowserPost(() => HandleFingerprint(data));
+                break;
+            }
+
+            case "pinTab":
+                if (Find(arg) is Tab pinned)
+                {
+                    pinned.Pinned = !pinned.Pinned;
+                    Sync();
+                    Dirty();
+                }
+                break;
+
+            case "groupTab":
+                if (arg.ValueKind == JsonValueKind.Object &&
+                    arg.TryGetProperty("id", out var groupId) &&
+                    Find(groupId) is Tab grouped)
+                {
+                    grouped.Group =
+                        arg.TryGetProperty("group", out var group) &&
+                        group.ValueKind == JsonValueKind.String
+                            ? group.GetString() ?? ""
+                            : "";
+
+                    Sync();
+                    Dirty();
+                }
+                break;
+
+            case "marked" when test:
+                if (arg.ValueKind == JsonValueKind.Number &&
+                    arg.TryGetInt32(out int rendered) &&
+                    selected != null &&
+                    rendered == selected.Id)
+                {
+                    tabRendered?.TrySetResult(selected.Id);
+                }
+                break;
+
+            case "layout":
+                ReceiveBrowserLayout(arg);
+                break;
+
+            case "options":
+            {
+                if (arg.ValueKind != JsonValueKind.Object) break;
+
+                int oldSleep = prefs.Number("sleep", 5);
+
+                prefs.options = arg.Clone();
+                Dirty();
+
+                if (oldSleep > 0 && prefs.Number("sleep", 5) <= 0)
+                {
+                    foreach (var item in tabs.Where(t => t.Asleep))
+                    {
+                        try
+                        {
+                            item.View?.CoreWebView2?.Resume();
+                            item.Asleep = false;
+                        }
+                        catch (Exception ex) when (
+                            ex is COMException or InvalidOperationException)
+                        {
+                            StartupLog("Resume: " + ex.Message);
+                        }
+                    }
+
+                    Sync();
+                }
+
+                break;
+            }
+
+            case "clearHistory":
+                prefs.history.Clear();
+                Dirty();
+                Send(new { prefs.history });
+                break;
+
+            case "forget":
+                if (arg.ValueKind == JsonValueKind.String)
+                {
+                    string? url = arg.GetString();
+
+                    prefs.history.RemoveAll(v => v.url == url);
+                    Dirty();
+
+                    Send(new { prefs.history });
+                }
+                break;
+
+            case "transfer":
+                HandleDownload(arg.Clone());
+                break;
+
+            case "clearData":
+                _ = ClearData();
+                break;
+
+            case "pickWallpaper":
+                BrowserPost(PickWallpaper);
+                break;
+
+            case "resetWallpaper":
+                if (!importing)
+                {
+                    File.Delete(Wallpaper);
+                    Send(new { wallpaper = false });
+                }
+                break;
+
+            case "new":
+                NewTab();
+                break;
+
+            case "open":
+                if (arg.ValueKind == JsonValueKind.String &&
+                    arg.GetString() is { Length: > 0 } urlToOpen &&
+                    selected != null &&
+                    !TryHandleKleverProtocol(urlToOpen))
+                {
+                    Navigate(selected, urlToOpen);
+                }
+                break;
+
+            case "newUrl":
+                if (arg.ValueKind == JsonValueKind.String &&
+                    arg.GetString() is string newUrl &&
+                    Web(newUrl))
+                {
+                    NewTab(newUrl);
+                }
+                break;
+
+            case "select":
+                if (Find(arg) is Tab target)
+                    SelectTab(target);
+                break;
+
+            case "keep":
+                if (selected != null)
+                {
+                    selected.Keep = !selected.Keep;
+                    Sync();
+                    Dirty();
+                }
+                break;
+
+            case "close":
+                if (Find(arg) is Tab closing)
+                    CloseTab(closing);
+                break;
+
+            case "mute":
+                if (Find(arg)?.View?.CoreWebView2 is { } audio)
+                {
+                    audio.IsMuted = !audio.IsMuted;
+                    Sync();
+                }
+                break;
+
+            case "move":
+                if (arg.ValueKind == JsonValueKind.Array &&
+                    arg.GetArrayLength() == 2 &&
+                    Find(arg[0]) is Tab source &&
+                    Find(arg[1]) is Tab destination &&
+                    source != destination)
+                {
+                    int index = tabs.IndexOf(destination);
+
+                    tabs.Remove(source);
+                    tabs.Insert(index, source);
+
+                    Sync();
+                    Dirty();
+                }
+                break;
+
+            case "restore":
+                Reopen();
+                break;
+
+            case "back":
+                if (page?.CanGoBack == true) page.GoBack();
+                break;
+
+            case "forward":
+                if (page?.CanGoForward == true) page.GoForward();
+                break;
+
+            case "reload":
+                if (selected?.Busy == true) page?.Stop();
+                else page?.Reload();
+                break;
+
+            case "archive":
+            {
+                var owner = page ?? shell.CoreWebView2;
+
+                if (owner == null) break;
+
+                if (owner.IsDefaultDownloadDialogOpen)
+                    owner.CloseDefaultDownloadDialog();
+                else
+                    owner.OpenDefaultDownloadDialog();
+
+                break;
+            }
+
+            case "zoom":
+                if (selected?.View is { IsDisposed: false } view &&
+                    arg.ValueKind == JsonValueKind.Number &&
+                    arg.TryGetDouble(out double zoom) &&
+                    double.IsFinite(zoom))
+                {
+                    view.ZoomFactor = Math.Clamp(zoom, .25, 5);
+                    Sync();
+                }
+                break;
+
+            case "min":
+                WindowState = FormWindowState.Minimized;
+                break;
+
+            case "max":
+                Maximize();
+                break;
+
+            case "quit":
+                Close();
+                break;
+
+            case "full":
+                Fullscreen(!full);
+                break;
+
+            case "focus":
+                if (openShellOverlays.Count == 0)
+                    selected?.View?.Focus();
+                break;
+        }
+    }
+
+    void ReceiveBrowserLayout(JsonElement arg)
+    {
+        if (arg.ValueKind != JsonValueKind.Array ||
+            arg.GetArrayLength() != 3 ||
+            arg[0].ValueKind != JsonValueKind.Number ||
+            arg[1].ValueKind != JsonValueKind.Number ||
+            arg[2].ValueKind != JsonValueKind.Number ||
+            !arg[0].TryGetInt32(out int l) ||
+            !arg[1].TryGetInt32(out int t) ||
+            !arg[2].TryGetInt32(out int r))
+        {
+            return;
+        }
+
+        l = Math.Clamp(l, 0, 2000);
+        t = Math.Clamp(t, 0, 1000);
+        r = Math.Clamp(r, 0, 3000);
+
+        if ((left, top, right) == (l, t, r))
+            return;
+
+        (left, top, right) = (l, t, r);
+
+        if (placing) QueueBrowserPlace();
+        else Place();
+    }
+
+    // Пользовательские обои.
+
+    async void PickWallpaper()
+    {
+        if (importing || exiting) return;
+
+        importing = true;
+
+        try
+        {
+            using var dialog = new OpenFileDialog
+            {
+                Title = "Выберите обои для Клевера",
+                Filter = "Изображения|*.png;*.jpg;*.jpeg;*.bmp",
+                CheckFileExists = true,
+                RestoreDirectory = true
+            };
+
+            if (dialog.ShowDialog(this) != DialogResult.OK)
+                return;
+
+            string path = dialog.FileName;
+
+            await Task.Run(() => ImportWallpaper(path));
+
+            if (!exiting)
+                Send(new { wallpaper = true });
+        }
+        catch (Exception ex) when (
+            ex is IOException or UnauthorizedAccessException
+            or ArgumentException or ExternalException
+            or OutOfMemoryException)
+        {
+            Notify("Не удалось импортировать изображение. " + ex.Message);
+        }
+        finally
+        {
+            importing = false;
+        }
     }
 
     void ImportWallpaper(string path)
     {
-            if (new FileInfo(path).Length > 32 * 1024 * 1024) throw new IOException("Выберите файл до 32 МБ");
-            using var source = Image.FromFile(path);
-            if ((long)source.Width * source.Height > 50000000) throw new IOException("Изображение больше 50 Мп");
-            double scale = Math.Min(1, 3200d / Math.Max(source.Width, source.Height));
-            using var preview = new Bitmap(source, Math.Max(1, (int)(source.Width * scale)), Math.Max(1, (int)(source.Height * scale)));
-            string tmp = Wallpaper + ".tmp";
-            try
+        if (new FileInfo(path).Length > 32 * 1024 * 1024)
+            throw new IOException("Выберите файл до 32 МБ.");
+
+        using var source = Image.FromFile(path);
+
+        if ((long)source.Width * source.Height > 50_000_000)
+            throw new IOException("Изображение больше 50 Мп.");
+
+        double scale = Math.Min(
+            1,
+            3840d / Math.Max(source.Width, source.Height)
+        );
+
+        int w = Math.Max(1, (int)Math.Round(source.Width * scale));
+        int h = Math.Max(1, (int)Math.Round(source.Height * scale));
+
+        using var preview = new Bitmap(w, h);
+
+        using (var g = Graphics.FromImage(preview))
+        {
+            g.Clear(Color.FromArgb(14, 23, 30));
+
+            g.InterpolationMode =
+                System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+
+            g.PixelOffsetMode =
+                System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+
+            g.DrawImage(source, 0, 0, w, h);
+        }
+
+        string temp = Wallpaper + "." + Guid.NewGuid().ToString("N") + ".tmp";
+
+        try
+        {
+            var codec = System.Drawing.Imaging.ImageCodecInfo
+                .GetImageEncoders()
+                .FirstOrDefault(c => c.MimeType == "image/jpeg");
+
+            if (codec != null)
             {
-                preview.Save(tmp, System.Drawing.Imaging.ImageFormat.Jpeg);
-                File.Move(tmp, Wallpaper, true);
+                using var quality =
+                    new System.Drawing.Imaging.EncoderParameters(1);
+
+                quality.Param[0] = new System.Drawing.Imaging.EncoderParameter(
+                    System.Drawing.Imaging.Encoder.Quality,
+                    92L
+                );
+
+                preview.Save(temp, codec, quality);
             }
-            catch
+            else
             {
-                try { if (File.Exists(tmp)) File.Delete(tmp); } catch (IOException) { }
-                throw;
+                preview.Save(temp, System.Drawing.Imaging.ImageFormat.Jpeg);
             }
+
+            File.Move(temp, Wallpaper, true);
+        }
+        finally
+        {
+            try { File.Delete(temp); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
     }
 
-    Tab? Find(JsonElement value) => tabs.Find(t => t.Id == value.GetInt32());
+    // IPC и сохранение состояния.
+
+    Tab? Find(JsonElement value)
+    {
+        return value.ValueKind == JsonValueKind.Number &&
+               value.TryGetInt32(out int id)
+            ? tabs.Find(t => t.Id == id)
+            : null;
+    }
+
     void Send(object message)
     {
-        if (!ready || exiting || IsDisposed || shell.IsDisposed || shell.CoreWebView2 is not { } ui) return;
-        try { ui.PostWebMessageAsJson(JsonSerializer.Serialize(message)); }
-        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException or ObjectDisposedException) { }
+        if (!ready || exiting || IsDisposed || shell.IsDisposed)
+            return;
+
+        if (InvokeRequired)
+        {
+            BrowserPost(() => Send(message));
+            return;
+        }
+
+        try
+        {
+            shell.CoreWebView2?.PostWebMessageAsJson(
+                JsonSerializer.Serialize(message)
+            );
+        }
+        catch (Exception ex) when (
+            ex is COMException or InvalidOperationException)
+        {
+        }
     }
+
     void Notify(string text) => Send(new { toast = text });
-    void Dirty() { writer.Stop(); writer.Start(); }
+
+    void Dirty()
+    {
+        if (exiting || incognitoMode || secondaryWindow)
+            return;
+
+        writer.Stop();
+        writer.Start();
+    }
+
     static bool IsSaveableTabUrl(string? url) =>
         !string.IsNullOrWhiteSpace(url) &&
         !url.Equals("about:blank", StringComparison.OrdinalIgnoreCase) &&
@@ -462,138 +1420,388 @@ sealed partial class Browser : Form
     void Save()
     {
         if (incognitoMode || secondaryWindow) return;
+
         writer.Stop();
+
+        // Не создаём очередь из десятков снимков при медленном диске.
+        if (!exiting && !pendingSave.IsCompleted)
+        {
+            writer.Start();
+            return;
+        }
+
         bool keepSession = prefs.On("restore", true) || vpn.restoreOnce;
-        var saveTabs = keepSession
+
+        List<Tab> saveTabs = keepSession
             ? tabs.Where(t => IsSaveableTabUrl(t.Url)).ToList()
             : [];
+
         prefs.session = saveTabs.Select(t => t.Url).ToList();
-        prefs.sessionItems = saveTabs
-            .Select(t => new TabSessionItem(t.Url, t.Title, t.Pinned, t.Group, t.StackId, string.IsNullOrEmpty(t.WsId) ? "default" : t.WsId))
-            .ToList();
-        prefs.active = Math.Max(0, selected != null ? saveTabs.IndexOf(selected) : 0);
+
+        prefs.sessionItems = saveTabs.Select(t =>
+            new TabSessionItem(
+                t.Url,
+                t.Title,
+                t.Pinned,
+                t.Group,
+                t.StackId,
+                string.IsNullOrEmpty(t.WsId) ? "default" : t.WsId
+            )
+        ).ToList();
+
+        prefs.active = Math.Max(
+            0,
+            selected != null ? saveTabs.IndexOf(selected) : 0
+        );
+
         if (!full && WindowState != FormWindowState.Minimized)
         {
             prefs.maximized = WindowState == FormWindowState.Maximized;
-            var size = prefs.maximized ? RestoreBounds.Size : Size;
-            prefs.width = size.Width; prefs.height = size.Height;
+
+            Size size = prefs.maximized ? RestoreBounds.Size : Size;
+
+            if (size.Width > 0 && size.Height > 0)
+            {
+                prefs.width = size.Width;
+                prefs.height = size.Height;
+            }
         }
+
         var snapshot = prefs.Snapshot();
+
         if (exiting)
         {
-            try { pendingSave.GetAwaiter().GetResult(); } catch { }
+            try
+            {
+                pendingSave.GetAwaiter().GetResult();
+            }
+            catch (Exception ex)
+            {
+                StartupLog("Previous save: " + ex.Message);
+            }
+
             try
             {
                 snapshot.Save(file);
-                StartupLog($"saved {snapshot.sessionItems.Count} tabs on exit (keepSession={keepSession}, active={snapshot.active})");
+
+                StartupLog(
+                    $"Saved {snapshot.sessionItems.Count} tabs on exit."
+                );
             }
-            catch (Exception ex) { StartupLog($"save on exit FAILED: {ex.Message}"); }
+            catch (Exception ex)
+            {
+                StartupLog("Save on exit failed: " + ex.Message);
+            }
+
             return;
         }
-        pendingSave = pendingSave.ContinueWith(_ => {
-            try { snapshot.Save(file); }
-            catch (Exception ex) {
-                if (!exiting && !IsDisposed && IsHandleCreated)
-                {
-                    try { BeginInvoke(() => { if (!exiting && !IsDisposed) Notify("Ошибка сохранения. " + ex.Message); }); }
-                    catch (Exception iex) when (iex is ObjectDisposedException or InvalidOperationException) { }
-                }
+
+        pendingSave = Task.Run(() =>
+        {
+            try
+            {
+                snapshot.Save(file);
             }
-        }, TaskScheduler.Default);
+            catch (Exception ex)
+            {
+                BrowserPost(() =>
+                    Notify("Ошибка сохранения настроек. " + ex.Message)
+                );
+            }
+        });
     }
 
     async Task ClearData()
     {
+        if (clearingData || exiting ||
+            shell.CoreWebView2?.Profile is not { } browserProfile)
+        {
+            return;
+        }
+
+        clearingData = true;
+
         try
         {
-            await shell.CoreWebView2.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.AllSite |
-                CoreWebView2BrowsingDataKinds.DiskCache | CoreWebView2BrowsingDataKinds.BrowsingHistory);
-            prefs.history.Clear(); Dirty(); Send(new { prefs.history }); Notify("Данные сайтов и история очищены");
+            await browserProfile.ClearBrowsingDataAsync(
+                CoreWebView2BrowsingDataKinds.AllSite |
+                CoreWebView2BrowsingDataKinds.DiskCache |
+                CoreWebView2BrowsingDataKinds.BrowsingHistory
+            );
+
+            if (exiting) return;
+
+            prefs.history.Clear();
+
+            Dirty();
+            Send(new { prefs.history });
+
+            Notify("Данные сайтов и история очищены.");
         }
-        catch (Exception ex) { Notify(ex.Message); }
+        catch (Exception ex)
+        {
+            Notify("Не удалось очистить данные. " + ex.Message);
+        }
+        finally
+        {
+            clearingData = false;
+        }
     }
+
+    // Управление окном.
 
     void Maximize()
     {
+        if (full) Fullscreen(false);
+
         var monitor = Screen.FromControl(this);
-        MaximizedBounds = new Rectangle(Point.Empty, monitor.WorkingArea.Size);
-        WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized;
+
+        MaximizedBounds = new Rectangle(
+            monitor.WorkingArea.Left - monitor.Bounds.Left,
+            monitor.WorkingArea.Top - monitor.Bounds.Top,
+            monitor.WorkingArea.Width,
+            monitor.WorkingArea.Height
+        );
+
+        WindowState = WindowState == FormWindowState.Maximized
+            ? FormWindowState.Normal
+            : FormWindowState.Maximized;
     }
+
     void Fullscreen(bool on)
     {
-        if (on == full) return;
-        full = on;
+        if (on == full || exiting) return;
+
         if (on)
         {
+            var monitor = Screen.FromControl(this);
+
             previous = WindowState;
+
+            beforeFull = WindowState == FormWindowState.Normal
+                ? Bounds
+                : RestoreBounds;
+
+            full = true;
+
             WindowState = FormWindowState.Normal;
-            beforeFull = Bounds;
-            Bounds = Screen.FromControl(this).Bounds;
-            Send(new { full, site = selected.Url });
+            Bounds = monitor.Bounds;
+
+            Send(new { full, site = selected?.Url ?? "" });
         }
         else
         {
-            Bounds = beforeFull;
+            full = false;
+
+            if (beforeFull.Width > 0 && beforeFull.Height > 0)
+                Bounds = beforeFull;
+
             WindowState = previous;
+
             Send(new { full });
         }
+
         Place();
     }
 
-    int Px(int units) => (int)Math.Round(units * DeviceDpi / 96.0);
-    int Edge => full || WindowState == FormWindowState.Maximized ? 0 : Px(4);
-    bool placing;
-    readonly HashSet<string> openShellOverlays = new(StringComparer.OrdinalIgnoreCase);
+    int Px(int units) =>
+        (int)Math.Round(units * DeviceDpi / 96.0);
+
+    int Edge =>
+        full || WindowState == FormWindowState.Maximized ? 0 : Px(4);
+
+    // HTML-оверлеи должны находиться поверх всех дочерних WebView2.
 
     void SetShellOverlay(string name, bool open)
     {
-        if (string.IsNullOrWhiteSpace(name)) return;
-        bool changed = open ? openShellOverlays.Add(name) : openShellOverlays.Remove(name);
+        if (string.IsNullOrWhiteSpace(name) ||
+            name.Length > 160 || exiting)
+        {
+            return;
+        }
+
+        bool changed = open
+            ? openShellOverlays.Add(name)
+            : openShellOverlays.Remove(name);
+
         if (!changed) return;
-        bool hide = openShellOverlays.Count > 0;
-        if (selected?.View is { IsDisposed: false } v && Web(selected.Url))
-            v.Visible = !hide;
-        foreach (var kv in webPanelViews)
-            if (!kv.Value.IsDisposed) kv.Value.Visible = !hide && kv.Key == activeWebPanelId;
-        if (!hide && !exiting) Place();
+
+        if (openShellOverlays.Count > 0)
+        {
+            shell.BringToFront();
+
+            if (open)
+                shell.Focus();
+        }
+        else
+        {
+            shell.SendToBack();
+
+            Place();
+        }
+
+        if (cover is { IsDisposed: false })
+            cover.BringToFront();
     }
+
+    void QueueBrowserPlace()
+    {
+        if (placeQueued || exiting || IsDisposed || !IsHandleCreated)
+            return;
+
+        placeQueued = true;
+
+        BrowserPost(() =>
+        {
+            placeQueued = false;
+            Place();
+        });
+    }
+
+    (int x, int y, int w, int h)? lastPanelGeometry;
+
+    void SyncBrowserPanelGeometry(Rectangle rect, int width)
+    {
+        if (width <= 0 || full || string.IsNullOrEmpty(activeWebPanelId))
+        {
+            lastPanelGeometry = null;
+            return;
+        }
+
+        double factor = 96d / Math.Max(1, DeviceDpi);
+
+        int x = (int)Math.Round((rect.Left - shell.Left) * factor);
+        int y = (int)Math.Round((rect.Top - shell.Top) * factor);
+
+        int w = (int)Math.Round(width * factor);
+        int h = (int)Math.Round(Px(40) * factor);
+
+        var geometry = (x, y, w, h);
+
+        if (lastPanelGeometry == geometry) return;
+
+        lastPanelGeometry = geometry;
+
+        Send(new { webPanelBounds = new[] { x, y, w, h } });
+    }
+
     void Place()
     {
-        if (WindowState == FormWindowState.Minimized || exiting) return;
-        UpdateFrame();
-        lastVisible = WindowState;
-        var rect = ClientRectangle;
-        rect.Inflate(-Edge, -Edge);
-        shell.Bounds = rect;
-        if(cover!=null)cover.Bounds=rect;
-        if (!full) rect = Rectangle.FromLTRB(rect.Left + Px(left), rect.Top + Px(top),
-            Math.Max(rect.Left + Px(left + 1), rect.Right - Px(right)), rect.Bottom);
-        PlaceWebPanel(rect);
-        int wpOff = WebPanelOffsetPx(rect.Width);
-        if (wpOff > 0) rect = Rectangle.FromLTRB(rect.Left + wpOff, rect.Top, Math.Max(rect.Left + wpOff + 1, rect.Right), rect.Bottom);
-        if (splitTabId >= 0 && !full)
+        if (WindowState == FormWindowState.Minimized ||
+            exiting || IsDisposed || shell.IsDisposed)
         {
-            var applied=(left,top,right);
-            placing=true;
-            try{PlaceSplit(rect);}finally{placing=false;}
-            if(applied!=(left,top,right)&&!exiting)BeginInvoke(Place);
+            return;
         }
-        else if (selected?.View is { } view && view.Bounds!=rect){
-            // WebView2 resizing can pump messages. Reconcile any newer bounds after it returns.
-            var applied=(left,top,right);
-            placing=true;
-            try{view.Bounds=rect; if(openShellOverlays.Count>0)view.Visible=false;}finally{placing=false;}
-            if(applied!=(left,top,right)&&!exiting)BeginInvoke(Place);
+
+        if (placing)
+        {
+            QueueBrowserPlace();
+            return;
+        }
+
+        placing = true;
+
+        var applied = (left, top, right);
+
+        try
+        {
+            UpdateFrame();
+            lastVisible = WindowState;
+
+            var rect = ClientRectangle;
+
+            rect.Inflate(-Edge, -Edge);
+
+            if (rect.Width <= 0 || rect.Height <= 0)
+                return;
+
+            if (shell.Bounds != rect)
+                shell.Bounds = rect;
+
+            if (cover is { IsDisposed: false } && cover.Bounds != rect)
+                cover.Bounds = rect;
+
+            if (!full)
+            {
+                int l = Math.Min(rect.Right - 1, rect.Left + Px(left));
+                int t = Math.Min(rect.Bottom - 1, rect.Top + Px(top));
+                int r = Math.Max(l + 1, rect.Right - Px(right));
+
+                rect = Rectangle.FromLTRB(l, t, r, rect.Bottom);
+            }
+
+            PlaceWebPanel(rect);
+
+            int offset = WebPanelOffsetPx(rect.Width);
+
+            SyncBrowserPanelGeometry(rect, offset);
+
+            if (offset > 0)
+            {
+                int x = Math.Min(rect.Right - 1, rect.Left + offset);
+
+                rect = Rectangle.FromLTRB(
+                    x, rect.Top, rect.Right, rect.Bottom
+                );
+            }
+
+            if (splitTabId >= 0 && !full)
+            {
+                PlaceSplit(rect);
+            }
+            else if (selected?.View is { IsDisposed: false } view &&
+                     view.Bounds != rect)
+            {
+                view.Bounds = rect;
+            }
+
+            if (openShellOverlays.Count > 0)
+                shell.BringToFront();
+
+            if (cover is { IsDisposed: false })
+                cover.BringToFront();
+        }
+        finally
+        {
+            placing = false;
+
+            if (applied != (left, top, right))
+                QueueBrowserPlace();
         }
     }
+
+    // Изменение размеров безрамочного окна.
 
     protected override void WndProc(ref Message m)
     {
         base.WndProc(ref m);
-        if (m.Msg != 0x84 || Edge == 0) return;
-        var p = PointToClient(new Point(m.LParam.ToInt32()));
-        bool l = p.X < Edge, r = p.X >= Width - Edge, u = p.Y < Edge, d = p.Y >= Height - Edge;
+
+        const int WM_NCHITTEST = 0x84;
+
+        if (m.Msg != WM_NCHITTEST || Edge == 0)
+            return;
+
+        long packed = m.LParam.ToInt64();
+
+        var point = PointToClient(new Point(
+            unchecked((short)(packed & 0xffff)),
+            unchecked((short)((packed >> 16) & 0xffff))
+        ));
+
+        int edge = Edge;
+
+        bool l = point.X < edge;
+        bool r = point.X >= ClientSize.Width - edge;
+        bool u = point.Y < edge;
+        bool d = point.Y >= ClientSize.Height - edge;
+
         if (l || r || u || d)
-            m.Result = u ? (l ? 13 : r ? 14 : 12) : d ? (l ? 16 : r ? 17 : 15) : l ? 10 : 11;
+        {
+            m.Result = u
+                ? (l ? 13 : r ? 14 : 12)
+                : d
+                    ? (l ? 16 : r ? 17 : 15)
+                    : l ? 10 : 11;
+        }
     }
 }

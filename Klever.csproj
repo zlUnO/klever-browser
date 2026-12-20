@@ -1,36 +1,66 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
+
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
+
+    <AssemblyName>Клевер</AssemblyName>
+    <RootNamespace>Klever</RootNamespace>
     <Version>1.0.33</Version>
     <Product>Клевер</Product>
     <Description>Браузер Клевер для Windows</Description>
-    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationIcon>ui\clover.ico</ApplicationIcon>
+
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+
     <PlatformTarget>x64</PlatformTarget>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
-    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
-    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
-    <AssemblyName>Клевер</AssemblyName>
-    <RootNamespace>Klever</RootNamespace>
-    <ApplicationIcon>ui\clover.ico</ApplicationIcon>
+
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <DebugType>none</DebugType>
+    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
+    <PublishTrimmed>false</PublishTrimmed>
+
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Deterministic>true</Deterministic>
   </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <Optimize>true</Optimize>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <Optimize>false</Optimize>
+    <DebugType>portable</DebugType>
+    <DebugSymbols>true</DebugSymbols>
+  </PropertyGroup>
+
   <ItemGroup>
     <Compile Include="*.cs" />
-    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
-    <EmbeddedResource Include="ui\*.html;ui\*.css;ui\*.js;ui\*.jpg;ui\clover.ico;ui\Manrope.ttf;ui\OFL.txt;filters\hide.css;filters\rules.gz;filters\summary.json;filters\NOTICE.md;licenses\*.txt" LogicalName="%(Filename)%(Extension)" />
+
+    <PackageReference
+      Include="Microsoft.Web.WebView2"
+      Version="1.0.4402.50" />
+
+    <EmbeddedResource
+      Include="ui\*.html;ui\*.css;ui\*.js;ui\*.jpg;ui\clover.ico;ui\Manrope.ttf;ui\OFL.txt;filters\hide.css;filters\rules.gz;filters\summary.json;filters\NOTICE.md;licenses\*.txt"
+      LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
+
   <Target Name="UseWinFormsOnly" BeforeTargets="ResolveAssemblyReferences">
     <ItemGroup>
-      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+      <Reference Remove="@(Reference)"
+        Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
     </ItemGroup>
   </Target>
+
 </Project>

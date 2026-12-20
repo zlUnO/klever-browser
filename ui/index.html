@@ -2,92 +2,789 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#101b2e">
+
 <title>Клевер</title>
+
 <style>/* klever-styles */</style>
+
+<style>
+/* Дополнительные элементы оболочки */
+
+#rail .brand svg,
+#center h1 svg{
+ user-select:none;
+ -webkit-user-drag:none
+}
+
+#address,
+#search,
+#findInput{
+ min-width:0;
+ caret-color:var(--accent)
+}
+
+#addressForm,
+#searchForm{
+ min-width:0
+}
+
+#tools #quickTools{
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ flex:none;
+ width:33px;
+ min-width:33px;
+ height:32px;
+ padding:0;
+ border-radius:10px;
+ border:1px solid transparent;
+ color:var(--dim,#bdc9dc);
+ background:transparent
+}
+
+#tools #quickTools svg{
+ width:19px;
+ height:19px;
+ stroke-width:1.9;
+ transition:transform .25s var(--ease)
+}
+
+#tools #quickTools:hover,
+#tools #quickTools.active{
+ color:var(--accent);
+ background:var(--sel);
+ border-color:var(--design-border,var(--line))
+}
+
+#tools #quickTools:hover svg{
+ transform:scale(1.08)
+}
+
+#tools #quickTools:active svg{
+ transform:scale(.94)
+}
+
+.game #tools #quickTools{
+ border-radius:9px 3px
+}
+
+/* Поиск по странице */
+
+#findBar:not([hidden]){
+ display:flex;
+ align-items:center;
+ gap:7px;
+ padding:7px 12px;
+ background:var(--bar,#101b2e);
+ border-top:1px solid var(--line,#ffffff12);
+ box-shadow:inset 0 -1px 0 #ffffff06
+}
+
+#findBar[hidden]{
+ display:none
+}
+
+#findBar>.findIcon{
+ flex:none;
+ width:17px;
+ height:17px;
+ color:var(--dim,#a3b0c6)
+}
+
+#findInput{
+ flex:1;
+ height:31px;
+ padding:0 11px;
+ border-radius:10px;
+ border:1px solid var(--line,#ffffff12);
+ background:#03081245;
+ color:#f1f5ff;
+ font:500 13px Manrope,"Segoe UI",sans-serif;
+ transition:border-color .18s,box-shadow .18s
+}
+
+#findInput::placeholder{
+ color:var(--dim,#a3b0c6)
+}
+
+#findInput:focus{
+ outline:none;
+ border-color:var(--accent);
+ box-shadow:0 0 0 3px var(--design-soft,#ffffff08)
+}
+
+#findStatus{
+ flex:none;
+ color:var(--dim,#a3b0c6);
+ font-size:12px;
+ font-weight:550;
+ font-variant-numeric:tabular-nums;
+ white-space:nowrap
+}
+
+#findStatus:empty{
+ display:none
+}
+
+#findBar button{
+ display:grid;
+ place-items:center;
+ flex:none;
+ width:30px;
+ min-width:30px;
+ height:30px;
+ padding:0;
+ border-radius:9px;
+ color:#dbe5f6;
+ background:#ffffff08;
+ border:1px solid transparent;
+ -webkit-app-region:no-drag;
+ app-region:no-drag
+}
+
+#findBar button svg{
+ width:16px;
+ height:16px;
+ pointer-events:none
+}
+
+#findBar button:not(:disabled):hover{
+ background:var(--sel);
+ color:var(--accent);
+ border-color:var(--design-border,var(--line))
+}
+
+#findBar [data-find=close]:hover{
+ background:#ff718818;
+ color:#ff9bad;
+ border-color:#ff718823
+}
+
+#findBar button:active{
+ transform:scale(.93)
+}
+
+.game #findBar button,
+.game #findInput{
+ border-radius:9px 3px
+}
+
+.customForm #findBar button,
+.customForm #findInput{
+ border-radius:var(--button-radius,10px);
+ corner-shape:var(--button-corner,round)
+}
+
+/* Уведомления */
+
+#toast{
+ overflow-wrap:anywhere
+}
+
+/* Адаптивность */
+
+@media(max-width:900px){
+ #tools #quickTools{
+  width:30px;
+  min-width:30px
+ }
+}
+
+@media(max-width:760px){
+ #tools #quickTools{
+  display:none
+ }
+
+ #findBar:not([hidden]){
+  gap:5px;
+  padding-inline:8px
+ }
+}
+
+@media(max-width:600px){
+ #addressForm #shareQr{
+  display:none
+ }
+
+ #findBar>.findIcon{
+  display:none
+ }
+
+ #findBar button{
+  width:27px;
+  min-width:27px;
+  height:27px
+ }
+
+ #findStatus{
+  font-size:11px
+ }
+}
+
+@media(prefers-reduced-motion:reduce){
+ #tools #quickTools svg,
+ #findInput,
+ #findBar button{
+  transition:none
+ }
+}
+</style>
 </head>
+
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-<defs>
-<linearGradient id="tint" x2="0.85" y2="1"><stop stop-color="var(--a)"/><stop offset="1" stop-color="var(--b)"/></linearGradient>
-<path id="petal" d="M47 47C24 48 2 48 2 31C2 20 9 16 16 16C16 9 20 2 31 2C48 2 48 24 47 47"/>
-<symbol id="clover" viewBox="0 0 100 100"><g fill="url(#tint)"><use href="#petal"/><use href="#petal" transform="rotate(90 50 50)"/><use href="#petal" transform="rotate(180 50 50)"/><use href="#petal" transform="rotate(270 50 50)"/></g></symbol>
-</defs>
+
+<!-- Ресурсы интерфейса -->
+
+<svg width="0" height="0"
+ style="position:absolute;pointer-events:none"
+ aria-hidden="true"
+ focusable="false">
+
+ <defs>
+  <linearGradient id="tint" x2="0.85" y2="1">
+   <stop stop-color="var(--a)"/>
+   <stop offset="1" stop-color="var(--b)"/>
+  </linearGradient>
+
+  <path id="petal"
+   d="M47 47C24 48 2 48 2 31C2 20 9 16 16 16C16 9 20 2 31 2C48 2 48 24 47 47"/>
+
+  <symbol id="clover" viewBox="0 0 100 100">
+   <g fill="url(#tint)">
+    <use href="#petal"/>
+    <use href="#petal" transform="rotate(90 50 50)"/>
+    <use href="#petal" transform="rotate(180 50 50)"/>
+    <use href="#petal" transform="rotate(270 50 50)"/>
+   </g>
+  </symbol>
+ </defs>
 </svg>
-<nav id="rail">
-<button data-go="new" class="brand" title="Новая вкладка · Ctrl+T"><svg><use href="#clover"/></svg></button>
-<div class="line"></div>
-<button data-go="home" data-icon="home" title="Стартовая страница"></button>
-<button data-go="bookmarks" data-icon="bookmark" title="Закладки · Ctrl+Shift+O"></button>
-<button data-go="history" data-icon="history" title="История · Ctrl+H"></button>
-<button data-go="downloads" data-icon="download" title="Загрузки · Ctrl+J"></button>
-<button data-go="extensions" data-icon="puzzle" title="Расширения"></button>
-<button data-go="vpn" data-icon="vpn" title="VPN (только браузер)"></button>
-<button data-go="vault" data-icon="key" title="Пароли и автозаполнение · Ctrl+Shift+L"></button>
-<div class="line"></div>
-<div id="pins"></div>
-<button id="pinAdd" data-icon="plus" data-go="addPin" title="Добавить сайт на панель"></button>
-<div class="space"></div>
-<button data-go="game" data-icon="game" title="Переключить Game · Ctrl+Shift+G"></button>
-<button data-go="theme" data-icon="palette" title="Оформление"></button>
-<button data-go="settings" data-icon="settings" title="Настройки · Ctrl+,"></button>
+
+
+<!-- Боковая панель -->
+
+<nav id="rail" aria-label="Боковая панель">
+
+ <button type="button"
+  data-go="new"
+  class="brand"
+  title="Новая вкладка · Ctrl+T"
+  aria-label="Новая вкладка"
+  aria-keyshortcuts="Control+T">
+
+  <svg viewBox="0 0 100 100"
+   aria-hidden="true"
+   focusable="false">
+   <use href="#clover"/>
+  </svg>
+ </button>
+
+ <div class="line" aria-hidden="true"></div>
+
+ <button type="button"
+  data-go="home"
+  data-icon="home"
+  title="Стартовая страница"
+  aria-label="Стартовая страница"></button>
+
+ <button type="button"
+  data-go="bookmarks"
+  data-icon="bookmark"
+  title="Закладки · Ctrl+Shift+O"
+  aria-label="Закладки"
+  aria-keyshortcuts="Control+Shift+O"></button>
+
+ <button type="button"
+  data-go="history"
+  data-icon="history"
+  title="История · Ctrl+H"
+  aria-label="История"
+  aria-keyshortcuts="Control+H"></button>
+
+ <button type="button"
+  data-go="downloads"
+  data-icon="download"
+  title="Загрузки · Ctrl+J"
+  aria-label="Загрузки"
+  aria-keyshortcuts="Control+J"></button>
+
+ <button type="button"
+  data-go="extensions"
+  data-icon="puzzle"
+  title="Расширения"
+  aria-label="Расширения"></button>
+
+ <button type="button"
+  data-go="vpn"
+  data-icon="vpn"
+  title="VPN · Только браузер"
+  aria-label="VPN браузера"></button>
+
+ <button type="button"
+  data-go="vault"
+  data-icon="key"
+  title="Пароли и автозаполнение · Ctrl+Shift+L"
+  aria-label="Пароли и автозаполнение"
+  aria-keyshortcuts="Control+Shift+L"></button>
+
+ <div class="line" aria-hidden="true"></div>
+
+ <div id="pins"
+  role="group"
+  aria-label="Закреплённые сайты"></div>
+
+ <button type="button"
+  id="pinAdd"
+  data-icon="plus"
+  data-go="addPin"
+  title="Добавить сайт на панель"
+  aria-label="Добавить сайт на панель"></button>
+
+ <div class="space" aria-hidden="true"></div>
+
+ <button type="button"
+  data-go="game"
+  data-icon="game"
+  title="Переключить Game · Ctrl+Shift+G"
+  aria-label="Игровой режим"
+  aria-keyshortcuts="Control+Shift+G"></button>
+
+ <button type="button"
+  data-go="theme"
+  data-icon="palette"
+  title="Оформление"
+  aria-label="Оформление"></button>
+
+ <button type="button"
+  data-go="settings"
+  data-icon="settings"
+  title="Настройки · Ctrl+,"
+  aria-label="Настройки"
+  aria-keyshortcuts="Control+,"></button>
+
 </nav>
+
+
+<!-- Верхняя панель браузера -->
+
 <header>
-<div id="strip">
-<div id="tabs"></div>
-<button id="addTab" data-go="new" data-icon="plus" title="Новая вкладка · Ctrl+T"></button>
-<div id="drag" class="space"></div>
-<div id="windowKeys">
-<button class="sys" data-go="min" data-icon="min" title="Свернуть"></button>
-<button class="sys" data-go="max" data-icon="max" title="Развернуть или восстановить"></button>
-<button class="sys" data-go="quit" data-icon="x" title="Закрыть"></button>
-</div>
-</div>
-<div id="tools">
-<div class="directions">
-<button data-go="back" data-icon="back" title="Назад · Alt+←" disabled></button>
-<button data-go="forward" data-icon="forward" title="Вперёд · Alt+→" disabled></button>
-</div>
-<button data-go="reload" data-icon="refresh" title="Обновить · Ctrl+R"></button>
-<form id="addressForm" autocomplete="off">
-<button id="status" data-go="sitePerms" type="button" title="О сайте: разрешения, User-Agent, заметка и данные" aria-label="О сайте"></button>
-<input id="address" placeholder="Поиск или адрес сайта" aria-label="Адресная строка" spellcheck="false">
-<button data-go="shield" id="shield" type="button" title="Блокировка рекламы"></button>
-<button data-go="qr" id="shareQr" data-icon="qr" type="button" title="QR-код и чистая ссылка" aria-label="QR-код и чистая ссылка"></button>
-<button data-go="bookmark" data-icon="star" type="button" title="Добавить в закладки · Ctrl+D"></button>
-</form>
-<div id="pinnedExts" hidden></div>
-<button data-go="sidebar" data-icon="sidebar" title="Боковая панель"></button>
-<button data-go="menu" data-icon="menu" title="Меню Клевера"></button>
-</div>
-<div id="progress"></div>
-<div id="findBar" hidden><input id="findInput" placeholder="Поиск на странице (Enter / Shift+Enter)" aria-label="Поиск на странице" spellcheck="false"><span id="findStatus"></span><button type="button" data-find="prev" title="Предыдущее">↑</button><button type="button" data-find="next" title="Следующее">↓</button><button type="button" data-find="close" title="Закрыть (Esc)">×</button></div>
+
+ <!-- Вкладки -->
+
+ <div id="strip">
+
+  <div id="tabs" aria-label="Открытые вкладки"></div>
+
+  <button type="button"
+   id="addTab"
+   data-go="new"
+   data-icon="plus"
+   title="Новая вкладка · Ctrl+T"
+   aria-label="Новая вкладка"
+   aria-keyshortcuts="Control+T"></button>
+
+  <div id="drag" class="space" aria-hidden="true"></div>
+
+  <div id="windowKeys"
+   role="group"
+   aria-label="Управление окном">
+
+   <button type="button"
+    class="sys"
+    data-go="min"
+    data-icon="min"
+    title="Свернуть"
+    aria-label="Свернуть окно"></button>
+
+   <button type="button"
+    class="sys"
+    data-go="max"
+    data-icon="max"
+    title="Развернуть или восстановить"
+    aria-label="Развернуть или восстановить окно"></button>
+
+   <button type="button"
+    class="sys"
+    data-go="quit"
+    data-icon="x"
+    title="Закрыть"
+    aria-label="Закрыть окно"></button>
+
+  </div>
+ </div>
+
+
+ <!-- Навигация -->
+
+ <div id="tools" role="group" aria-label="Панель навигации">
+
+  <div class="directions">
+
+   <button type="button"
+    data-go="back"
+    data-icon="back"
+    title="Назад · Alt+←"
+    aria-label="Назад"
+    aria-keyshortcuts="Alt+ArrowLeft"
+    disabled></button>
+
+   <button type="button"
+    data-go="forward"
+    data-icon="forward"
+    title="Вперёд · Alt+→"
+    aria-label="Вперёд"
+    aria-keyshortcuts="Alt+ArrowRight"
+    disabled></button>
+
+  </div>
+
+  <button type="button"
+   data-go="reload"
+   data-icon="refresh"
+   title="Обновить · Ctrl+R"
+   aria-label="Обновить страницу"
+   aria-keyshortcuts="Control+R"></button>
+
+
+  <!-- Адресная строка -->
+
+  <form id="addressForm"
+   autocomplete="off"
+   aria-label="Адресная строка">
+
+   <button id="status"
+    data-go="sitePerms"
+    type="button"
+    title="Информация о сайте и разрешения"
+    aria-label="Информация о сайте"></button>
+
+   <input id="address"
+    type="text"
+    placeholder="Поиск или адрес сайта"
+    aria-label="Адресная строка"
+    autocomplete="off"
+    autocorrect="off"
+    autocapitalize="off"
+    enterkeyhint="go"
+    spellcheck="false">
+
+   <button type="button"
+    data-go="shield"
+    id="shield"
+    title="Защита и блокировка рекламы"
+    aria-label="Защита и блокировка рекламы"></button>
+
+   <button type="button"
+    data-go="qr"
+    id="shareQr"
+    data-icon="qr"
+    title="QR-код и чистая ссылка"
+    aria-label="Поделиться страницей"></button>
+
+   <button type="button"
+    data-go="bookmark"
+    data-icon="star"
+    title="Добавить в закладки · Ctrl+D"
+    aria-label="Закладки текущей страницы"
+    aria-keyshortcuts="Control+D"></button>
+
+  </form>
+
+
+  <!-- Закреплённые расширения -->
+
+  <div id="pinnedExts"
+   role="group"
+   aria-label="Закреплённые расширения"
+   hidden></div>
+
+
+  <!-- Быстрый доступ к инструментам -->
+
+  <button type="button"
+   id="quickTools"
+   data-go="tools"
+   title="Инструменты и приватность"
+   aria-label="Инструменты и приватность"
+   aria-controls="panel">
+
+   <svg viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true">
+
+    <path d="M4 6H9M13 6H20"/>
+    <path d="M4 12H15M19 12H20"/>
+    <path d="M4 18H5M9 18H20"/>
+
+    <circle cx="11" cy="6" r="2"/>
+    <circle cx="17" cy="12" r="2"/>
+    <circle cx="7" cy="18" r="2"/>
+
+   </svg>
+  </button>
+
+
+  <button type="button"
+   data-go="sidebar"
+   data-icon="sidebar"
+   title="Показать или скрыть боковую панель"
+   aria-label="Переключить боковую панель"
+   aria-controls="rail"></button>
+
+  <button type="button"
+   data-go="menu"
+   data-icon="menu"
+   title="Меню Клевера"
+   aria-label="Меню Клевера"
+   aria-controls="panel"></button>
+
+ </div>
+
+
+ <!-- Индикатор загрузки -->
+
+ <div id="progress" aria-hidden="true"></div>
+
+
+ <!-- Поиск по странице -->
+
+ <div id="findBar"
+  role="search"
+  aria-label="Поиск на странице"
+  hidden>
+
+  <svg class="findIcon"
+   viewBox="0 0 24 24"
+   fill="none"
+   stroke="currentColor"
+   stroke-width="2"
+   stroke-linecap="round"
+   aria-hidden="true">
+
+   <circle cx="10.5" cy="10.5" r="6.5"/>
+   <path d="M16 16L21 21"/>
+
+  </svg>
+
+  <input id="findInput"
+   type="text"
+   placeholder="Найти на странице"
+   aria-label="Поиск на странице"
+   title="Enter — следующее, Shift+Enter — предыдущее"
+   autocomplete="off"
+   autocorrect="off"
+   autocapitalize="off"
+   enterkeyhint="search"
+   spellcheck="false">
+
+  <span id="findStatus"
+   role="status"
+   aria-live="polite"
+   aria-atomic="true"></span>
+
+  <button type="button"
+   data-find="prev"
+   title="Предыдущее · Shift+Enter"
+   aria-label="Предыдущее совпадение">
+
+   <svg viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true">
+    <path d="M5 15L12 8L19 15"/>
+   </svg>
+
+  </button>
+
+  <button type="button"
+   data-find="next"
+   title="Следующее · Enter"
+   aria-label="Следующее совпадение">
+
+   <svg viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true">
+    <path d="M5 9L12 16L19 9"/>
+   </svg>
+
+  </button>
+
+  <button type="button"
+   data-find="close"
+   title="Закрыть · Esc"
+   aria-label="Закрыть поиск">
+
+   <svg viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    aria-hidden="true">
+    <path d="M6 6L18 18M18 6L6 18"/>
+   </svg>
+
+  </button>
+
+ </div>
+
 </header>
+
+
+<!-- Стартовая страница -->
+
 <main id="start">
-<div id="wall"></div><div id="frame" aria-hidden="true"></div>
-<div id="shade"></div>
-<div id="center">
-<h1><svg viewBox="0 0 100 100" fill="url(#tint)" aria-hidden="true">
-<g><use href="#petal"/></g>
-<g><use href="#petal" transform="rotate(90 50 50)"/></g>
-<g><use href="#petal" transform="rotate(180 50 50)"/></g>
-<g><use href="#petal" transform="rotate(270 50 50)"/></g></svg><span>Клевер</span></h1>
-<form id="searchForm" autocomplete="off">
-<button id="engine" type="button" title="Выбрать поисковую систему"></button>
-<input id="search" aria-label="Поиск" placeholder="Поиск в интернете или адрес сайта" spellcheck="false">
-<button type="submit" data-icon="search" title="Найти"></button>
-<div id="engines" hidden></div>
-</form>
-<div id="shortcuts"></div>
-</div>
-<footer>
-<button id="clock" data-go="clockStyle" title="Настроить часы"></button>
-<button id="themeBtn" data-go="theme"><span data-icon="tune"></span>Настроить</button>
-</footer>
+
+ <div id="wall" aria-hidden="true"></div>
+ <div id="frame" aria-hidden="true"></div>
+ <div id="shade" aria-hidden="true"></div>
+
+ <div id="center">
+
+  <!-- Логотип Клевера -->
+
+  <h1>
+   <svg viewBox="0 0 100 100"
+    fill="url(#tint)"
+    aria-hidden="true"
+    focusable="false">
+
+    <g>
+     <use href="#petal"/>
+    </g>
+
+    <g>
+     <use href="#petal" transform="rotate(90 50 50)"/>
+    </g>
+
+    <g>
+     <use href="#petal" transform="rotate(180 50 50)"/>
+    </g>
+
+    <g>
+     <use href="#petal" transform="rotate(270 50 50)"/>
+    </g>
+
+   </svg>
+
+   <span>Клевер</span>
+  </h1>
+
+
+  <!-- Поиск -->
+
+  <form id="searchForm"
+   autocomplete="off"
+   role="search"
+   aria-label="Поиск в интернете">
+
+   <button id="engine"
+    type="button"
+    title="Выбрать поисковую систему"
+    aria-label="Выбрать поисковую систему"
+    aria-controls="engines"></button>
+
+   <input id="search"
+    type="text"
+    aria-label="Поиск в интернете"
+    placeholder="Поиск в интернете или адрес сайта"
+    autocomplete="off"
+    autocorrect="off"
+    autocapitalize="off"
+    enterkeyhint="search"
+    spellcheck="false">
+
+   <button type="submit"
+    data-icon="search"
+    title="Найти"
+    aria-label="Выполнить поиск"></button>
+
+   <div id="engines"
+    role="group"
+    aria-label="Поисковые системы"
+    hidden></div>
+
+  </form>
+
+
+  <!-- Быстрые ссылки -->
+
+  <div id="shortcuts"
+   role="group"
+   aria-label="Быстрые ссылки"></div>
+
+ </div>
+
+
+ <!-- Нижняя панель -->
+
+ <footer>
+
+  <button type="button"
+   id="clock"
+   data-go="clockStyle"
+   title="Настроить часы"></button>
+
+  <button type="button"
+   id="themeBtn"
+   data-go="theme"
+   title="Настроить оформление">
+
+   <span data-icon="tune" aria-hidden="true"></span>
+   Настроить
+
+  </button>
+
+ </footer>
+
 </main>
-<aside id="panel" hidden>
-<div class="heading"><h2></h2><button id="panelClose" data-icon="x" title="Закрыть"></button></div>
-<div id="content"></div>
+
+
+<!-- Выдвижная панель -->
+
+<aside id="panel"
+ aria-labelledby="panelTitle"
+ hidden>
+
+ <div class="heading">
+
+  <h2 id="panelTitle"></h2>
+
+  <button type="button"
+   id="panelClose"
+   data-icon="x"
+   title="Закрыть"
+   aria-label="Закрыть панель"></button>
+
+ </div>
+
+ <div id="content"></div>
+
 </aside>
-<div id="toast" role="status"></div>
+
+
+<!-- Системные уведомления -->
+
+<div id="toast"
+ role="status"
+ aria-live="polite"
+ aria-atomic="true"></div>
+
+
 <!-- klever-code -->
-</body></html>
+
+</body>
+</html>

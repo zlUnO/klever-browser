@@ -1,18 +1,619 @@
-.srcPre{max-height:420px;overflow:auto;padding:10px;border-radius:10px;background:#0a0e18;border:1px solid var(--line);font:11.5px/1.45 Consolas,monospace;color:#dce6f7;white-space:pre-wrap;word-break:break-word;margin:0}
-.infoRow{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:4px 0;border-bottom:1px solid var(--line);font-size:12px}
-.infoRow span{color:var(--dim)}
-.infoRow b{color:#f5f8fe;text-align:right;overflow-wrap:anywhere}
-.infoRow small{color:#dce6f7;font-size:11px;text-align:right;overflow-wrap:anywhere;max-width:65%}
-.dvScroll{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:10px;margin-top:6px}
-.dvTable{width:100%;border-collapse:collapse;font-size:11.5px}
-.dvTable th,.dvTable td{padding:5px 8px;border:1px solid var(--line);text-align:left;color:#eef2fa}
-.dvTable th{background:#ffffff0d;font-weight:700;color:var(--accent)}
-#weatherChip{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:#ffffff0b;color:#f5f8fe;font:600 12px Manrope,sans-serif;cursor:pointer;margin-left:auto;margin-right:8px}
-#weatherChip:hover{background:var(--sel);border-color:var(--accent)}
-body.smoothTheme,body.smoothTheme #wall,body.smoothTheme #rail,body.smoothTheme header{transition:background-color .32s var(--ease),border-color .32s var(--ease),color .32s var(--ease)}
-@media(prefers-reduced-motion:reduce){body.smoothTheme,body.smoothTheme #wall,body.smoothTheme #rail,body.smoothTheme header{transition:none!important}}
-body[data-tab-ind="dot"] .tab.selected:before{content:"";position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:5px;height:5px;border-radius:50%;background:var(--accent)}
-body[data-tab-ind="glow"] .tab.selected{box-shadow:0 0 12px color-mix(in srgb,var(--accent) 55%,transparent)}
-body[data-tab-ind="corner"] .tab.selected{border-top-left-radius:10px;border-top:2px solid var(--accent)}
-body[data-tab-ind="line"] .tab.selected{border-bottom:2px solid var(--accent)}
-.game .srcPre,.game .dvScroll,.game #weatherChip{border-radius:10px 3px}
+:root {
+  --v10-bg:color-mix(in srgb,var(--bar) 72%,#080d16);
+  --v10-surface:color-mix(in srgb,var(--bar) 92%,white);
+  --v10-text:#edf3fc;
+  --v10-code:#dce6f7;
+  --v10-muted:var(--dim);
+  --v10-border:var(--line);
+  --v10-hover:color-mix(in srgb,var(--accent) 7%,transparent);
+  --v10-header:color-mix(in srgb,var(--bar) 94%,var(--accent));
+  --v10-radius:13px;
+  --v10-mono:"Cascadia Code","Cascadia Mono",Consolas,monospace;
+}
+
+body[data-theme="tgweb-light"]:not(.game) {
+  --v10-bg:#f2f4f9;
+  --v10-surface:#ffffff;
+  --v10-text:#242938;
+  --v10-code:#30384c;
+  --v10-muted:#697386;
+  --v10-border:#17233b18;
+  --v10-header:#e9eaf5;
+  --v10-hover:#7659ef0d;
+}
+
+/* Исходный код */
+
+.srcPre {
+  position:relative;
+  max-width:100%;
+  max-height:min(460px,58vh);
+  margin:0;
+  padding:14px;
+  overflow:auto;
+  overscroll-behavior:contain;
+  border:1px solid var(--v10-border);
+  border-radius:var(--v10-radius);
+  background:var(--v10-bg);
+  color:var(--v10-code);
+  box-shadow:inset 0 2px 8px #0000000b;
+
+  font:12px/1.65 var(--v10-mono);
+  font-variant-ligatures:none;
+  tab-size:2;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  word-break:normal;
+  text-align:left;
+
+  user-select:text;
+  cursor:text;
+  scrollbar-gutter:stable;
+}
+
+.srcPre:focus-visible {
+  outline:2px solid var(--accent);
+  outline-offset:2px;
+}
+
+.srcPre::selection,
+.srcPre *::selection,
+.dvTable ::selection {
+  background:color-mix(in srgb,var(--accent) 35%,transparent);
+  color:inherit;
+}
+
+.srcPre code {
+  font:inherit;
+  color:inherit;
+  white-space:inherit;
+  background:none;
+  padding:0;
+}
+
+.srcPre.nowrap {
+  white-space:pre;
+  overflow-wrap:normal;
+}
+
+/* Информация о сайте */
+
+.infoRow {
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:12px;
+  min-width:0;
+  padding:9px 2px;
+  border-bottom:1px solid var(--v10-border);
+  font-size:12.5px;
+  line-height:1.5;
+}
+
+.infoRow:last-child {
+  border-bottom:0;
+}
+
+.infoRow > span {
+  flex:0 1 auto;
+  min-width:0;
+  color:var(--v10-muted);
+  overflow-wrap:anywhere;
+}
+
+.infoRow > b,
+.infoRow > small {
+  min-width:0;
+  max-width:65%;
+  text-align:right;
+  overflow-wrap:anywhere;
+  word-break:normal;
+  user-select:text;
+  font-variant-numeric:tabular-nums;
+}
+
+.infoRow > b {
+  color:var(--v10-text);
+  font-weight:600;
+}
+
+.infoRow > small {
+  color:var(--v10-code);
+  font-size:11.5px;
+  line-height:1.55;
+}
+
+.infoRow > b:empty::after,
+.infoRow > small:empty::after {
+  content:"—";
+  color:var(--v10-muted);
+}
+
+.infoRow a {
+  color:var(--accent);
+  text-decoration:none;
+  overflow-wrap:anywhere;
+}
+
+.infoRow a:hover {
+  text-decoration:underline;
+}
+
+.infoRow:hover > span {
+  color:var(--v10-text);
+}
+
+/* Просмотр CSV и JSON */
+
+.dvScroll {
+  position:relative;
+  max-width:100%;
+  max-height:min(420px,52vh);
+  margin-top:10px;
+  overflow:auto;
+  overscroll-behavior:contain;
+  border:1px solid var(--v10-border);
+  border-radius:var(--v10-radius);
+  background:var(--v10-bg);
+  isolation:isolate;
+  user-select:text;
+}
+
+.dvScroll:focus-visible {
+  outline:2px solid var(--accent);
+  outline-offset:2px;
+}
+
+.dvTable {
+  width:100%;
+  min-width:100%;
+  border-collapse:separate;
+  border-spacing:0;
+  font-size:12px;
+  line-height:1.5;
+  text-align:left;
+  font-variant-numeric:tabular-nums;
+}
+
+.dvTable th,
+.dvTable td {
+  min-width:78px;
+  max-width:320px;
+  padding:8px 11px;
+  border:0;
+  border-right:1px solid var(--v10-border);
+  border-bottom:1px solid var(--v10-border);
+  color:var(--v10-text);
+  text-align:left;
+  vertical-align:top;
+  overflow-wrap:anywhere;
+}
+
+.dvTable th {
+  position:sticky;
+  top:0;
+  z-index:2;
+  padding-block:10px;
+  background:var(--v10-header);
+  color:var(--accent);
+  font-size:11.5px;
+  font-weight:700;
+  white-space:nowrap;
+  box-shadow:0 2px 5px #0000000c;
+}
+
+.dvTable td {
+  white-space:pre-wrap;
+  cursor:text;
+}
+
+.dvTable th:last-child,
+.dvTable td:last-child {
+  border-right:0;
+}
+
+.dvTable tbody tr:last-child td {
+  border-bottom:0;
+}
+
+.dvTable tbody tr:nth-child(even) td {
+  background:color-mix(
+    in srgb,
+    var(--v10-text) 3%,
+    transparent
+  );
+}
+
+.dvTable tbody tr:hover td {
+  background:var(--v10-hover);
+}
+
+.dvTable td:empty::after {
+  content:"—";
+  color:var(--v10-muted);
+  opacity:.55;
+}
+
+.dvTable td:focus-visible {
+  outline:2px solid var(--accent);
+  outline-offset:-2px;
+}
+
+/* Прокрутка кода и таблиц */
+
+.srcPre::-webkit-scrollbar,
+.dvScroll::-webkit-scrollbar {
+  width:7px;
+  height:7px;
+}
+
+.srcPre::-webkit-scrollbar-track,
+.dvScroll::-webkit-scrollbar-track {
+  background:transparent;
+}
+
+.srcPre::-webkit-scrollbar-thumb,
+.dvScroll::-webkit-scrollbar-thumb {
+  border:1px solid transparent;
+  border-radius:8px;
+  background:color-mix(
+    in srgb,
+    var(--v10-muted) 35%,
+    transparent
+  );
+  background-clip:padding-box;
+}
+
+.srcPre::-webkit-scrollbar-thumb:hover,
+.dvScroll::-webkit-scrollbar-thumb:hover {
+  background:color-mix(
+    in srgb,
+    var(--accent) 60%,
+    transparent
+  );
+  background-clip:padding-box;
+}
+
+.srcPre::-webkit-scrollbar-corner,
+.dvScroll::-webkit-scrollbar-corner {
+  background:transparent;
+}
+
+/* Виджет погоды */
+
+#weatherChip {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex-shrink:0;
+  gap:7px;
+
+  min-width:0;
+  max-width:min(220px,30vw);
+  min-height:32px;
+  height:auto;
+
+  margin-left:auto;
+  margin-right:8px;
+  padding:7px 13px;
+
+  border:1px solid var(--v10-border);
+  border-radius:999px;
+  background:color-mix(in srgb,var(--bar) 65%,transparent);
+  color:var(--v10-text);
+
+  font:600 12px/1.4 Manrope,"Segoe UI",sans-serif;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+
+  cursor:pointer;
+  backdrop-filter:blur(12px);
+
+  transition:
+    background-color .2s,
+    border-color .2s,
+    box-shadow .2s,
+    color .2s,
+    transform .2s var(--ease);
+}
+
+#weatherChip:hover {
+  color:var(--accent);
+  background:var(--sel);
+  border-color:color-mix(
+    in srgb,
+    var(--accent) 60%,
+    transparent
+  );
+  box-shadow:0 4px 16px var(--sel);
+  transform:translateY(-2px);
+}
+
+#weatherChip:active {
+  transform:scale(.97);
+}
+
+#weatherChip:focus-visible {
+  outline:2px solid var(--accent);
+  outline-offset:3px;
+}
+
+#weatherChip > span {
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+
+#weatherChip svg {
+  flex:none;
+  width:17px;
+  height:17px;
+}
+
+#weatherChip img {
+  flex:none;
+  width:22px;
+  height:22px;
+  object-fit:contain;
+}
+
+#weatherChip[aria-busy="true"] {
+  opacity:.7;
+  cursor:progress;
+}
+
+#weatherChip:disabled {
+  opacity:.55;
+  cursor:default;
+  transform:none;
+  box-shadow:none;
+}
+
+/* Плавное переключение оформления */
+
+body.smoothTheme:not(.eco):not(.still),
+body.smoothTheme:not(.eco):not(.still) :is(
+  #wall,
+  #rail,
+  header,
+  #strip,
+  #tools,
+  .srcPre,
+  .dvScroll,
+  .dvTable th
+) {
+  transition:
+    background-color .32s var(--ease),
+    border-color .32s var(--ease),
+    color .32s var(--ease);
+}
+
+/* Индикаторы активной вкладки */
+
+body[data-tab-ind] #tabs .tab.selected {
+  position:relative;
+}
+
+/* Точка */
+
+body[data-tab-ind="dot"] #tabs .tab.selected::before {
+  content:"";
+  position:absolute;
+  left:50%;
+  bottom:2px;
+  width:5px;
+  height:5px;
+  border-radius:50%;
+  background:var(--accent);
+  box-shadow:0 0 8px var(--accent);
+  transform:translateX(-50%);
+  pointer-events:none;
+}
+
+/* Свечение */
+
+body[data-tab-ind="glow"] #tabs .tab.selected {
+  box-shadow:
+    inset 0 0 0 1px
+      color-mix(in srgb,var(--accent) 38%,transparent),
+    inset 0 0 16px
+      color-mix(in srgb,var(--accent) 10%,transparent),
+    0 0 12px
+      color-mix(in srgb,var(--accent) 32%,transparent);
+}
+
+/* Верхний угол */
+
+body[data-tab-ind="corner"] #tabs .tab.selected {
+  box-shadow:
+    inset 0 2px 0 var(--accent),
+    inset 2px 0 0
+      color-mix(in srgb,var(--accent) 48%,transparent);
+}
+
+/* Нижняя линия */
+
+body[data-tab-ind="line"] #tabs .tab.selected {
+  box-shadow:
+    inset 0 -2px 0 var(--accent),
+    inset 0 0 0 1px
+      color-mix(in srgb,var(--accent) 10%,transparent);
+}
+
+/* Закреплённые и компактные вкладки */
+
+body[data-tab-ind="dot"] #tabs .tab.pinned.selected::before,
+body.iconTabs[data-tab-ind="dot"] #tabs .tab.selected::before {
+  width:4px;
+  height:4px;
+  bottom:2px;
+}
+
+body.compact[data-tab-ind="dot"] #tabs .tab.selected::before {
+  bottom:1px;
+  width:4px;
+  height:4px;
+}
+
+/* Game-режим */
+
+body.game {
+  --v10-bg:color-mix(in srgb,var(--bar) 70%,#070a11);
+  --v10-surface:color-mix(in srgb,var(--bar) 90%,var(--accent));
+  --v10-header:color-mix(in srgb,var(--bar) 88%,var(--accent));
+  --v10-hover:color-mix(in srgb,var(--accent) 9%,transparent);
+  --v10-radius:12px 3px;
+}
+
+.game .srcPre,
+.game .dvScroll {
+  border-color:color-mix(
+    in srgb,
+    var(--accent) 22%,
+    transparent
+  );
+}
+
+.game .srcPre {
+  box-shadow:inset 3px 0 0
+    color-mix(in srgb,var(--accent) 35%,transparent);
+}
+
+.game #weatherChip {
+  border-radius:11px 3px;
+  border-color:color-mix(
+    in srgb,
+    var(--accent) 28%,
+    transparent
+  );
+  backdrop-filter:none;
+}
+
+.game .dvTable th {
+  letter-spacing:.15px;
+}
+
+/* Компактный режим */
+
+.compact .srcPre {
+  padding:10px;
+  font-size:11.5px;
+}
+
+.compact .infoRow {
+  padding-block:6px;
+}
+
+.compact .dvTable td,
+.compact .dvTable th {
+  padding:6px 8px;
+}
+
+.compact #weatherChip {
+  min-height:28px;
+  padding:5px 10px;
+  font-size:11.5px;
+}
+
+/* Адаптивность */
+
+@media(max-width:760px) {
+  .srcPre {
+    padding:11px;
+    font-size:11.5px;
+  }
+
+  .infoRow {
+    gap:8px;
+    font-size:12px;
+  }
+
+  .dvTable {
+    font-size:11.5px;
+  }
+
+  .dvTable th,
+  .dvTable td {
+    min-width:65px;
+    padding:7px 9px;
+  }
+
+  #weatherChip {
+    max-width:150px;
+    gap:5px;
+    padding:6px 10px;
+    margin-right:4px;
+  }
+}
+
+@media(max-width:520px) {
+  #weatherChip {
+    max-width:105px;
+    padding:5px 8px;
+    margin-right:2px;
+    font-size:11px;
+  }
+
+  .infoRow > b,
+  .infoRow > small {
+    max-width:60%;
+  }
+}
+
+@media(max-height:550px) {
+  .srcPre {
+    max-height:46vh;
+  }
+
+  .dvScroll {
+    max-height:42vh;
+  }
+}
+
+/* Экономия ресурсов */
+
+body.eco #weatherChip,
+body.still #weatherChip {
+  backdrop-filter:none;
+  background:var(--bar);
+  box-shadow:none;
+}
+
+body.eco #weatherChip:hover,
+body.still #weatherChip:hover {
+  transform:none;
+  box-shadow:none;
+}
+
+body.eco[data-tab-ind="glow"] #tabs .tab.selected {
+  box-shadow:inset 0 0 0 1px var(--accent);
+}
+
+body.eco[data-tab-ind="dot"] #tabs .tab.selected::before {
+  box-shadow:none;
+}
+
+body.eco .srcPre,
+body.eco .dvTable th {
+  box-shadow:none;
+}
+
+@media(prefers-reduced-motion:reduce) {
+  body.smoothTheme,
+  body.smoothTheme #wall,
+  body.smoothTheme #rail,
+  body.smoothTheme header,
+  body.smoothTheme #strip,
+  body.smoothTheme #tools,
+  #weatherChip {
+    transition:none!important;
+  }
+
+  #weatherChip:hover,
+  #weatherChip:active {
+    transform:none;
+  }
+}

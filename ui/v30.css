@@ -1,72 +1,1459 @@
-/* === Klever v1.0.30: Custom Sidebar, Web Panels, Screenshot Annotator, EQ Presets, Quick Snippets, Custom Hotkeys === */
+/* Клевер — боковая панель и дополнительные инструменты */
 
-/* Custom sidebar items & Web Panel header */
-#railCustom{display:flex;flex-direction:column;gap:4px;padding:4px 0;margin:2px 0;border-top:1px solid rgba(255,255,255,.08)}
-body[data-theme="tgweb-light"] #railCustom{border-top-color:rgba(15,23,42,.10)}
-.sbCustomBtn{position:relative;width:34px;height:32px;margin:0 auto;border-radius:10px;border:1px solid transparent;background:transparent;color:inherit;display:grid;place-items:center;cursor:pointer;opacity:.82;transition:transform .14s ease,background .14s ease,opacity .14s ease}
-.sbCustomBtn:hover{opacity:1;background:rgba(255,255,255,.10);transform:translateY(-1px)}
-body[data-theme="tgweb-light"] .sbCustomBtn:hover{background:rgba(15,23,42,.08)}
-.sbCustomBtn.active{opacity:1;background:rgba(135,116,225,.24);border-color:var(--sb-c,#8774e1)}
-.sbCustomBtn svg{width:16px;height:16px}
-.sbDot{position:absolute;right:4px;bottom:4px;width:5px;height:5px;border-radius:50%;background:var(--sb-c,#8774e1)}
-.sbHidden{display:none!important}
+body {
+  --v30-bg:var(--v27-bg,#171b25);
+  --v30-glass:var(--v27-glass,#171b25f2);
+  --v30-text:var(--v27-text,#eef2fa);
+  --v30-muted:var(--v27-muted,#a5afbf);
+  --v30-surface:#ffffff0b;
+  --v30-hover:#ffffff16;
+  --v30-border:#ffffff18;
 
-/* Web Panel docked header (WinForms sibling WebView2 sits right beneath it) */
-#wpHeader{position:fixed;z-index:35;left:50px;top:40px;height:40px;display:flex;align-items:center;gap:4px;padding:0 8px;border-right:1px solid rgba(255,255,255,.10);border-bottom:1px solid rgba(255,255,255,.10);background:rgba(22,25,34,.92);color:#eef0f6;box-sizing:border-box}
-#wpHeader[hidden]{display:none!important}
-body[data-theme="tgweb-light"] #wpHeader{background:rgba(244,246,251,.96);color:#181a20;border-color:rgba(15,23,42,.12)}
-#wpHeader .wpTitle{flex:1;min-width:0;font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:4px}
-#wpHeader button{width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:inherit;display:grid;place-items:center;cursor:pointer;opacity:.78}
-#wpHeader button:hover{opacity:1;background:rgba(255,255,255,.12)}
-body[data-theme="tgweb-light"] #wpHeader button:hover{background:rgba(15,23,42,.08)}
-#wpHeader button svg{width:14px;height:14px}
-#wpResize{position:fixed;z-index:36;top:40px;bottom:0;width:6px;cursor:col-resize;background:transparent}
-#wpResize[hidden]{display:none!important}
-#wpResize:hover{background:rgba(135,116,225,.45)}
+  --v30-soft:color-mix(in srgb,var(--accent) 12%,transparent);
+  --v30-active:color-mix(in srgb,var(--accent) 23%,transparent);
+  --v30-outline:color-mix(in srgb,var(--accent) 38%,transparent);
 
-/* Sidebar context menu */
-#sbMenu{position:fixed;z-index:9970;min-width:190px;padding:6px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(22,25,34,.94);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:0 16px 40px rgba(0,0,0,.48);color:#eef0f6}
-#sbMenu[hidden]{display:none!important}
-body[data-theme="tgweb-light"] #sbMenu{background:rgba(248,250,253,.96);color:#181a20;border-color:rgba(15,23,42,.12)}
-#sbMenu button{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;border:0;border-radius:8px;background:transparent;color:inherit;font-size:12.5px;text-align:left;cursor:pointer}
-#sbMenu button:hover{background:rgba(135,116,225,.24)}
+  --v30-danger:#ff96a8;
+  --v30-danger-bg:#f43f5e1c;
 
-/* Sidebar customization drawer rows */
-.sbPresetGrid{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
-.sbPresetGrid button{font-size:11.5px;padding:5px 9px;border-radius:9px;border:1px solid rgba(135,116,225,.32);background:rgba(135,116,225,.12);color:inherit;cursor:pointer}
-.sbPresetGrid button:hover{background:rgba(135,116,225,.26)}
-.sbItemRow{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);margin-bottom:6px;font-size:12.5px}
-body[data-theme="tgweb-light"] .sbItemRow{background:rgba(15,23,42,.04);border-color:rgba(15,23,42,.09)}
-.sbItemRow .trim{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sbItemRow button{width:26px;height:26px;border:0;border-radius:7px;background:rgba(255,255,255,.08);color:inherit;cursor:pointer;display:grid;place-items:center;padding:0;font-size:12px}
-body[data-theme="tgweb-light"] .sbItemRow button{background:rgba(15,23,42,.08)}
+  --v30-radius:13px;
+  --v30-button:9px;
+  --v30-shadow:0 14px 38px #0004;
+  --v30-blur:blur(20px) saturate(145%);
+  --v30-ease:cubic-bezier(.22,1,.36,1);
 
-/* Audio EQ preset pills inside Media Mini-Player */
-.mmEqRow{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;padding-top:7px;border-top:1px solid rgba(255,255,255,.10)}
-body[data-theme="tgweb-light"] .mmEqRow{border-top-color:rgba(15,23,42,.10)}
-.mmEqPill{flex:1 0 30%;font-size:10px;font-weight:600;padding:4px 4px;border-radius:7px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:inherit;cursor:pointer;text-align:center}
-.mmEqPill:hover{background:rgba(135,116,225,.24)}
-.mmEqPill.active{background:rgba(135,116,225,.38);border-color:#a78bfa}
-body[data-theme="tgweb-light"] .mmEqPill{border-color:rgba(15,23,42,.12);background:rgba(15,23,42,.05)}
-body[data-theme="tgweb-light"] .mmEqPill.active{background:rgba(123,97,255,.20);border-color:#7b61ff;color:#4c1d95}
+  --wp-left:50px;
+  --wp-top:40px;
+  --wp-height:40px;
+}
 
-/* Screenshot Annotator Liquid Glass Modal */
-#annotBackdrop{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:18px;background:rgba(8,10,16,.76);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-#annotBackdrop[hidden]{display:none!important}
-.annotBar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 12px;border-radius:14px;border:1px solid rgba(255,255,255,.16);background:rgba(24,27,36,.92);color:#eef0f6;max-width:96vw}
-.annotBar button{height:30px;padding:0 10px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.08);color:inherit;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
-.annotBar button.active{background:rgba(135,116,225,.42);border-color:#a78bfa}
-.annotBar button.primary{background:#8774e1;border-color:#8774e1;color:#fff;font-weight:600}
-.annotSwatch{width:20px!important;height:20px!important;padding:0!important;border-radius:50%!important;border:2px solid rgba(255,255,255,.3)!important}
-.annotSwatch.active{border-color:#fff!important;transform:scale(1.16)}
-.annotStage{max-width:94vw;max-height:74vh;overflow:auto;border-radius:12px;border:1px solid rgba(255,255,255,.16);box-shadow:0 24px 64px rgba(0,0,0,.6);background:#000}
-#annotCanvas{display:block;cursor:crosshair}
+body[data-theme="tgweb-light"]:not(.game) {
+  --v30-bg:#f8f9fd;
+  --v30-glass:#f8f9fdf5;
+  --v30-text:#202536;
+  --v30-muted:#687287;
+  --v30-surface:#17233b08;
+  --v30-hover:#17233b11;
+  --v30-border:#17233b18;
+  --v30-danger:#bb2947;
+  --v30-danger-bg:#e11d4812;
+  --v30-shadow:0 14px 36px #17233b22;
+}
 
-/* Hotkeys Editor rows */
-.hkRow{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);margin-bottom:5px;font-size:12px}
-body[data-theme="tgweb-light"] .hkRow{background:rgba(15,23,42,.04);border-color:rgba(15,23,42,.09)}
-.hkRow .hkLbl{flex:1;min-width:0}
-.hkKeyBtn{padding:4px 9px;border-radius:7px;border:1px solid rgba(135,116,225,.35);background:rgba(135,116,225,.14);color:inherit;font-size:11.5px;font-family:ui-monospace,Consolas,monospace;cursor:pointer;white-space:nowrap}
-.hkKeyBtn.rec{background:#f43f5e;border-color:#f43f5e;color:#fff}
-.hkConflict{font-size:11.5px;color:#fda4af;margin:4px 0 8px}
-body[data-theme="tgweb-light"] .hkConflict{color:#b91c1c}
+body.game {
+  --v30-radius:13px 4px;
+  --v30-button:10px 3px;
+  --v30-border:color-mix(in srgb,var(--accent) 20%,transparent);
+  --v30-glass:var(--v30-bg);
+  --v30-blur:none;
+}
+
+body.eco,
+body.still {
+  --v30-blur:none;
+  --v30-glass:var(--v30-bg);
+}
+
+body.eco {
+  --v30-shadow:0 5px 16px #0002;
+}
+
+/* Пользовательские элементы боковой панели */
+
+#railCustom {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  flex:0 1 auto;
+  gap:5px;
+
+  width:100%;
+  min-height:0;
+  max-height:clamp(90px,28vh,290px);
+
+  margin:2px 0;
+  padding:7px 3px 4px;
+
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:none;
+
+  border-top:1px solid var(--v30-border);
+}
+
+#railCustom:empty {
+  display:none;
+}
+
+#railCustom::-webkit-scrollbar {
+  display:none;
+}
+
+#railCustom .sbCustomBtn {
+  position:relative;
+
+  display:grid;
+  place-items:center;
+  flex:none;
+
+  width:36px;
+  min-width:36px;
+  height:35px;
+
+  margin:0;
+  padding:0;
+
+  border:1px solid transparent;
+  border-radius:11px;
+
+  background:transparent;
+  color:var(--v30-muted);
+
+  opacity:.88;
+  cursor:pointer;
+
+  transition:
+    transform .18s var(--v30-ease),
+    background-color .16s,
+    border-color .16s,
+    box-shadow .18s,
+    color .16s,
+    opacity .16s;
+}
+
+#railCustom .sbCustomBtn:hover:not(:disabled) {
+  opacity:1;
+  color:var(--v30-text);
+  background:var(--v30-hover);
+  transform:translateY(-1px);
+}
+
+#railCustom .sbCustomBtn:active:not(:disabled) {
+  transform:scale(.92);
+}
+
+#railCustom .sbCustomBtn.active {
+  opacity:1;
+
+  color:var(--sb-c,var(--accent));
+
+  background:color-mix(
+    in srgb,
+    var(--sb-c,var(--accent)) 17%,
+    transparent
+  );
+
+  border-color:color-mix(
+    in srgb,
+    var(--sb-c,var(--accent)) 55%,
+    transparent
+  );
+
+  box-shadow:inset 0 0 12px
+    color-mix(
+      in srgb,
+      var(--sb-c,var(--accent)) 9%,
+      transparent
+    );
+}
+
+#railCustom .sbCustomBtn.active::before {
+  display:none;
+}
+
+#railCustom .sbCustomBtn svg:not(.stroke) {
+  width:18px;
+  height:18px;
+}
+
+#railCustom .sbCustomBtn img {
+  width:19px;
+  height:19px;
+  object-fit:contain;
+  border-radius:5px;
+  pointer-events:none;
+}
+
+#railCustom .sbCustomBtn.dragging {
+  opacity:.4;
+  cursor:grabbing;
+}
+
+#railCustom .sbCustomBtn.drop {
+  border-color:var(--accent);
+  background:var(--v30-soft);
+}
+
+.sbDot {
+  position:absolute;
+  right:4px;
+  bottom:4px;
+
+  width:7px;
+  height:7px;
+
+  border-radius:50%;
+  background:var(--sb-c,var(--accent));
+
+  box-shadow:0 0 0 2px var(--v30-bg);
+  pointer-events:none;
+}
+
+.sbHidden {
+  display:none!important;
+}
+
+/* Заголовок нативной веб-панели */
+
+#wpHeader {
+  position:fixed;
+  z-index:35;
+
+  left:var(--wp-left);
+  top:var(--wp-top);
+  height:var(--wp-height);
+
+  display:flex;
+  align-items:center;
+  gap:4px;
+
+  min-width:0;
+  padding:0 8px;
+
+  box-sizing:border-box;
+
+  border-right:1px solid var(--v30-border);
+  border-bottom:1px solid var(--v30-border);
+
+  background:var(--v30-bg);
+  color:var(--v30-text);
+
+  -webkit-app-region:no-drag;
+  app-region:no-drag;
+}
+
+#wpHeader[hidden],
+#wpResize[hidden],
+#sbMenu[hidden],
+#annotBackdrop[hidden] {
+  display:none!important;
+}
+
+#wpHeader .wpTitle {
+  flex:1;
+  min-width:0;
+  padding-left:5px;
+
+  color:var(--v30-text);
+
+  font-size:12.5px;
+  font-weight:650;
+  line-height:1.4;
+
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+
+#wpHeader > img {
+  flex:none;
+  width:17px;
+  height:17px;
+  border-radius:5px;
+  object-fit:contain;
+}
+
+#wpHeader button {
+  display:grid;
+  place-items:center;
+  flex:none;
+
+  width:28px;
+  min-width:28px;
+  height:28px;
+  padding:0;
+
+  border:0;
+  border-radius:8px;
+
+  color:var(--v30-muted);
+  background:transparent;
+
+  cursor:pointer;
+}
+
+#wpHeader button:hover:not(:disabled) {
+  color:var(--v30-text);
+  background:var(--v30-hover);
+}
+
+#wpHeader button.active {
+  color:var(--accent);
+  background:var(--v30-active);
+}
+
+#wpHeader button svg {
+  width:15px;
+  height:15px;
+}
+
+#wpHeader button:disabled {
+  opacity:.35;
+}
+
+#wpHeader button[data-wp="close"]:hover,
+#wpHeader button[data-wp-close]:hover {
+  background:var(--v30-danger-bg);
+  color:var(--v30-danger);
+}
+
+/* Изменение ширины веб-панели */
+
+#wpResize {
+  position:fixed;
+  z-index:36;
+
+  top:var(--wp-top);
+  bottom:0;
+
+  width:6px;
+
+  background:transparent;
+  cursor:col-resize;
+  touch-action:none;
+  user-select:none;
+
+  -webkit-app-region:no-drag;
+  app-region:no-drag;
+}
+
+#wpResize::before {
+  content:"";
+  position:absolute;
+
+  top:0;
+  bottom:0;
+  left:2px;
+
+  width:2px;
+
+  border-radius:4px;
+  background:transparent;
+
+  transition:
+    background-color .16s,
+    box-shadow .16s;
+
+  pointer-events:none;
+}
+
+#wpResize:hover::before,
+#wpResize:active::before,
+#wpResize.dragging::before {
+  background:var(--accent);
+  box-shadow:0 0 8px var(--v30-outline);
+}
+
+#wpResize:active,
+#wpResize.dragging {
+  background:var(--v30-soft);
+}
+
+/* Контекстное меню боковой панели */
+
+#sbMenu {
+  position:fixed;
+  z-index:890;
+
+  min-width:min(208px,calc(100vw - 16px));
+  max-width:min(320px,calc(100vw - 16px));
+  max-height:calc(100vh - 16px);
+
+  overflow:auto;
+  overscroll-behavior:contain;
+
+  padding:6px;
+
+  border:1px solid var(--v30-border);
+  border-radius:15px;
+
+  background:var(--v30-glass);
+  color:var(--v30-text);
+
+  backdrop-filter:var(--v30-blur);
+  -webkit-backdrop-filter:var(--v30-blur);
+
+  box-shadow:
+    inset 0 1px 0 #ffffff0b,
+    var(--v30-shadow);
+
+  transform-origin:top left;
+}
+
+#sbMenu button {
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:10px;
+
+  width:100%;
+  min-width:0;
+  min-height:35px;
+  height:auto;
+
+  padding:8px 11px;
+
+  border:0;
+  border-radius:9px;
+
+  background:transparent;
+  color:var(--v30-text);
+
+  font-size:12.5px;
+  font-weight:500;
+  line-height:1.4;
+
+  text-align:left;
+  overflow-wrap:anywhere;
+
+  cursor:pointer;
+}
+
+#sbMenu button svg {
+  width:16px;
+  height:16px;
+  color:var(--v30-muted);
+}
+
+#sbMenu button:hover:not(:disabled),
+#sbMenu button:focus-visible {
+  background:var(--v30-soft);
+  color:var(--accent);
+}
+
+#sbMenu button:hover svg {
+  color:inherit;
+}
+
+#sbMenu button.warn,
+#sbMenu button.danger {
+  color:var(--v30-danger);
+}
+
+#sbMenu button.warn:hover,
+#sbMenu button.danger:hover {
+  color:var(--v30-danger);
+  background:var(--v30-danger-bg);
+}
+
+#sbMenu hr {
+  margin:5px 7px;
+  background:var(--v30-border);
+}
+
+#sbMenu kbd {
+  margin-left:auto;
+  color:var(--v30-muted);
+  font-size:10.5px;
+}
+
+/* Настройка боковой панели */
+
+.sbPresetGrid {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:7px;
+
+  margin-bottom:13px;
+}
+
+.sbPresetGrid button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+
+  min-width:0;
+  min-height:32px;
+  height:auto;
+
+  padding:6px 11px;
+
+  border:1px solid var(--v30-outline);
+  border-radius:var(--v30-button);
+
+  background:var(--v30-soft);
+  color:var(--v30-text);
+
+  font-size:12px;
+  font-weight:550;
+  line-height:1.4;
+
+  cursor:pointer;
+}
+
+.sbPresetGrid button:hover:not(:disabled) {
+  background:var(--v30-active);
+  border-color:var(--accent);
+  color:var(--accent);
+}
+
+.sbPresetGrid button.active,
+.sbPresetGrid button[aria-pressed="true"] {
+  color:var(--accent);
+  background:var(--v30-active);
+  border-color:var(--v30-outline);
+}
+
+.sbPresetGrid button svg {
+  width:15px;
+  height:15px;
+}
+
+.sbItemRow,
+.hkRow {
+  display:flex;
+  align-items:center;
+  gap:8px;
+
+  min-width:0;
+  min-height:45px;
+
+  margin-bottom:7px;
+  padding:7px 9px;
+
+  border:1px solid var(--v30-border);
+  border-radius:var(--v30-radius);
+
+  background:var(--v30-surface);
+  color:var(--v30-text);
+
+  font-size:12.5px;
+
+  transition:
+    border-color .16s,
+    background-color .16s;
+}
+
+.sbItemRow:hover,
+.hkRow:hover {
+  background:var(--v30-hover);
+  border-color:var(--v30-outline);
+}
+
+.sbItemRow:focus-within,
+.hkRow:focus-within {
+  border-color:var(--v30-outline);
+}
+
+.sbItemRow .trim {
+  flex:1;
+  min-width:0;
+
+  font-weight:500;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+
+.sbItemRow small {
+  display:block;
+  margin-top:2px;
+
+  color:var(--v30-muted);
+  font-size:11px;
+
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+
+.sbItemRow > svg {
+  width:17px;
+  height:17px;
+  color:var(--v30-muted);
+}
+
+.sbItemRow > img {
+  flex:none;
+  width:18px;
+  height:18px;
+  object-fit:contain;
+  border-radius:5px;
+}
+
+.sbItemRow button {
+  display:grid;
+  place-items:center;
+  flex:none;
+
+  width:28px;
+  min-width:28px;
+  height:28px;
+  padding:0;
+  margin:0;
+
+  border:1px solid transparent;
+  border-radius:8px;
+
+  background:var(--v30-surface);
+  color:var(--v30-muted);
+
+  font-size:12px;
+  cursor:pointer;
+}
+
+.sbItemRow button svg {
+  width:15px;
+  height:15px;
+}
+
+.sbItemRow button:hover:not(:disabled) {
+  background:var(--v30-active);
+  border-color:var(--v30-outline);
+  color:var(--accent);
+}
+
+.sbItemRow button.warn:hover,
+.sbItemRow button.danger:hover {
+  color:var(--v30-danger);
+  background:var(--v30-danger-bg);
+  border-color:transparent;
+}
+
+.sbItemRow.dragging {
+  opacity:.45;
+}
+
+.sbItemRow.drop {
+  background:var(--v30-soft);
+  border-color:var(--accent);
+}
+
+.sbItemRow input[type="color"] {
+  flex:none;
+  width:32px;
+  height:28px;
+}
+
+/* Эквалайзер мини-плеера */
+
+.mmEqRow {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:5px;
+
+  min-width:0;
+
+  margin-top:10px;
+  padding-top:9px;
+
+  border-top:1px solid var(--v30-border);
+}
+
+.mmEqRow:empty {
+  display:none;
+}
+
+.mmEqRow .mmEqPill {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+
+  width:100%;
+  min-width:0;
+  min-height:27px;
+  height:auto;
+
+  margin:0;
+  padding:5px 4px;
+
+  border:1px solid var(--v30-border);
+  border-radius:8px;
+
+  background:var(--v30-surface);
+  color:var(--v30-muted);
+
+  font-size:10.5px;
+  font-weight:600;
+  line-height:1.35;
+  text-align:center;
+
+  overflow-wrap:anywhere;
+  cursor:pointer;
+
+  transition:
+    color .16s,
+    background-color .16s,
+    border-color .16s;
+}
+
+.mmEqRow .mmEqPill:hover:not(:disabled) {
+  background:var(--v30-soft);
+  border-color:var(--v30-outline);
+  color:var(--v30-text);
+}
+
+.mmEqRow .mmEqPill.active,
+.mmEqRow .mmEqPill[aria-pressed="true"] {
+  background:var(--v30-active);
+  border-color:var(--accent);
+  color:var(--accent);
+}
+
+/* Редактор скриншотов */
+
+#annotBackdrop {
+  position:fixed;
+  inset:0;
+  z-index:1050;
+
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:12px;
+
+  min-width:0;
+  min-height:0;
+
+  padding:18px;
+
+  overflow:hidden;
+
+  background:#080b14c9;
+
+  backdrop-filter:blur(14px) saturate(115%);
+  -webkit-backdrop-filter:blur(14px) saturate(115%);
+}
+
+body[data-theme="tgweb-light"]:not(.game) #annotBackdrop {
+  background:#19213975;
+}
+
+.annotBar {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:wrap;
+  flex:none;
+  gap:7px;
+
+  min-width:0;
+  max-width:100%;
+  max-height:35vh;
+
+  padding:9px 12px;
+
+  overflow:auto;
+  overscroll-behavior:contain;
+
+  border:1px solid var(--v30-border);
+  border-radius:16px;
+
+  background:var(--v30-bg);
+  color:var(--v30-text);
+
+  box-shadow:
+    inset 0 1px 0 #ffffff0c,
+    var(--v30-shadow);
+}
+
+.annotBar button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+
+  width:auto;
+  min-width:32px;
+  height:33px;
+
+  margin:0;
+  padding:0 11px;
+
+  border:1px solid var(--v30-border);
+  border-radius:9px;
+
+  background:var(--v30-surface);
+  color:var(--v30-text);
+
+  font-size:12px;
+  font-weight:500;
+
+  white-space:nowrap;
+  cursor:pointer;
+}
+
+.annotBar button svg {
+  width:16px;
+  height:16px;
+}
+
+.annotBar button:not(.annotSwatch):hover:not(:disabled) {
+  background:var(--v30-hover);
+  border-color:var(--v30-outline);
+  color:var(--accent);
+}
+
+.annotBar button.active:not(.annotSwatch),
+.annotBar button[aria-pressed="true"]:not(.annotSwatch) {
+  color:var(--accent);
+  background:var(--v30-active);
+  border-color:var(--accent);
+}
+
+.annotBar button.primary,
+.annotBar button.primary:hover:not(:disabled) {
+  width:auto;
+  margin:0;
+
+  background:var(--grad);
+  border-color:transparent;
+  color:var(--onFill);
+
+  font-weight:650;
+}
+
+.annotBar button.primary:hover:not(:disabled) {
+  box-shadow:0 4px 14px var(--v30-soft);
+}
+
+.annotBar button.warn:hover:not(:disabled) {
+  background:var(--v30-danger-bg);
+  border-color:transparent;
+  color:var(--v30-danger);
+}
+
+.annotBar button:disabled {
+  opacity:.35;
+  cursor:default;
+}
+
+.annotBar input[type="range"] {
+  flex:0 1 105px;
+  width:105px;
+  min-width:65px;
+  margin:0;
+
+  accent-color:var(--accent);
+}
+
+.annotBar input[type="color"] {
+  flex:none;
+  width:32px;
+  min-width:32px;
+  height:30px;
+
+  padding:0;
+  margin:0;
+
+  border-radius:8px;
+}
+
+.annotBar input[type="number"] {
+  flex:none;
+  width:58px;
+  height:31px;
+
+  padding:0 7px;
+
+  border:1px solid var(--v30-border);
+  border-radius:8px;
+
+  background:var(--v30-surface);
+  color:var(--v30-text);
+
+  font-size:12px;
+  text-align:center;
+}
+
+.annotBar select {
+  width:auto;
+  min-width:70px;
+  height:32px;
+  margin:0;
+  padding:0 8px;
+
+  border:1px solid var(--v30-border);
+  border-radius:9px;
+  background:var(--v30-surface);
+
+  font-size:12px;
+}
+
+.annotBar .annotSwatch {
+  flex:none;
+
+  width:23px!important;
+  min-width:23px!important;
+  height:23px!important;
+
+  margin:2px;
+  padding:0!important;
+
+  border:2px solid #ffffff60!important;
+  border-radius:50%!important;
+
+  background-clip:padding-box;
+
+  box-shadow:0 0 0 1px #0003;
+
+  cursor:pointer;
+
+  transition:
+    transform .15s var(--v30-ease),
+    box-shadow .15s;
+}
+
+.annotBar .annotSwatch:hover:not(:disabled) {
+  transform:scale(1.1);
+  box-shadow:0 0 0 2px var(--v30-outline);
+}
+
+.annotBar .annotSwatch.active,
+.annotBar .annotSwatch[aria-pressed="true"] {
+  border-color:white!important;
+
+  transform:scale(1.12);
+
+  box-shadow:
+    0 0 0 2px var(--v30-bg),
+    0 0 0 4px var(--accent);
+}
+
+.annotBar .annotSwatch:focus-visible {
+  outline:2px solid var(--accent);
+  outline-offset:4px;
+}
+
+/* Рабочая область изображения */
+
+.annotStage {
+  position:relative;
+  flex:0 1 auto;
+
+  min-width:0;
+  min-height:0;
+  max-width:100%;
+  max-height:calc(100vh - 110px);
+
+  overflow:auto;
+  overscroll-behavior:contain;
+
+  border:1px solid #ffffff26;
+  border-radius:14px;
+
+  background:#10131b;
+
+  box-shadow:0 22px 60px #0006;
+
+  isolation:isolate;
+}
+
+.annotStage::-webkit-scrollbar {
+  width:9px;
+  height:9px;
+}
+
+.annotStage::-webkit-scrollbar-track {
+  background:#ffffff08;
+}
+
+.annotStage::-webkit-scrollbar-thumb {
+  background:#ffffff35;
+  border:2px solid #10131b;
+  border-radius:10px;
+}
+
+.annotStage::-webkit-scrollbar-thumb:hover {
+  background:#ffffff65;
+}
+
+.annotStage::-webkit-scrollbar-corner {
+  background:#10131b;
+}
+
+#annotCanvas {
+  display:block;
+
+  max-width:none;
+  max-height:none;
+
+  margin:0;
+  padding:0;
+
+  cursor:crosshair;
+  touch-action:none;
+  user-select:none;
+
+  image-rendering:auto;
+}
+
+#annotCanvas[data-tool="text"] {
+  cursor:text;
+}
+
+#annotCanvas[data-tool="move"] {
+  cursor:grab;
+}
+
+#annotCanvas[data-tool="move"]:active {
+  cursor:grabbing;
+}
+
+#annotCanvas[data-tool="eraser"] {
+  cursor:cell;
+}
+
+/* Редактор горячих клавиш */
+
+.hkRow {
+  min-height:46px;
+  gap:10px;
+  padding:8px 10px;
+}
+
+.hkRow .hkLbl {
+  flex:1;
+  min-width:0;
+
+  color:var(--v30-text);
+
+  font-size:12.5px;
+  font-weight:500;
+  line-height:1.45;
+
+  overflow-wrap:anywhere;
+}
+
+.hkRow .hkLbl small {
+  display:block;
+  margin-top:2px;
+
+  color:var(--v30-muted);
+  font-size:11px;
+  font-weight:400;
+}
+
+.hkKeyBtn {
+  flex:0 1 auto;
+
+  min-width:58px;
+  max-width:60%;
+  min-height:29px;
+  height:auto;
+
+  padding:6px 10px;
+
+  border:1px solid var(--v30-outline);
+  border-radius:8px;
+
+  background:var(--v30-soft);
+  color:var(--accent);
+
+  font:600 11.5px/1.35
+    "Cascadia Mono",Consolas,monospace;
+
+  font-variant-numeric:tabular-nums;
+  text-align:center;
+  overflow-wrap:anywhere;
+
+  cursor:pointer;
+
+  box-shadow:0 2px 0 #00000012;
+
+  transition:
+    color .16s,
+    background-color .16s,
+    border-color .16s,
+    box-shadow .16s;
+}
+
+.hkKeyBtn:hover:not(:disabled) {
+  background:var(--v30-active);
+  color:var(--accent);
+  border-color:var(--accent);
+}
+
+.hkKeyBtn.rec,
+.hkKeyBtn.rec:hover:not(:disabled) {
+  color:white;
+  background:#da3655;
+  border-color:#ef5772;
+
+  box-shadow:0 0 0 3px #f43f5e25;
+}
+
+.hkRow:has(.hkKeyBtn.rec) {
+  background:var(--v30-danger-bg);
+  border-color:color-mix(
+    in srgb,
+    var(--v30-danger) 40%,
+    transparent
+  );
+}
+
+.hkRow > button:not(.hkKeyBtn) {
+  flex:none;
+  min-width:26px;
+  height:27px;
+  padding:0 5px;
+  border-radius:8px;
+}
+
+.hkRow > button:not(.hkKeyBtn) svg {
+  width:14px;
+  height:14px;
+}
+
+.hkConflict {
+  display:block;
+
+  margin:5px 0 10px;
+  padding:9px 11px;
+
+  border:1px solid
+    color-mix(in srgb,var(--v30-danger) 28%,transparent);
+
+  border-radius:10px;
+
+  background:var(--v30-danger-bg);
+  color:var(--v30-danger);
+
+  font-size:11.5px;
+  font-weight:500;
+  line-height:1.5;
+
+  overflow-wrap:anywhere;
+  user-select:text;
+}
+
+.hkConflict:empty {
+  display:none;
+}
+
+/* Анимации */
+
+@keyframes v30MenuIn {
+  from {
+    opacity:0;
+    transform:translateY(-4px) scale(.98);
+  }
+
+  to {
+    opacity:1;
+    transform:none;
+  }
+}
+
+@keyframes v30EditorIn {
+  from {opacity:0}
+  to {opacity:1}
+}
+
+@keyframes v30Recording {
+  0%,100% {
+    box-shadow:0 0 0 2px #f43f5e20;
+  }
+
+  50% {
+    box-shadow:0 0 0 4px #f43f5e40;
+  }
+}
+
+body:not(.eco):not(.still):not(.game) #sbMenu:not([hidden]) {
+  animation:v30MenuIn .16s var(--v30-ease);
+}
+
+body:not(.eco):not(.still):not(.game) #annotBackdrop:not([hidden]) {
+  animation:v30EditorIn .18s ease-out;
+}
+
+body:not(.eco):not(.still) .hkKeyBtn.rec {
+  animation:v30Recording 1.5s ease-in-out infinite;
+}
+
+/* Game-режим */
+
+.game #railCustom .sbCustomBtn,
+.game .annotBar,
+.game .annotStage,
+.game #sbMenu,
+.game .hkConflict {
+  border-radius:var(--v30-radius);
+}
+
+.game #wpHeader button,
+.game .sbItemRow button,
+.game #sbMenu button,
+.game .mmEqPill,
+.game .hkKeyBtn,
+.game .annotBar button:not(.annotSwatch) {
+  border-radius:var(--v30-button);
+}
+
+.game #annotBackdrop {
+  background:#060911e8;
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}
+
+.game .annotBar,
+.game .annotStage {
+  border-color:var(--v30-outline);
+}
+
+.game #wpResize:hover::before {
+  background:var(--accent);
+}
+
+/* Компактный режим */
+
+.compact #railCustom {
+  gap:4px;
+  padding-top:5px;
+}
+
+.compact #railCustom .sbCustomBtn {
+  width:33px;
+  min-width:33px;
+  height:30px;
+}
+
+.compact #railCustom .sbCustomBtn svg:not(.stroke) {
+  width:16px;
+  height:16px;
+}
+
+.compact .sbItemRow,
+.compact .hkRow {
+  min-height:39px;
+  padding:5px 8px;
+}
+
+.compact .mmEqRow {
+  gap:4px;
+  margin-top:7px;
+  padding-top:7px;
+}
+
+.compact .mmEqRow .mmEqPill {
+  min-height:24px;
+  padding:4px;
+  font-size:10px;
+}
+
+/* Небольшие окна */
+
+@media(max-width:850px) {
+  #annotBackdrop {
+    padding:12px;
+    gap:9px;
+  }
+
+  .annotBar {
+    gap:5px;
+    padding:8px;
+    border-radius:13px;
+  }
+
+  .annotBar button {
+    height:31px;
+    padding-inline:9px;
+    font-size:11.5px;
+  }
+
+  .annotBar input[type="range"] {
+    flex-basis:85px;
+    width:85px;
+  }
+
+  .sbItemRow,
+  .hkRow {
+    gap:6px;
+    padding-inline:7px;
+  }
+
+  .sbItemRow button {
+    width:26px;
+    min-width:26px;
+    height:26px;
+  }
+}
+
+@media(max-width:620px) {
+  #annotBackdrop {
+    padding:8px;
+  }
+
+  .annotBar {
+    max-height:40vh;
+    justify-content:flex-start;
+    border-radius:12px;
+  }
+
+  .annotStage {
+    border-radius:10px;
+  }
+
+  .annotBar button {
+    min-width:29px;
+    padding-inline:7px;
+  }
+
+  .hkRow {
+    flex-wrap:wrap;
+  }
+
+  .hkRow .hkLbl {
+    flex:1 1 120px;
+  }
+
+  .hkKeyBtn {
+    max-width:100%;
+    font-size:11px;
+  }
+
+  #sbMenu {
+    max-width:calc(100vw - 16px);
+  }
+}
+
+@media(max-height:650px) {
+  #railCustom {
+    max-height:140px;
+    gap:4px;
+  }
+
+  #railCustom .sbCustomBtn {
+    height:31px;
+  }
+
+  #annotBackdrop {
+    padding-block:10px;
+    gap:8px;
+  }
+}
+
+@media(max-height:480px) {
+  #railCustom {
+    max-height:85px;
+  }
+
+  .annotBar {
+    max-height:42vh;
+    padding:6px 8px;
+  }
+
+  .annotStage {
+    max-height:calc(100vh - 75px);
+  }
+}
+
+/* Сенсорное управление */
+
+@media(pointer:coarse) {
+  #railCustom .sbCustomBtn {
+    min-height:38px;
+  }
+
+  #sbMenu button,
+  .sbPresetGrid button,
+  .annotBar button:not(.annotSwatch) {
+    min-height:37px;
+  }
+
+  .annotBar .annotSwatch {
+    width:27px!important;
+    min-width:27px!important;
+    height:27px!important;
+  }
+
+  .mmEqRow .mmEqPill {
+    min-height:33px;
+  }
+
+  .hkKeyBtn {
+    min-height:35px;
+  }
+}
+
+/* Экономия ресурсов и доступность */
+
+body.eco #annotBackdrop,
+body.still #annotBackdrop {
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}
+
+body.eco #annotBackdrop {
+  background:#0b0f18eb;
+}
+
+body.eco #railCustom .sbCustomBtn.active,
+body.eco #wpResize:hover::before,
+body.eco .annotStage,
+body.eco .hkKeyBtn {
+  box-shadow:none;
+}
+
+body.eco #railCustom .sbCustomBtn:hover {
+  transform:none;
+}
+
+body.eco .annotBar,
+body.eco #sbMenu {
+  box-shadow:0 4px 12px #0002;
+}
+
+@media(prefers-reduced-motion:reduce) {
+  #railCustom .sbCustomBtn,
+  #wpResize::before,
+  #sbMenu,
+  #annotBackdrop,
+  .annotBar button,
+  .annotSwatch,
+  .hkKeyBtn,
+  .hkKeyBtn.rec,
+  .mmEqPill {
+    animation:none!important;
+    transition:none!important;
+  }
+
+  #railCustom .sbCustomBtn:hover,
+  .annotBar .annotSwatch:hover {
+    transform:none;
+  }
+}
+
+@media(forced-colors:active) {
+  #sbMenu,
+  #wpHeader,
+  .sbItemRow,
+  .hkRow,
+  .hkKeyBtn,
+  .annotBar,
+  .annotStage,
+  .mmEqPill {
+    border:1px solid ButtonText;
+  }
+
+  .mmEqPill.active,
+  .hkKeyBtn.rec,
+  #railCustom .sbCustomBtn.active {
+    outline:2px solid Highlight;
+    outline-offset:-2px;
+  }
+
+  .annotSwatch {
+    forced-color-adjust:none;
+  }
+
+  .hkConflict {
+    color:CanvasText;
+    border-color:Highlight;
+  }
+}

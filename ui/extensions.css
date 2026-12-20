@@ -1,71 +1,894 @@
-.extHero{display:grid;justify-items:center;gap:6px;padding:18px 10px;border:1px solid var(--line);border-radius:17px;background:radial-gradient(ellipse at 50% 0%,var(--sel),transparent 90%);margin-bottom:12px}
-.extHero svg{width:34px;height:34px;color:var(--accent)}
-.extHero strong{font:750 17px Manrope,sans-serif;color:#f5f8fe}
-.extHero small{font-size:12px;color:var(--dim);text-align:center;line-height:1.45}
-.extActions{display:grid;gap:7px;margin:10px 0 12px}
-.extActions .primary,.extActions .secondary{margin-top:0;gap:8px;height:38px}
-.extActions .secondary{border:1px solid var(--line)}
-.extActions .primary svg,.extActions .secondary svg{width:16px;height:16px}
-.extRow2{display:grid;grid-template-columns:1fr 1fr;gap:7px}
-.extRow2 .secondary{margin-top:0;min-width:0;padding:0 8px;font-size:12.5px}
-.extStatus{display:flex;align-items:center;gap:8px;font-size:12px;margin:8px 0;padding:9px 11px;border-radius:11px;background:var(--sel);border:1px solid var(--line);color:#e6eefc;line-height:1.4}
-.extStatus svg{width:15px;height:15px;color:var(--accent);flex:none}
-.extStatus.warn{color:#ffd080;border-color:color-mix(in srgb,#ffa0ad 35%,transparent);background:color-mix(in srgb,#ffa0ad 10%,transparent)}
-.extStatus.warn svg{color:#ffa0ad}
-.extCard{background:color-mix(in srgb,var(--bar) 65%,#ffffff08);border:1px solid var(--line);border-radius:13px;padding:10px;margin:7px 0;transition:border-color .16s var(--ease)}
-.extCard:hover{border-color:color-mix(in srgb,var(--accent) 32%,var(--line))}
-.extTop{display:flex;align-items:center;gap:9px;min-width:0}
-.extTop>i{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:10px;background:var(--sel);color:var(--accent);overflow:hidden}
-.extTop>i img{width:22px;height:22px;object-fit:contain;border-radius:4px}
-.extTop>i svg{width:18px;height:18px}
-.extTop .trim{flex:1;min-width:0}
-.extTop b,.extTop small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.extTop b{font-size:13px;font-weight:600;color:#f5f8fe}
-.extTop small{font-size:11px;color:var(--dim);margin-top:2px;display:flex;align-items:center;gap:5px}
-.extVer{color:var(--dim);font-size:10.5px}
-.extBadge{display:inline-flex;align-items:center;font-size:10px;padding:1px 6px;border-radius:99px;font-weight:600;line-height:1.4}
-.extBadge.ok{background:var(--sel);color:var(--accent)}
-.extBadge.warn{background:color-mix(in srgb,#f59e0b 18%,transparent);color:#ffd080}
-.extSwitch{position:relative;flex:none;width:36px;height:21px;min-width:36px;border-radius:20px;background:#495363;padding:3px;border:0;margin-left:auto;transition:background .16s}
-.extSwitch i{display:block;width:15px;height:15px;border-radius:50%;background:#fff;transition:transform .18s var(--ease)}
-.extSwitch[aria-checked=true]{background:var(--grad)}
-.extSwitch[aria-checked=true] i{transform:translateX(15px);background:#101622}
-.extDel{flex:none;min-width:26px;height:26px;padding:0;color:var(--dim)}
-.extDel:hover{color:#ffa0ad}
-.extDel svg{width:15px;height:15px}
-.extActionBar{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;margin-top:8px;padding-top:8px;overflow-x:auto;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
-.extActionBtn{display:inline-flex;align-items:center;flex:none;white-space:nowrap;gap:5px;height:26px;padding:0 9px;border-radius:8px;border:1px solid var(--line);background:color-mix(in srgb,var(--bar) 60%,#ffffff0a);color:#e6eefc;font-size:11.5px;font-weight:500;cursor:pointer;transition:background .14s var(--ease),border-color .14s var(--ease),color .14s var(--ease)}
-.extActionBtn svg{width:13px;height:13px;flex:none}
-.extActionBtn:hover{background:var(--hover);border-color:color-mix(in srgb,var(--accent) 42%,var(--line));color:#fff}
-.extActionBtn.primaryish{background:var(--sel);border-color:color-mix(in srgb,var(--accent) 45%,transparent);color:var(--accent)}
-.extActionBtn.primaryish:hover{background:color-mix(in srgb,var(--accent) 22%,transparent);color:#fff}
-.extActionBtn.active{background:var(--sel);border-color:color-mix(in srgb,var(--accent) 40%,transparent);color:var(--accent)}
-.extDetails{margin-top:7px;font-size:11.5px;color:var(--dim)}
-.extDetails summary{cursor:pointer;user-select:none;padding:2px 0;color:var(--dim);font-weight:500;list-style:none}
-.extDetails summary::-webkit-details-marker{display:none}
-.extDetails summary::before{content:"▸";display:inline-block;margin-right:5px;transition:transform .15s var(--ease)}
-.extDetails[open] summary::before{transform:rotate(90deg)}
-.extDetails summary:hover{color:#e6eefc}
-.extDetailsBody{margin-top:6px;padding:8px 9px;border-radius:9px;background:rgba(255,255,255,.03);border:1px solid color-mix(in srgb,var(--line) 65%,transparent);display:grid;gap:6px}
-.extDesc{margin:0;color:#d6e0f0;line-height:1.45;font-size:11.5px}
-.extMetaRow{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--dim)}
-.extMetaRow b{color:#e6eefc;font-weight:600}
-.extPermWrap{display:grid;gap:4px}
-.extPermTitle{font-size:10.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.03em}
-.extPermList{display:flex;flex-wrap:wrap;gap:4px}
-.extPermTag{font-size:10.5px;padding:2px 6px;border-radius:6px;background:rgba(255,255,255,.05);border:1px solid color-mix(in srgb,var(--line) 70%,transparent);color:#c7d4e8;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
-.extNotes{margin:8px 0 0;padding:6px 8px 6px 22px;border-radius:9px;background:color-mix(in srgb,#f59e0b 8%,transparent);color:#ffd080;font-size:11px;line-height:1.45}
-.extNotes li+li{margin-top:3px}
-#pinnedExts{display:flex;align-items:center;gap:2px;flex:none;margin-inline:2px}
-#pinnedExts[hidden]{display:none}
-.extPinBtn{display:grid;place-items:center;width:28px;min-width:28px;height:28px;padding:0;border-radius:8px;border:0;background:transparent;color:#d7e0ef;cursor:pointer;transition:background .14s var(--ease),color .14s var(--ease)}
-.extPinBtn:hover{background:var(--hover);color:#fff}
-.extPinBtn img{width:18px;height:18px;object-fit:contain;border-radius:4px;display:block}
-.extPinBtn svg{width:17px;height:17px;display:block}
-#storePrompt{display:flex;align-items:center;gap:8px;padding:6px 12px;background:linear-gradient(90deg,var(--sel),var(--bar));border-top:1px solid var(--line);font-size:12px;color:#f5f8fe}
+/* Клевер — менеджер расширений */
+
+.extHero,
+.extCard,
+.extStatus,
+.extActionBtn,
+.extDetailsBody,
+.extSwitch,
+.extPinBtn{
+ box-sizing:border-box
+}
+
+/* Заголовок менеджера */
+
+.extHero{
+ display:grid;
+ justify-items:center;
+ gap:7px;
+ padding:21px 14px;
+ margin-bottom:13px;
+ border:1px solid var(--line);
+ border-radius:19px;
+ text-align:center;
+ background:
+  radial-gradient(ellipse at 50% 0%,var(--sel),transparent 85%),
+  linear-gradient(145deg,#ffffff07,#ffffff02);
+ box-shadow:inset 0 1px 0 #ffffff06
+}
+
+.extHero svg{
+ width:37px;
+ height:37px;
+ margin-bottom:3px;
+ color:var(--accent);
+ transition:transform .28s var(--ease)
+}
+
+.extHero:hover svg{
+ transform:translateY(-2px) rotate(-5deg)
+}
+
+.extHero strong{
+ font:760 18px Manrope,sans-serif;
+ letter-spacing:-.035em;
+ color:#f5f8fe
+}
+
+.extHero small{
+ max-width:290px;
+ font-size:12px;
+ color:var(--dim);
+ line-height:1.55
+}
+
+/* Основные действия */
+
+.extActions{
+ display:grid;
+ gap:8px;
+ margin:11px 0 14px
+}
+
+.extActions .primary,
+.extActions .secondary{
+ margin-top:0;
+ gap:8px;
+ min-height:40px;
+ height:auto;
+ padding-block:8px;
+ border-radius:12px;
+ font-size:13px;
+ font-weight:600
+}
+
+.extActions .primary{
+ box-shadow:
+  inset 0 1px 0 #ffffff19,
+  0 4px 12px #00000012
+}
+
+.extActions .primary:not(:disabled):hover{
+ box-shadow:
+  inset 0 1px 0 #ffffff25,
+  0 5px 16px var(--design-glow,#00000020);
+ transform:translateY(-1px)
+}
+
+.extActions .secondary{
+ background:#ffffff06;
+ border:1px solid var(--line)
+}
+
+.extActions .secondary:not(:disabled):hover{
+ background:var(--sel);
+ border-color:var(--design-border,var(--accent))
+}
+
+.extActions :is(.primary,.secondary) svg{
+ width:17px;
+ height:17px;
+ flex:none;
+ transition:transform .2s var(--ease)
+}
+
+.extActions button:not(:disabled):hover svg{
+ transform:scale(1.08)
+}
+
+.extRow2{
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:8px
+}
+
+.extRow2 .secondary{
+ margin-top:0;
+ min-width:0;
+ padding-inline:8px;
+ font-size:12px;
+ white-space:normal;
+ line-height:1.35
+}
+
+/* Сообщения и предупреждения */
+
+.extStatus{
+ display:flex;
+ align-items:flex-start;
+ gap:9px;
+ margin:9px 0;
+ padding:11px 12px;
+ border-radius:13px;
+ background:var(--sel);
+ border:1px solid var(--line);
+ color:#e6eefc;
+ font-size:12px;
+ line-height:1.5;
+ overflow-wrap:anywhere
+}
+
+.extStatus svg{
+ flex:none;
+ width:17px;
+ height:17px;
+ margin-top:1px;
+ color:var(--accent)
+}
+
+.extStatus.warn{
+ color:#ffda98;
+ border-color:#f5a62335;
+ background:#f5a62310
+}
+
+.extStatus.warn svg{color:#ffc264}
+
+.extStatus.ok{
+ color:#9de8c6;
+ border-color:#54d69b30;
+ background:#54d69b0d
+}
+
+.extStatus.ok svg{color:#70dfad}
+
+.extStatus.err{
+ color:#ffafbb;
+ border-color:#ff718834;
+ background:#ff718810
+}
+
+.extStatus.err svg{color:#ff879b}
+
+/* Карточка расширения */
+
+.extCard{
+ position:relative;
+ margin:9px 0;
+ padding:12px;
+ border-radius:16px;
+ border:1px solid var(--line);
+ background:
+  linear-gradient(145deg,#ffffff06,transparent),
+  color-mix(in srgb,var(--bar) 72%,#ffffff08);
+ box-shadow:inset 0 1px 0 #ffffff04;
+ transition:
+  border-color .18s,
+  background-color .18s,
+  box-shadow .2s
+}
+
+.extCard:hover{
+ border-color:color-mix(in srgb,var(--accent) 30%,var(--line));
+ box-shadow:
+  inset 0 1px 0 #ffffff08,
+  0 5px 16px #00000012
+}
+
+.extCard:focus-within{
+ border-color:var(--design-border,var(--accent))
+}
+
+.extTop{
+ display:flex;
+ align-items:center;
+ gap:10px;
+ min-width:0
+}
+
+.extTop>i{
+ display:grid;
+ place-items:center;
+ flex:none;
+ width:39px;
+ height:39px;
+ border-radius:12px;
+ background:var(--sel);
+ color:var(--accent);
+ overflow:hidden;
+ box-shadow:inset 0 0 0 1px #ffffff08
+}
+
+.extTop>i img{
+ width:27px;
+ height:27px;
+ object-fit:contain;
+ border-radius:6px
+}
+
+.extTop>i svg{
+ width:21px;
+ height:21px
+}
+
+.extTop>i :is(img,svg){
+ transition:transform .24s var(--ease)
+}
+
+.extCard:hover .extTop>i :is(img,svg){
+ transform:scale(1.05)
+}
+
+.extTop .trim{
+ flex:1;
+ min-width:0
+}
+
+.extTop b{
+ display:block;
+ font-size:13.5px;
+ font-weight:680;
+ letter-spacing:-.015em;
+ color:#f5f8fe;
+ white-space:nowrap;
+ overflow:hidden;
+ text-overflow:ellipsis
+}
+
+.extTop small{
+ display:flex;
+ align-items:center;
+ flex-wrap:wrap;
+ gap:5px;
+ margin-top:4px;
+ color:var(--dim);
+ font-size:11px;
+ line-height:1.4
+}
+
+.extVer{
+ font-size:10.5px;
+ color:var(--dim);
+ font-variant-numeric:tabular-nums
+}
+
+.extBadge{
+ display:inline-flex;
+ align-items:center;
+ gap:4px;
+ padding:2px 7px;
+ border-radius:99px;
+ font-size:10px;
+ font-weight:650;
+ line-height:1.35
+}
+
+.extBadge.ok{
+ background:#55d99c13;
+ color:#8be6b8
+}
+
+.extBadge.warn{
+ background:#f59e0b19;
+ color:#ffd080
+}
+
+.extBadge.err{
+ background:#ff718816;
+ color:#ff9bad
+}
+
+/* Выключенные расширения */
+
+.extCard:has(.extSwitch[aria-checked=false]) .extTop>i{
+ background:#ffffff08
+}
+
+.extCard:has(.extSwitch[aria-checked=false]) .extTop>i img{
+ opacity:.68;
+ filter:grayscale(.7)
+}
+
+.extCard:has(.extSwitch[aria-checked=false]) .extTop b{
+ color:#b7c2d4
+}
+
+/* Переключатель */
+
+.extSwitch{
+ position:relative;
+ display:flex;
+ align-items:center;
+ justify-content:flex-start;
+ flex:none;
+ width:39px;
+ min-width:39px;
+ height:23px;
+ margin-left:auto;
+ padding:3px;
+ border:0;
+ border-radius:30px;
+ background:#465266;
+ box-shadow:inset 0 1px 3px #00000030;
+ cursor:pointer;
+ transition:
+  background-color .18s,
+  box-shadow .18s
+}
+
+.extSwitch i{
+ display:block;
+ flex:none;
+ width:17px;
+ height:17px;
+ border-radius:50%;
+ background:#f1f5ff;
+ pointer-events:none;
+ box-shadow:0 1px 4px #00000035;
+ transition:
+  transform .24s cubic-bezier(.22,1,.36,1),
+  background-color .18s
+}
+
+.extSwitch:not(:disabled):hover{
+ background-color:#59677e;
+ box-shadow:
+  inset 0 1px 3px #00000020,
+  0 0 0 3px #ffffff08
+}
+
+.extSwitch[aria-checked=true]{
+ background:var(--grad);
+ box-shadow:0 0 0 1px #ffffff12
+}
+
+.extSwitch[aria-checked=true] i{
+ transform:translateX(16px);
+ background:var(--onFill,#101622)
+}
+
+.extSwitch[aria-checked=true]:not(:disabled):hover{
+ box-shadow:
+  0 0 0 3px var(--design-soft,#ffffff10),
+  0 0 12px var(--design-glow,#ffffff08)
+}
+
+.darkFill .extSwitch[aria-checked=true] i{
+ background:#fff;
+ box-shadow:0 0 0 1px #0f182b99
+}
+
+.extSwitch:disabled{
+ opacity:.45;
+ cursor:not-allowed
+}
+
+/* Удаление расширения */
+
+.extDel{
+ display:grid;
+ place-items:center;
+ flex:none;
+ width:29px;
+ min-width:29px;
+ height:29px;
+ padding:0;
+ border-radius:9px;
+ color:var(--dim);
+ background:transparent
+}
+
+.extDel:not(:disabled):hover{
+ background:#ff718815;
+ color:#ff97a9
+}
+
+.extDel svg{
+ width:16px;
+ height:16px;
+ transition:transform .2s var(--ease)
+}
+
+.extDel:hover svg{
+ transform:scale(1.08)
+}
+
+/* Действия расширения */
+
+.extActionBar{
+ display:flex;
+ flex-wrap:wrap;
+ align-items:center;
+ gap:6px;
+ margin-top:11px;
+ padding-top:10px;
+ border-top:1px solid color-mix(in srgb,var(--line) 80%,transparent)
+}
+
+.extActionBtn{
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ flex:0 1 auto;
+ gap:5px;
+ min-width:0;
+ max-width:100%;
+ min-height:29px;
+ padding:5px 9px;
+ border-radius:9px;
+ border:1px solid var(--line);
+ background:#ffffff07;
+ color:#dce6f6;
+ font-size:11.5px;
+ font-weight:550;
+ line-height:1.35;
+ white-space:normal;
+ overflow-wrap:anywhere;
+ cursor:pointer;
+ transition:
+  background-color .16s,
+  border-color .16s,
+  color .16s
+}
+
+.extActionBtn svg{
+ flex:none;
+ width:14px;
+ height:14px
+}
+
+.extActionBtn:not(:disabled):hover{
+ background:#ffffff12;
+ border-color:var(--design-border,var(--accent));
+ color:#fff
+}
+
+.extActionBtn.primaryish,
+.extActionBtn.active,
+.extActionBtn[aria-pressed=true]{
+ background:var(--sel);
+ border-color:color-mix(in srgb,var(--accent) 36%,transparent);
+ color:var(--accent)
+}
+
+.extActionBtn.primaryish:not(:disabled):hover,
+.extActionBtn.active:not(:disabled):hover{
+ background:color-mix(in srgb,var(--accent) 20%,transparent);
+ color:#fff
+}
+
+.extActionBtn:disabled{
+ opacity:.42;
+ cursor:not-allowed
+}
+
+/* Подробности */
+
+.extDetails{
+ margin-top:8px;
+ font-size:12px;
+ color:var(--dim)
+}
+
+.extDetails summary{
+ display:flex;
+ align-items:center;
+ gap:7px;
+ cursor:pointer;
+ user-select:none;
+ padding:6px 2px;
+ border-radius:6px;
+ color:var(--dim);
+ font-weight:550;
+ list-style:none;
+ transition:color .16s
+}
+
+.extDetails summary::-webkit-details-marker{
+ display:none
+}
+
+.extDetails summary::before{
+ content:"";
+ display:block;
+ width:6px;
+ height:6px;
+ margin-left:2px;
+ border-right:1.5px solid currentColor;
+ border-bottom:1.5px solid currentColor;
+ transform:rotate(-45deg);
+ transition:transform .2s var(--ease)
+}
+
+.extDetails[open] summary::before{
+ transform:rotate(45deg) translateY(-2px)
+}
+
+.extDetails[open] summary{
+ color:var(--accent)
+}
+
+.extDetails summary:hover{
+ color:#f0f5ff
+}
+
+.extDetailsBody{
+ display:grid;
+ gap:9px;
+ min-width:0;
+ margin-top:5px;
+ padding:11px;
+ border-radius:12px;
+ background:#050b142e;
+ border:1px solid color-mix(in srgb,var(--line) 75%,transparent)
+}
+
+.extDesc{
+ margin:0;
+ color:#d6e0f0;
+ line-height:1.55;
+ font-size:12px;
+ overflow-wrap:anywhere
+}
+
+.extMetaRow{
+ display:flex;
+ align-items:flex-start;
+ justify-content:space-between;
+ gap:10px;
+ min-width:0;
+ font-size:11.5px;
+ line-height:1.5;
+ color:var(--dim)
+}
+
+.extMetaRow b{
+ min-width:0;
+ color:#e6eefc;
+ font-weight:600;
+ text-align:right;
+ overflow-wrap:anywhere;
+ user-select:text
+}
+
+/* Разрешения */
+
+.extPermWrap{
+ display:grid;
+ gap:7px;
+ min-width:0
+}
+
+.extPermTitle{
+ color:var(--dim);
+ font-size:10.5px;
+ font-weight:650;
+ text-transform:uppercase;
+ letter-spacing:.055em
+}
+
+.extPermList{
+ display:flex;
+ flex-wrap:wrap;
+ gap:5px;
+ min-width:0
+}
+
+.extPermTag{
+ box-sizing:border-box;
+ max-width:100%;
+ padding:3px 7px;
+ border-radius:7px;
+ background:#ffffff08;
+ border:1px solid #ffffff0d;
+ color:#c7d4e8;
+ font:11px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;
+ overflow-wrap:anywhere;
+ user-select:text
+}
+
+.extPermTag:hover{
+ background:var(--sel);
+ border-color:var(--design-border,var(--line));
+ color:#fff
+}
+
+.extNotes{
+ margin:9px 0 0;
+ padding:9px 10px 9px 25px;
+ border-radius:11px;
+ border:1px solid #f59e0b20;
+ background:#f59e0b0d;
+ color:#ffda98;
+ font-size:11.5px;
+ line-height:1.55;
+ overflow-wrap:anywhere
+}
+
+.extNotes li+li{margin-top:5px}
+.extNotes li::marker{color:#ffbc50}
+
+/* Закреплённые расширения */
+
+#pinnedExts{
+ display:flex;
+ align-items:center;
+ flex-shrink:1;
+ min-width:0;
+ gap:3px;
+ margin-inline:2px;
+ max-width:30vw;
+ overflow-x:auto;
+ scrollbar-width:none
+}
+
+#pinnedExts::-webkit-scrollbar{display:none}
+
+#pinnedExts[hidden],
+#pinnedExts:empty{
+ display:none
+}
+
+.extPinBtn{
+ position:relative;
+ display:grid;
+ place-items:center;
+ flex:none;
+ width:30px;
+ min-width:30px;
+ height:30px;
+ padding:0;
+ border-radius:10px;
+ border:1px solid transparent;
+ background:transparent;
+ color:#d7e0ef;
+ cursor:pointer;
+ transition:
+  background-color .16s,
+  border-color .16s,
+  color .16s
+}
+
+.extPinBtn:not(:disabled):hover{
+ background:var(--hover,#ffffff0e);
+ color:#fff
+}
+
+.extPinBtn.active,
+.extPinBtn[aria-pressed=true]{
+ background:var(--sel);
+ border-color:var(--design-border,var(--line));
+ color:var(--accent)
+}
+
+.extPinBtn img{
+ display:block;
+ width:19px;
+ height:19px;
+ object-fit:contain;
+ border-radius:5px
+}
+
+.extPinBtn svg{
+ display:block;
+ width:18px;
+ height:18px
+}
+
+.extPinBtn :is(img,svg){
+ transition:transform .2s var(--ease)
+}
+
+.extPinBtn:hover :is(img,svg){
+ transform:scale(1.1)
+}
+
+.extPinBtn:active :is(img,svg){
+ transform:scale(.93)
+}
+
+/* Предложение установки из магазина */
+
+#storePrompt{
+ display:flex;
+ align-items:center;
+ gap:9px;
+ min-width:0;
+ padding:6px 12px;
+ background:
+  linear-gradient(100deg,var(--sel),transparent 80%),
+  var(--bar);
+ border-top:1px solid var(--line);
+ font-size:12px;
+ color:#f5f8fe
+}
+
 #storePrompt[hidden]{display:none}
-#storePrompt>svg{flex:none;width:16px;height:16px;color:var(--accent)}
-#storePrompt .trim{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#storePrompt .primary{width:auto;margin:0;height:26px;padding:0 11px;font-size:12px;flex:none}
-#storePrompt .sys{width:24px;min-width:24px;height:24px;padding:0;flex:none}
-.game .extHero,.game .extCard,.game .extStatus,.game .extActionBtn,.game .extPinBtn{border-radius:10px 3px}
+
+#storePrompt>svg{
+ flex:none;
+ width:18px;
+ height:18px;
+ color:var(--accent)
+}
+
+#storePrompt .trim{
+ flex:1;
+ min-width:0;
+ overflow:hidden;
+ text-overflow:ellipsis;
+ white-space:nowrap
+}
+
+#storePrompt .primary{
+ flex:none;
+ width:auto;
+ margin:0;
+ height:27px;
+ padding:0 12px;
+ border-radius:8px;
+ font-size:12px;
+ font-weight:650;
+ color:var(--onFill,#fff)
+}
+
+#storePrompt .sys{
+ flex:none;
+ width:25px;
+ min-width:25px;
+ height:25px;
+ padding:0;
+ border-radius:8px;
+ color:var(--dim)
+}
+
+#storePrompt .sys:hover{
+ color:#fff;
+ background:#ffffff15
+}
+
+/* Фокус с клавиатуры */
+
+.extSwitch:focus-visible,
+.extDel:focus-visible,
+.extActionBtn:focus-visible,
+.extDetails summary:focus-visible,
+.extPinBtn:focus-visible{
+ outline:2px solid var(--accent);
+ outline-offset:2px
+}
+
+.extPinBtn:focus-visible{
+ outline-offset:-2px
+}
+
+/* Game */
+
+.game .extHero,
+.game .extCard,
+.game .extStatus,
+.game .extActionBtn,
+.game .extPinBtn,
+.game .extDetailsBody,
+.game .extTop>i,
+.game .extNotes{
+ border-radius:11px 3px
+}
+
+.game .extCard:hover{
+ border-color:var(--edge,var(--design-border));
+ box-shadow:0 0 13px var(--design-glow,#ffffff07)
+}
+
+.game .extHero{
+ background:
+  radial-gradient(ellipse at 50% 0%,var(--sel),transparent 80%),
+  #090c1580
+}
+
+.game .extActionBtn.active{
+ box-shadow:inset 0 -2px 0 var(--accent)
+}
+
+/* Пользовательские формы */
+
+.customForm .extActionBtn,
+.customForm .extPinBtn{
+ border-radius:var(--button-radius,10px);
+ corner-shape:var(--button-corner,round)
+}
+
+/* Компактный интерфейс */
+
+@media(max-width:850px){
+ #pinnedExts{max-width:23vw}
+
+ .extPinBtn{
+  width:28px;
+  min-width:28px;
+  height:28px
+ }
+
+ .extCard{padding:10px}
+ .extTop{gap:8px}
+
+ .extTop>i{
+  width:34px;
+  height:34px
+ }
+
+ .extTop>i img{
+  width:24px;
+  height:24px
+ }
+
+ .extActionBtn{
+  font-size:11px;
+  padding-inline:8px
+ }
+}
+
+@media(max-width:600px){
+ #pinnedExts{max-width:18vw}
+
+ #storePrompt{
+  padding-inline:8px;
+  gap:6px
+ }
+
+ #storePrompt .primary{
+  padding-inline:8px;
+  font-size:11px
+ }
+
+ .extRow2 .secondary{
+  font-size:11px
+ }
+}
+
+@media(max-height:550px){
+ .extHero{
+  padding:13px 10px;
+  gap:4px
+ }
+
+ .extHero svg{
+  width:29px;
+  height:29px
+ }
+
+ .extActions{
+  gap:6px;
+  margin-block:9px
+ }
+}
+
+@media(prefers-reduced-motion:reduce){
+ .extHero svg,
+ .extSwitch i,
+ .extTop>i :is(img,svg),
+ .extDetails summary::before,
+ .extPinBtn :is(img,svg){
+  transition:none
+ }
+}

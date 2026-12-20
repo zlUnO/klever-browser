@@ -1,10 +1,11 @@
 "use strict";
+
 Object.assign(paths,{
  tasks:"M3 13H7L10 5L14 19L17 11H21",
  split:"M3 5H11V19H3ZM13 5H21V19H13Z",
  qr:"M3 3H10V10H3ZM5 5V8H8V5ZM14 3H21V10H14ZM16 5V8H19V5ZM3 14H10V21H3ZM5 16V19H8V16ZM14 14H17V17H14ZM18 18H21V21H18ZM14 20H16M19 14H21",
  code:"M8 7 3 12 8 17M16 7 21 12 16 17M13.5 5 10.5 19",
- incognito:"M3 11H21M5 11L7 5H17L19 11M8 16.5A2.5 2.5 0 1 0 8 16.51M16 16.5A2.5 2.5 0 1 0 16 16.51M10.5 16.5H13.5",
+ incognito:"M3 11H21M5 11L7 5H17L19 11M10.5 16.5A2.5 2.5 0 1 1 5.5 16.5A2.5 2.5 0 1 1 10.5 16.5M18.5 16.5A2.5 2.5 0 1 1 13.5 16.5A2.5 2.5 0 1 1 18.5 16.5M10.5 16.5H13.5",
  win:"M3 5H21V19H3ZM3 9H21",
  audio:"M4 10V14H8L13 18V6L8 10ZM16.5 8.5A5 5 0 0 1 16.5 15.5M19 6A8.5 8.5 0 0 1 19 18",
  translate:"M4 6H14M9 4V6M6 6C6 10 8.5 13.5 12 15.5M12 6C11 10 8.5 13.5 5 15.5M14 20L17.5 11L21 20M15.2 17H19.8",
@@ -18,329 +19,1947 @@ Object.assign(titles,{
  tasks:"Диспетчер задач",
  tools:"Инструменты и приватность",
  snippets:"Сниппеты CSS / JS",
- sitePerms:"Сайт: разрешения и вид",
+ sitePerms:"Настройки сайта",
  translate:"Переводчик",
  qr:"QR-код страницы",
  audioEq:"Звук и эквалайзер",
  blockedLog:"Журнал блокировок"
 });
 
-let privacyState=null,taskData=null,snippetList=[],blockedEntries=[],translateData=null;
-let audioState={gain:100,low:0,mid:0,high:0},editingSnippetId="",liveWallActive=false,liveWallExt=".mp4";
+/* Состояние */
+
+let privacyState=null;
+let taskData=null;
+let snippetList=[];
+let blockedEntries=[];
+let translateData=null;
+
+let audioState={gain:100,low:0,mid:0,high:0};
+
+let editingSnippetId="";
+let liveWallActive=false;
+let liveWallExt=".mp4";
+
+let taskSearch="";
+let taskSort="memory";
+let blockSearch="";
+let blockLimit=60;
+
+let eqFrame=0;
+let eqEditing=false;
+let translatePending=false;
+let snippetDraft=null;
+let noteDraft=null;
+let dohDraft=null;
+
+const featEsc=value=>String(value??"")
+ .replace(/&/g,"&amp;")
+ .replace(/</g,"&lt;")
+ .replace(/>/g,"&gt;")
+ .replace(/"/g,"&quot;")
+ .replace(/'/g,"&#39;");
+
+const featNum=(value,fallback=0)=>{
+ const n=Number(value);
+ return Number.isFinite(n)?n:fallback;
+};
+
+const featClamp=(value,min,max,fallback=0)=>
+ Math.max(min,Math.min(max,featNum(value,fallback)));
+
+const featText=value=>String(value??"")
+ .toLowerCase()
+ .replace(/ё/g,"е")
+ .trim();
+
+const featArray=value=>Array.isArray(value)?value:[];
+
+function featOptions(values,current){
+ return Object.entries(values).map(([key,label])=>
+  `<option value="${featEsc(key)}" ${key===current?"selected":""}>
+   ${featEsc(label)}
+  </option>`
+ ).join("");
+}
+
+function featEmpty(glyph,title,note){
+ return `<div class="empty">
+  ${icon(glyph)}
+  <strong>${featEsc(title)}</strong>
+  <p>${featEsc(note)}</p>
+ </div>`;
+}
+
+function featSearch(id,placeholder,value){
+ return `<label class="find">
+  ${icon("search")}
+  <input type="search"
+   id="${id}"
+   value="${featEsc(value)}"
+   placeholder="${featEsc(placeholder)}"
+   aria-label="${featEsc(placeholder)}"
+   autocomplete="off"
+   spellcheck="false">
+ </label>`;
+}
+
+async function featCopy(text){
+ if(!text)return;
+
+ try{
+  await navigator.clipboard.writeText(String(text));
+  toast("Скопировано в буфер обмена");
+ }catch{
+  toast("Не удалось скопировать текст");
+ }
+}
+
+
+/* Живые обои */
 
 function syncLiveWallpaper(){
- let v=$("#liveWall");
- if(!liveWallActive){if(v){v.pause();v.remove()}return}
- if(!v){
-  const wall=$("#wall");if(!wall)return;
-  v=document.createElement("video");
-  v.id="liveWall";v.muted=true;v.loop=true;v.playsInline=true;v.autoplay=true;
-  v.src="wallpaper-video?"+Date.now();
-  wall.append(v);
+ let video=$("#liveWall");
+
+ if(!liveWallActive){
+  if(video){
+   video.pause();
+   video.removeAttribute("src");
+   video.load();
+   video.remove();
+  }
+
+  return;
  }
- const shouldPlay=!document.hidden&&!tab?.url&&!p.game;
- if(shouldPlay)v.play().catch(()=>{});else v.pause();
+
+ const shouldPlay=
+  !document.hidden&&
+  !tab?.url&&
+  !p.game&&
+  !p.eco;
+
+ if(!video){
+  if(!shouldPlay)return;
+
+  const wall=$("#wall");
+  if(!wall)return;
+
+  video=document.createElement("video");
+
+  video.id="liveWall";
+  video.muted=true;
+  video.defaultMuted=true;
+  video.loop=true;
+  video.playsInline=true;
+  video.preload="metadata";
+  video.disablePictureInPicture=true;
+
+  video.setAttribute("aria-hidden","true");
+
+  video.src="wallpaper-video?"+Date.now();
+
+  video.addEventListener("error",()=>{
+   if(video.isConnected&&liveWallActive){
+    video.hidden=true;
+   }
+  });
+
+  video.addEventListener("loadeddata",()=>{
+   video.hidden=false;
+  });
+
+  wall.append(video);
+ }
+
+ if(shouldPlay){
+  if(video.paused){
+   video.play().catch(()=>{});
+  }
+ }else if(!video.paused){
+  video.pause();
+ }
 }
+
 document.addEventListener("visibilitychange",syncLiveWallpaper);
 
+window.addEventListener("pageshow",syncLiveWallpaper);
+
+window.addEventListener("pagehide",()=>{
+ $("#liveWall")?.pause();
+});
+
+
+/* Сообщения WebView2 */
+
 function receiveFeaturesMessage(m){
- if(m.privacy){privacyState=m.privacy;if(panel==="sitePerms"||panel==="tools")renderFeaturePanel()}
- if(m.taskManager){taskData=m.taskManager;if(panel==="tasks")renderTasks()}
- if(m.snippets){snippetList=m.snippets;if(panel==="snippets")renderSnippets()}
- if(m.blockedLog){blockedEntries=m.blockedLog;if(panel==="blockedLog")renderBlockedLog()}
- if(m.translateResult){translateData=m.translateResult;if(panel==="translate")renderTranslate()}
- if(m.audioEq){audioState=m.audioEq;if(panel==="audioEq")renderAudioEq()}
- if("liveWallpaper" in m){liveWallActive=!!m.liveWallpaper;if(m.liveWallpaperExt)liveWallExt=m.liveWallpaperExt;syncLiveWallpaper()}
- if("autoGame" in m){if(m.autoGame!==!!p.game){p.game=!!m.autoGame;appearance();syncLiveWallpaper();toast(m.autoGame?"Авто-режим Game включён":"Авто-режим Game выключен")}}
- if(m.importedBookmarks){
-  let added=0;
-  for(const bm of m.importedBookmarks){
-   if(!p.bookmarks.some(x=>x.url===bm.url)){p.bookmarks.push({url:bm.url,title:bm.title,folder:bm.folder||""});added++}
+ if(!m||typeof m!=="object")return;
+
+ if(m.privacy){
+  privacyState=m.privacy;
+
+  if(panel==="sitePerms"||panel==="tools"){
+   renderFeaturePanel();
   }
-  save();if(panel==="bookmarks")entries();
  }
- if("incognito" in m&&m.incognito)document.body.classList.add("incognito");
+
+ if(m.taskManager){
+  taskData=m.taskManager;
+
+  if(panel==="tasks")renderTasks();
+ }
+
+ if(Array.isArray(m.snippets)){
+  snippetList=m.snippets.filter(Boolean);
+
+  if(panel==="snippets")renderSnippets();
+ }
+
+ if(Array.isArray(m.blockedLog)){
+  blockedEntries=m.blockedLog.filter(Boolean);
+
+  if(panel==="blockedLog")renderBlockedLog();
+ }
+
+ if(m.translateResult){
+  translateData=m.translateResult;
+  translatePending=false;
+
+  if(panel==="translate")renderTranslate();
+ }
+
+ if(m.audioEq&&!eqEditing&&!eqFrame){
+  audioState=normalizeAudio(m.audioEq);
+
+  if(panel==="audioEq"){
+   if($("#eqGain"))updateEqControls();
+   else renderAudioEq();
+  }
+ }
+
+ if("liveWallpaper" in m){
+  const old=liveWallActive;
+
+  liveWallActive=!!m.liveWallpaper;
+
+  if(m.liveWallpaperExt){
+   liveWallExt=String(m.liveWallpaperExt);
+  }
+
+  if(old&&liveWallActive&&m.liveWallpaperExt){
+   const video=$("#liveWall");
+
+   if(video){
+    video.pause();
+    video.src="wallpaper-video?"+Date.now();
+    video.load();
+   }
+  }
+
+  syncLiveWallpaper();
+
+  if(panel==="tools"&&toolsTab==="media"){
+   renderTools();
+  }
+ }
+
+ if("autoGame" in m){
+  const next=!!m.autoGame;
+
+  if(next!==!!p.game){
+   p.game=next;
+
+   appearance();
+   syncLiveWallpaper();
+
+   toast(next
+    ?"Авто-режим Game включён"
+    :"Авто-режим Game выключен"
+   );
+  }
+ }
+
+ if(Array.isArray(m.importedBookmarks)){
+  if(!Array.isArray(p.bookmarks))p.bookmarks=[];
+
+  const existing=new Set(
+   p.bookmarks.map(item=>item.url)
+  );
+
+  let added=0;
+
+  for(const item of m.importedBookmarks){
+   if(!item||typeof item.url!=="string")continue;
+
+   const url=item.url.trim();
+
+   if(!url||existing.has(url))continue;
+
+   existing.add(url);
+
+   p.bookmarks.push({
+    url,
+    title:String(item.title||url),
+    folder:String(item.folder||"")
+   });
+
+   added++;
+  }
+
+  if(added){
+   save();
+
+   if(panel==="bookmarks")entries();
+  }
+
+  toast(added
+   ?`Добавлено закладок: ${added}`
+   :"Новых закладок нет"
+  );
+ }
+
+ if("incognito" in m){
+  document.body.classList.toggle(
+   "incognito",
+   !!m.incognito
+  );
+ }
 }
 
 function renderFeaturePanel(){
- if(panel==="tools")renderTools();
- else if(panel==="sitePerms")renderSitePerms();
- else if(panel==="tasks")renderTasks();
- else if(panel==="snippets")renderSnippets();
- else if(panel==="translate")renderTranslate();
- else if(panel==="qr")renderQr();
- else if(panel==="audioEq")renderAudioEq();
- else if(panel==="blockedLog")renderBlockedLog();
+ const renderers={
+  tools:renderTools,
+  sitePerms:renderSitePerms,
+  tasks:renderTasks,
+  snippets:renderSnippets,
+  translate:renderTranslate,
+  qr:renderQr,
+  audioEq:renderAudioEq,
+  blockedLog:renderBlockedLog
+ };
+
+ renderers[panel]?.();
 }
 
-let toolsTab=sessionStorage.getItem("klever_tools_tab")||"page";
-function setToolsTab(t){
- toolsTab=t;
- try{sessionStorage.setItem("klever_tools_tab",t)}catch{}
+
+/* Панель инструментов */
+
+const featureTabs={
+ page:"Страница",
+ privacy:"Приватн.",
+ media:"Медиа",
+ system:"Система"
+};
+
+let toolsTab="page";
+
+try{
+ const saved=sessionStorage.getItem("klever_tools_tab");
+
+ if(Object.hasOwn(featureTabs,saved)){
+  toolsTab=saved;
+ }
+}catch{}
+
+function setToolsTab(value){
+ if(!Object.hasOwn(featureTabs,value))return;
+
+ toolsTab=value;
+
+ try{
+  sessionStorage.setItem("klever_tools_tab",value);
+ }catch{}
+
  if(panel==="tools")renderTools();
 }
 
 function renderTools(){
  const s=privacyState||{};
- const sw=(key,label,on)=>'<button class="row shieldToggle" data-ptog="'+key+'" role="switch" aria-checked="'+!!on+'">'+label+'<i></i></button>';
- const tile=(attrs,ic,label,tip="")=>'<button class="toolsTile" '+attrs+(tip?' title="'+esc(tip)+'"':"")+'>'+icon(ic)+'<span>'+esc(label)+'</span></button>';
- const tabs=[
-  ["page","Страница"],
-  ["privacy","Приватн."],
-  ["media","Медиа"],
-  ["system","Система"]
- ];
- const tabBar='<div class="toolsTabs" role="tablist">'+
-  tabs.map(([id,label])=>'<button class="toolsTab'+(toolsTab===id?" on":"")+'" data-toolstab="'+id+'" role="tab" aria-selected="'+(toolsTab===id)+'">'+label+'</button>').join("")+
-  '</div>';
+
+ const sw=(key,label,on)=>`
+  <button type="button" class="row shieldToggle"
+   data-ptog="${key}"
+   role="switch"
+   aria-checked="${!!on}">
+   ${label}<i></i>
+  </button>`;
+
+ const tile=(attrs,glyph,label,tip="")=>`
+  <button type="button" class="toolsTile"
+   ${attrs} title="${featEsc(tip||label)}">
+   ${icon(glyph)}
+   <span>${featEsc(label)}</span>
+  </button>`;
+
+ const row=(attrs,glyph,label)=>`
+  <button type="button" class="row" ${attrs}>
+   ${icon(glyph)}${label}
+  </button>`;
+
+ const tabs=Object.entries(featureTabs).map(([id,label])=>`
+  <button type="button"
+   class="toolsTab${toolsTab===id?" on":""}"
+   data-toolstab="${id}"
+   role="tab"
+   tabindex="${toolsTab===id?0:-1}"
+   aria-selected="${toolsTab===id}">
+   ${label}
+  </button>`
+ ).join("");
 
  let body="";
+
  if(toolsTab==="page"){
-  body='<div class="toolsGrid">'+
-   tile('data-feat="screenshot"',"camera","Скриншот","Быстрый скриншот области")+
-   tile('data-go="translate"',"translate","Перевод","Перевести страницу или выделение")+
-   tile('data-go="qr"',"qr","QR-код","QR-код и чистая ссылка")+
-   tile('data-feat="exportMdCopy"',"md","Коп. .md","Копировать страницу как Markdown")+
-   tile('data-feat="exportMdSave"',"md","Файл .md","Сохранить страницу как .md")+
-   tile('data-feat="saveMhtml"',"download","MHTML","Сохранить страницу целиком")+
-   tile('data-v10="source"',"code","Код (Ctrl+U)","Исходный код и деобфускация")+
-   tile('data-v10="pickColor"',"picker","Пипетка","Цвет пикселя (HEX/RGB)")+
-   tile('data-feat="print"',"file","Печать / PDF","Ctrl+P")+
-   tile('data-v10="saveUrl"',"bookmark","Ярлык .url","Сохранить ярлык сайта")+
-   '</div>'+
-   '<div class="toolsSubTitle">Этот сайт</div>'+
-   '<div class="group">'+
-   '<button class="row" data-go="sitePerms">'+icon("guard")+'Разрешения, UA и заметка</button>'+
-   '<button class="row" data-feat="pickElement">'+icon("picker")+'Скрыть блок на странице</button>'+
-   sw("darkSites","Тёмная тема для светлых сайтов",s.darkSites)+
-   '</div>';
- }else if(toolsTab==="privacy"){
-  body='<div class="group">'+
-   '<button class="row" data-go="sitePerms">'+icon("guard")+'Разрешения и данные сайта</button>'+
-   '<button class="row" data-go="siteInfo">'+icon("globe")+'Что сайт о вас знает</button>'+
-   '<button class="row" data-go="fingerprint">'+icon("lock")+'Отпечаток браузера (Гео)</button>'+
-   '<button class="row" data-go="blockedLog">'+icon("history")+'Журнал блокировок</button>'+
-   '</div>'+
-   '<div class="toolsSubTitle">Защита</div>'+
-   '<div class="group">'+
-   sw("stripTracking","Удалять трекинг (utm, gclid, yclid)",s.stripTracking)+
-   sw("httpsUpgrade","Автопереход на HTTPS",s.httpsUpgrade)+
-   sw("antiClipboardHijack","Защита буфера обмена (Ctrl+C)",s.antiClipboardHijack)+
-   '</div>'+
-   '<div class="toolsSubTitle">DNS поверх HTTPS (DoH)</div>'+
-   '<div class="featBox">'+
-   '<select id="dohMode" class="field">'+
-   '<option value="system" '+(s.dohMode==="system"?"selected":"")+'>Системный</option>'+
-   '<option value="cloudflare" '+(s.dohMode==="cloudflare"?"selected":"")+'>Cloudflare</option>'+
-   '<option value="adguard" '+(s.dohMode==="adguard"?"selected":"")+'>AdGuard</option>'+
-   '<option value="quad9" '+(s.dohMode==="quad9"?"selected":"")+'>Quad9</option>'+
-   '<option value="custom" '+(s.dohMode==="custom"?"selected":"")+'>Свой URL</option>'+
-   '</select>'+
-   '<input id="dohCustom" class="field" placeholder="https://dns.example/dns-query" value="'+esc(s.dohCustom||"")+'" '+(s.dohMode==="custom"?"":"hidden")+'>'+
-   '<div class="toolsQuickRow">'+
-   '<button class="secondary" data-paction="saveDoh">Сохранить DoH</button>'+
-   '<button class="secondary" data-shield="updateLists">Обновить фильтры</button>'+
-   '</div></div>';
- }else if(toolsTab==="media"){
-  body='<div class="toolsGrid">'+
-   tile('data-go="audioEq"',"audio","Эквалайзер","Громкость до 200% и 3 полосы")+
-   tile('data-go="snippets"',"code","Сниппеты","Свои userCSS / userJS")+
-   tile('data-go="templates"',"md","Шаблоны","Быстрая вставка текста")+
-   tile('data-go="dataViewer"',"file","CSV / JSON","Просмотрщик таблиц")+
-   tile('data-feat="devtools"',"code","DevTools","F12")+
-   tile('data-go="kleverLinks"',"home","klever://","Служебные страницы")+
-   '</div>'+
-   '<div class="toolsSubTitle">Обои</div>'+
-   '<div class="group">'+
-   '<button class="row" data-feat="liveWallpaper">'+icon("play")+'Живые обои (WebM / MP4)</button>'+
-   (liveWallActive?'<button class="row warn" data-feat="clearLiveWallpaper">'+icon("x")+'Убрать живые обои</button>':"")+
-   '</div>';
- }else{
-  body='<div class="toolsGrid">'+
-   tile('data-feat="incognito"',"incognito","Инкогнито","Ctrl+Shift+N")+
-   tile('data-feat="newWindow"',"win","Новое окно","Ctrl+N")+
-   tile('data-feat="splitToggle"',"split","Split View","Разделённый экран")+
-   tile('data-go="tasks"',"tasks","Диспетчер","Shift+Esc")+
-   tile('data-bmio="backupZip"',"backup","Бэкап .zip","Сохранить профиль")+
-   tile('data-go="agentPanel"',"zap","CLI / Агент","Локальный API")+
-   '</div>'+
-   '<div class="toolsSubTitle">Данные и автоматизация</div>'+
-   '<div class="group">'+
-   '<button class="row" data-bmio="restoreZip">'+icon("refresh")+'Восстановить из .zip</button>'+
-   '<button class="row" data-bmio="importHtml">'+icon("download")+'Импорт закладок (HTML)</button>'+
-   '<button class="row" data-bmio="exportHtml">'+icon("backup")+'Экспорт закладок (HTML)</button>'+
-   sw("autoGameMode","Авто-режим Game в играх",s.autoGameMode)+
-   sw("smartDownloads","Умные загрузки по папкам",s.smartDownloads)+
-   '</div>';
+  body=`
+   <div class="toolsGrid">
+    ${tile('data-feat="screenshot"',"camera","Скриншот","Снимок области")}
+    ${tile('data-go="translate"',"translate","Перевод","Перевести текст или страницу")}
+    ${tile('data-go="qr"',"qr","QR-код","Поделиться страницей")}
+    ${tile('data-feat="exportMdCopy"',"md","Копировать MD","Скопировать Markdown")}
+    ${tile('data-feat="exportMdSave"',"md","Сохранить MD","Сохранить Markdown")}
+    ${tile('data-feat="saveMhtml"',"download","Сохранить MHTML")}
+    ${tile('data-v10="source"',"code","Код страницы","Ctrl+U")}
+    ${tile('data-v10="pickColor"',"picker","Пипетка","Получить цвет пикселя")}
+    ${tile('data-feat="print"',"file","Печать / PDF","Ctrl+P")}
+    ${tile('data-v10="saveUrl"',"bookmark","Ярлык сайта")}
+   </div>
+
+   <div class="toolsSubTitle">Этот сайт</div>
+
+   <div class="group">
+    ${row('data-go="sitePerms"',"guard","Разрешения и настройки")}
+    ${row('data-feat="pickElement"',"picker","Скрыть элемент страницы")}
+    ${sw("darkSites","Тёмная тема сайтов",s.darkSites)}
+   </div>`;
  }
 
- content.innerHTML=tabBar+body;
- const sel=$("#dohMode"),inp=$("#dohCustom");
- if(sel&&inp)sel.onchange=()=>{inp.hidden=sel.value!=="custom"};
+ if(toolsTab==="privacy"){
+  const mode=dohDraft?.mode||s.dohMode||"system";
+  const custom=dohDraft?.custom??s.dohCustom??"";
+
+  body=`
+   <div class="group">
+    ${row('data-go="sitePerms"',"guard","Разрешения сайта")}
+    ${row('data-go="siteInfo"',"globe","Что сайт о вас знает")}
+    ${row('data-go="fingerprint"',"lock","Отпечаток браузера")}
+    ${row('data-go="blockedLog"',"history","Журнал блокировок")}
+   </div>
+
+   <div class="toolsSubTitle">Защита</div>
+
+   <div class="group">
+    ${sw("stripTracking","Удалять метки отслеживания",s.stripTracking)}
+    ${sw("httpsUpgrade","Автопереход на HTTPS",s.httpsUpgrade)}
+    ${sw("antiClipboardHijack","Защита буфера обмена",s.antiClipboardHijack)}
+   </div>
+
+   <div class="toolsSubTitle">Безопасный DNS</div>
+
+   <div class="featBox">
+    <label class="fieldLabel">
+     DNS поверх HTTPS
+     <select id="dohMode" class="field">
+      ${featOptions({
+       system:"Системный",
+       cloudflare:"Cloudflare",
+       adguard:"AdGuard",
+       quad9:"Quad9",
+       custom:"Свой сервер"
+      },mode)}
+     </select>
+    </label>
+
+    <input id="dohCustom"
+     class="field"
+     type="url"
+     aria-label="Адрес DNS-сервера"
+     placeholder="https://dns.example/dns-query"
+     value="${featEsc(custom)}"
+     ${mode==="custom"?"":"hidden"}>
+
+    <div class="toolsQuickRow">
+     <button class="secondary" data-paction="saveDoh">
+      Сохранить DNS
+     </button>
+     <button class="secondary" data-shield="updateLists">
+      Обновить фильтры
+     </button>
+    </div>
+   </div>`;
+ }
+
+ if(toolsTab==="media"){
+  body=`
+   <div class="toolsGrid">
+    ${tile('data-go="audioEq"',"audio","Эквалайзер","Громкость до 200%")}
+    ${tile('data-go="snippets"',"code","Сниппеты","Пользовательские CSS и JS")}
+    ${tile('data-go="templates"',"md","Шаблоны")}
+    ${tile('data-go="dataViewer"',"file","CSV / JSON")}
+    ${tile('data-feat="devtools"',"code","DevTools","F12")}
+    ${tile('data-go="kleverLinks"',"home","klever://")}
+   </div>
+
+   <div class="toolsSubTitle">Оформление</div>
+
+   <div class="group">
+    ${row('data-feat="liveWallpaper"',"play",
+     liveWallActive?"Изменить живые обои":"Установить живые обои")}
+
+    ${liveWallActive?`
+     <button class="row warn" data-feat="clearLiveWallpaper">
+      ${icon("x")}Убрать живые обои
+     </button>`:""}
+   </div>
+
+   ${liveWallActive?`
+    <p class="muted">
+     Живые обои приостанавливаются при просмотре сайтов,
+     в Game-режиме и при энергосбережении.
+    </p>`:""}`;
+ }
+
+ if(toolsTab==="system"){
+  body=`
+   <div class="toolsGrid">
+    ${tile('data-feat="incognito"',"incognito","Инкогнито","Ctrl+Shift+N")}
+    ${tile('data-feat="newWindow"',"win","Новое окно","Ctrl+N")}
+    ${tile('data-feat="splitToggle"',"split","Разделить экран")}
+    ${tile('data-go="tasks"',"tasks","Диспетчер задач","Shift+Esc")}
+    ${tile('data-bmio="backupZip"',"backup","Резервная копия")}
+    ${tile('data-go="agentPanel"',"zap","CLI / Агент","Локальный API")}
+   </div>
+
+   <div class="toolsSubTitle">Данные и автоматизация</div>
+
+   <div class="group">
+    ${row('data-bmio="restoreZip"',"refresh","Восстановить из ZIP")}
+    ${row('data-bmio="importHtml"',"download","Импорт закладок")}
+    ${row('data-bmio="exportHtml"',"backup","Экспорт закладок")}
+    ${sw("autoGameMode","Автоматический Game-режим",s.autoGameMode)}
+    ${sw("smartDownloads","Умные загрузки по папкам",s.smartDownloads)}
+   </div>`;
+ }
+
+ content.innerHTML=`
+  <div class="toolsTabs" role="tablist"
+   aria-label="Разделы инструментов">${tabs}</div>
+  <div role="tabpanel">${body}</div>`;
+
+ const select=$("#dohMode");
+ const input=$("#dohCustom");
+
+ if(select&&input){
+  const draft=()=>{
+   dohDraft={
+    mode:select.value,
+    custom:input.value
+   };
+
+   input.hidden=select.value!=="custom";
+  };
+
+  select.onchange=draft;
+  input.oninput=draft;
+ }
 }
 
+document.addEventListener("keydown",event=>{
+ const button=event.target.closest?.("[data-toolstab]");
+
+ if(!button||panel!=="tools")return;
+
+ const keys=Object.keys(featureTabs);
+ const index=keys.indexOf(button.dataset.toolstab);
+
+ let next=index;
+
+ if(event.key==="ArrowRight")next=(index+1)%keys.length;
+ else if(event.key==="ArrowLeft")next=(index+keys.length-1)%keys.length;
+ else if(event.key==="Home")next=0;
+ else if(event.key==="End")next=keys.length-1;
+ else return;
+
+ event.preventDefault();
+
+ setToolsTab(keys[next]);
+
+ $(`[data-toolstab="${keys[next]}"]`)?.focus();
+});
+
+
+/* Разрешения сайта */
+
 function renderSitePerms(){
- const s=privacyState||{host:"",permissions:{},userAgent:"default",note:"",darkExcluded:false};
- if(!s.host){content.innerHTML='<p class="muted">Откройте любой сайт, чтобы управлять его разрешениями, User-Agent, темой и заметками.</p>';return}
- const perms=[["camera","Камера"],["microphone","Микрофон"],["notifications","Уведомления"],["geolocation","Геолокация"],["clipboard","Буфер обмена"]];
- content.innerHTML='<div class="shieldHero"><strong>'+esc(s.host)+'</strong><small>Индивидуальные настройки сайта</small></div>'+
- '<div class="featBox">'+perms.map(([k,label])=>{
-  const cur=s.permissions?.[k]||"ask";
-  return '<div class="permRow"><span>'+label+'</span><select data-perm="'+k+'" class="field">'+
-   '<option value="ask" '+(cur==="ask"?"selected":"")+'>Спрашивать</option>'+
-   '<option value="allow" '+(cur==="allow"?"selected":"")+'>Разрешить</option>'+
-   '<option value="block" '+(cur==="block"?"selected":"")+'>Запретить</option></select></div>';
- }).join("")+'</div>'+
- '<div class="featBox"><label class="fieldLabel">User-Agent для сайта<select id="siteUa" class="field">'+
- '<option value="default" '+(s.userAgent==="default"?"selected":"")+'>По умолчанию</option>'+
- '<option value="chrome-win" '+(s.userAgent==="chrome-win"?"selected":"")+'>Chrome (Windows)</option>'+
- '<option value="firefox-win" '+(s.userAgent==="firefox-win"?"selected":"")+'>Firefox (Windows)</option>'+
- '<option value="safari-mac" '+(s.userAgent==="safari-mac"?"selected":"")+'>Safari (macOS)</option>'+
- '<option value="android" '+(s.userAgent==="android"?"selected":"")+'>Android</option>'+
- '<option value="iphone" '+(s.userAgent==="iphone"?"selected":"")+'>iPhone</option></select></label>'+
- '<button class="row shieldToggle" data-paction="darkExclude" role="switch" aria-checked="'+!!s.darkExcluded+'">Исключить из тёмной темы<i></i></button>'+
- '<label class="fieldLabel">Заметка по сайту<textarea id="siteNote" class="field" rows="3" placeholder="Памятка или ссылка…">'+esc(s.note||"")+'</textarea></label>'+
- '<button class="secondary" data-paction="saveNote">Сохранить заметку</button>'+
- '<div class="toolsQuickRow"><button class="secondary" data-go="siteInfo">Что сайт о вас знает</button><button class="secondary warn" data-paction="clearSite">Очистить данные сайта</button></div></div>';
- for(const sel of content.querySelectorAll("select[data-perm]")){
-  sel.onchange=()=>send("privacy",{action:"permission",host:s.host,perm:sel.dataset.perm,state:sel.value});
+ const s=privacyState||{};
+
+ if(!s.host){
+  content.innerHTML=featEmpty(
+   "guard",
+   "Сайт не открыт",
+   "Откройте сайт, чтобы изменить разрешения и настройки."
+  );
+
+  return;
  }
- const uaSel=$("#siteUa");
- if(uaSel)uaSel.onchange=()=>send("privacy",{action:"userAgent",host:s.host,value:uaSel.value});
+
+ const perms={
+  camera:"Камера",
+  microphone:"Микрофон",
+  notifications:"Уведомления",
+  geolocation:"Геолокация",
+  clipboard:"Буфер обмена"
+ };
+
+ const permissionOptions={
+  ask:"Спрашивать",
+  allow:"Разрешить",
+  block:"Запретить"
+ };
+
+ const note=noteDraft?.host===s.host
+  ?noteDraft.text
+  :s.note||"";
+
+ content.innerHTML=`
+  <div class="shieldHero">
+   <strong>${featEsc(s.host)}</strong>
+   <small>Индивидуальные настройки сайта</small>
+  </div>
+
+  <div class="toolsSubTitle">Разрешения</div>
+
+  <div class="featBox">
+   ${Object.entries(perms).map(([key,label])=>`
+    <label class="permRow">
+     <span>${label}</span>
+
+     <select data-perm="${key}" class="field">
+      ${featOptions(
+       permissionOptions,
+       s.permissions?.[key]||"ask"
+      )}
+     </select>
+    </label>`
+   ).join("")}
+  </div>
+
+  <div class="featBox">
+   <label class="fieldLabel">
+    User-Agent для сайта
+
+    <select id="siteUa" class="field">
+     ${featOptions({
+      default:"По умолчанию",
+      "chrome-win":"Chrome (Windows)",
+      "firefox-win":"Firefox (Windows)",
+      "safari-mac":"Safari (macOS)",
+      android:"Android",
+      iphone:"iPhone"
+     },s.userAgent||"default")}
+    </select>
+   </label>
+
+   <button class="row shieldToggle"
+    data-paction="darkExclude"
+    role="switch"
+    aria-checked="${!!s.darkExcluded}">
+    Исключить из тёмной темы<i></i>
+   </button>
+  </div>
+
+  <div class="featBox">
+   <label class="fieldLabel">
+    Заметка по сайту
+
+    <textarea id="siteNote" class="field" rows="4"
+     placeholder="Памятка или ссылка…">${featEsc(note)}</textarea>
+   </label>
+
+   <button class="secondary" data-paction="saveNote">
+    Сохранить заметку
+   </button>
+  </div>
+
+  <div class="toolsQuickRow">
+   <button class="secondary" data-go="siteInfo">
+    Данные сайта
+   </button>
+
+   <button class="secondary warn" data-paction="clearSite">
+    Очистить данные
+   </button>
+  </div>`;
+
+ for(const select of content.querySelectorAll("[data-perm]")){
+  select.onchange=()=>send("privacy",{
+   action:"permission",
+   host:s.host,
+   perm:select.dataset.perm,
+   state:select.value
+  });
+ }
+
+ $("#siteUa").onchange=event=>send("privacy",{
+  action:"userAgent",
+  host:s.host,
+  value:event.target.value
+ });
+
+ $("#siteNote").oninput=event=>{
+  noteDraft={
+   host:s.host,
+   text:event.target.value
+  };
+ };
+}
+
+
+/* Диспетчер задач */
+
+const taskNumber=new Intl.NumberFormat("ru-RU",{
+ maximumFractionDigits:1
+});
+
+function renderTaskRows(){
+ const list=$("#featureTaskList");
+
+ if(!list)return;
+
+ const query=featText(taskSearch);
+
+ const tabs=featArray(taskData?.tabs)
+  .filter(Boolean)
+  .filter(item=>featText(
+   `${item.title||""} ${item.host||""} ${item.status||""}`
+  ).includes(query));
+
+ if(taskSort==="memory"){
+  tabs.sort((a,b)=>featNum(b.mb)-featNum(a.mb));
+ }else if(taskSort==="name"){
+  tabs.sort((a,b)=>
+   String(a.title||"").localeCompare(String(b.title||""),"ru")
+  );
+ }
+
+ list.innerHTML=tabs.length?tabs.map(item=>{
+  const memory=Math.max(0,featNum(item.mb));
+
+  const info=[
+   item.status,
+   item.host,
+   item.mb!=null?`${taskNumber.format(memory)} МБ`:""
+  ].filter(Boolean).join(" · ");
+
+  return `
+   <div class="taskRow">
+    <div class="trim">
+     <b title="${featEsc(item.title)}">
+      ${featEsc(item.title||item.host||"Новая вкладка")}
+     </b>
+
+     <small title="${featEsc(info)}">
+      ${featEsc(info)}
+     </small>
+    </div>
+
+    ${item.canUnload?`
+     <button class="histImportBtn"
+      data-unload="${featEsc(item.id)}"
+      title="Выгрузить вкладку из памяти">
+      Выгрузить
+     </button>`:""}
+   </div>`;
+ }).join(""):featEmpty(
+  "tasks",
+  "Вкладки не найдены",
+  query?"Измените поисковый запрос.":"Нет доступных вкладок."
+ );
 }
 
 function renderTasks(){
- if(!taskData){content.innerHTML='<p class="muted">Загрузка списка вкладок…</p>';return}
- content.innerHTML='<div class="shieldHero"><strong>'+(taskData.totalMb||0)+' МБ</strong><small>Рабочий набор WebView2</small></div>'+
- '<div class="featList">'+taskData.tabs.map(t=>
-  '<div class="taskRow"><div class="trim"><b>'+esc(t.title)+'</b><small>'+esc(t.status)+(t.host?' · '+esc(t.host):'')+(t.mb?' · '+t.mb+' МБ':'')+'</small></div>'+
-  (t.canUnload?'<button class="histImportBtn" data-unload="'+t.id+'">Выгрузить</button>':'')+'</div>'
- ).join("")+'</div><button class="secondary" data-feat="taskList">Обновить</button>';
+ if(!taskData){
+  content.innerHTML='<p class="muted">Загрузка списка вкладок…</p>';
+  return;
+ }
+
+ const tabs=featArray(taskData.tabs);
+
+ const total=Math.max(0,featNum(taskData.totalMb));
+
+ const memory=total>=1024
+  ?`${taskNumber.format(total/1024)} ГБ`
+  :`${taskNumber.format(total)} МБ`;
+
+ const active=tabs.filter(item=>item?.canUnload).length;
+
+ const input=$("#featureTaskSearch");
+
+ if(!input){
+  content.innerHTML=`
+   <div class="shieldHero">
+    <strong id="taskMemory"></strong>
+    <small id="taskSummary"></small>
+   </div>
+
+   ${featSearch("featureTaskSearch","Поиск вкладок",taskSearch)}
+
+   <div class="featBox">
+    <label class="fieldLabel">
+     Сортировка
+
+     <select class="field" id="featureTaskSort">
+      ${featOptions({
+       memory:"По использованию памяти",
+       name:"По названию",
+       original:"По порядку вкладок"
+      },taskSort)}
+     </select>
+    </label>
+   </div>
+
+   <div class="featList" id="featureTaskList"></div>
+
+   <button class="secondary" data-feat="taskList">
+    ${icon("refresh")} Обновить
+   </button>`;
+
+  $("#featureTaskSearch").oninput=event=>{
+   taskSearch=event.target.value;
+   renderTaskRows();
+  };
+
+  $("#featureTaskSort").onchange=event=>{
+   taskSort=event.target.value;
+   renderTaskRows();
+  };
+ }
+
+ $("#taskMemory").textContent=memory;
+
+ $("#taskSummary").textContent=
+  `WebView2 · Вкладок: ${tabs.length} · Можно выгрузить: ${active}`;
+
+ renderTaskRows();
+}
+
+
+/* Эквалайзер */
+
+const eqPresets={
+ normal:["Стандарт",0,0,0],
+ bass:["Басы",7,1,-1],
+ music:["Музыка",4,1,4],
+ voice:["Голос",-3,5,2],
+ cinema:["Кино",5,3,2],
+ gaming:["Игры",3,4,5]
+};
+
+const eqFields=[
+ ["eqGain","gain","Громкость",0,200,"%"],
+ ["eqLow","low","Басы · 120 Гц",-12,12," дБ"],
+ ["eqMid","mid","Средние · 1 кГц",-12,12," дБ"],
+ ["eqHigh","high","Высокие · 6 кГц",-12,12," дБ"]
+];
+
+function normalizeAudio(data){
+ return {
+  gain:featClamp(data?.gain,0,200,100),
+  low:featClamp(data?.low,-12,12),
+  mid:featClamp(data?.mid,-12,12),
+  high:featClamp(data?.high,-12,12)
+ };
+}
+
+function sendAudioEq(){
+ if(eqFrame)return;
+
+ eqFrame=requestAnimationFrame(()=>{
+  eqFrame=0;
+
+  send("features",{
+   action:"audioEq",
+   ...audioState
+  });
+ });
+}
+
+function updateEqControls(){
+ for(const [id,key,,, ,unit] of eqFields){
+  const field=$("#"+id);
+  if(!field)continue;
+
+  const value=audioState[key];
+
+  if(Number(field.value)!==value){
+   field.value=value;
+  }
+
+  const prefix=key!=="gain"&&value>0?"+":"";
+
+  field.previousElementSibling.textContent=
+   prefix+value+unit;
+
+  field.setAttribute(
+   "aria-valuetext",
+   prefix+value+unit
+  );
+ }
+
+ const preset=$("#eqPreset");
+
+ if(preset){
+  const match=Object.entries(eqPresets).find(([,values])=>
+   values[1]===audioState.low&&
+   values[2]===audioState.mid&&
+   values[3]===audioState.high
+  );
+
+  preset.value=match?.[0]||"custom";
+ }
+
+ const warning=$("#eqWarning");
+
+ if(warning){
+  warning.hidden=audioState.gain<=100;
+ }
 }
 
 function renderAudioEq(){
- const a=audioState;
- const row=(id,label,val,min,max,unit)=>'<label class="eqRow"><span>'+label+'</span><b>'+val+unit+'</b><input type="range" id="'+id+'" min="'+min+'" max="'+max+'" value="'+val+'"></label>';
- content.innerHTML='<div class="featBox">'+
- row("eqGain","Громкость",a.gain,0,200,"%")+
- row("eqLow","Басы (120 Гц)",a.low,-12,12," дБ")+
- row("eqMid","Средние (1 кГц)",a.mid,-12,12," дБ")+
- row("eqHigh","Высокие (6 кГц)",a.high,-12,12," дБ")+
- '<button class="secondary" data-eq-reset="1">Сбросить</button></div>';
- const sendEq=()=>send("features",{action:"audioEq",gain:+$("#eqGain").value,low:+$("#eqLow").value,mid:+$("#eqMid").value,high:+$("#eqHigh").value});
- for(const id of ["eqGain","eqLow","eqMid","eqHigh"]){
-  const el=$("#"+id);if(el)el.oninput=()=>{el.previousElementSibling.textContent=el.value+(id==="eqGain"?"%":" дБ");sendEq()};
+ content.innerHTML=`
+  <div class="shieldHero">
+   ${icon("audio")}
+   <strong>Эквалайзер</strong>
+   <small>Три полосы частот · Громкость до 200%</small>
+  </div>
+
+  <div class="featBox">
+   <label class="fieldLabel">
+    Звуковой профиль
+
+    <select class="field" id="eqPreset">
+     ${featOptions({
+      ...Object.fromEntries(
+       Object.entries(eqPresets).map(([key,value])=>[key,value[0]])
+      ),
+      custom:"Пользовательский"
+     },"custom")}
+    </select>
+   </label>
+  </div>
+
+  <div class="featBox">
+   ${eqFields.map(([id,key,label,min,max])=>`
+    <label class="eqRow">
+     <span>${label}</span>
+     <b></b>
+     <input type="range"
+      id="${id}"
+      min="${min}"
+      max="${max}"
+      step="1"
+      value="${audioState[key]}">
+    </label>`
+   ).join("")}
+  </div>
+
+  <div id="eqWarning" class="histImportMsg" hidden>
+   Усиление выше 100% может вызывать искажения звука.
+  </div>
+
+  <div class="toolsQuickRow">
+   <button class="secondary" data-eq-reset="1">
+    ${icon("refresh")} Сбросить
+   </button>
+  </div>`;
+
+ $("#eqPreset").onchange=event=>{
+  const preset=eqPresets[event.target.value];
+
+  if(!preset)return;
+
+  audioState={
+   gain:audioState.gain,
+   low:preset[1],
+   mid:preset[2],
+   high:preset[3]
+  };
+
+  updateEqControls();
+  sendAudioEq();
+ };
+
+ for(const [id,key] of eqFields){
+  const field=$("#"+id);
+
+  field.onpointerdown=()=>{eqEditing=true};
+
+  field.oninput=()=>{
+   audioState[key]=Number(field.value);
+
+   updateEqControls();
+   sendAudioEq();
+  };
+
+  field.onchange=()=>{
+   eqEditing=false;
+   sendAudioEq();
+  };
+
+  field.onblur=()=>{eqEditing=false};
+ }
+
+ updateEqControls();
+}
+
+document.addEventListener("pointerup",()=>{
+ eqEditing=false;
+});
+
+document.addEventListener("pointercancel",()=>{
+ eqEditing=false;
+});
+
+
+/* Журнал блокировок */
+
+function renderBlockedRows(){
+ const box=$("#featureBlockedRows");
+
+ if(!box)return;
+
+ const query=featText(blockSearch);
+
+ const rows=query
+  ?blockedEntries.filter(item=>
+    featText(`${item.host||""} ${item.url||""}`).includes(query)
+   )
+  :blockedEntries;
+
+ const count=$("#featureBlockedCount");
+
+ if(count){
+  count.textContent=query
+   ?`Найдено: ${rows.length}`
+   :`Заблокировано: ${rows.length}`;
+ }
+
+ box.innerHTML=rows.slice(0,blockLimit).map(item=>`
+  <div class="taskRow">
+   ${icon("guard")}
+
+   <div class="trim">
+    <b>${featEsc(item.host||"Неизвестный источник")}</b>
+    <small title="${featEsc(item.url)}">
+     ${featEsc(item.url)}
+    </small>
+   </div>
+  </div>`
+ ).join("");
+
+ if(!rows.length){
+  box.innerHTML=featEmpty(
+   "guard",
+   query?"Ничего не найдено":"Журнал пуст",
+   query
+    ?"Измените поисковый запрос."
+    :"Здесь появятся заблокированные запросы."
+  );
+ }
+
+ if(rows.length>blockLimit){
+  box.insertAdjacentHTML("beforeend",`
+   <button class="secondary" data-block-more="1">
+    Показать ещё
+   </button>`);
  }
 }
 
 function renderBlockedLog(){
- if(!blockedEntries.length){content.innerHTML='<p class="muted">Журнал пока пуст. Здесь отображаются заблокированные рекламные запросы.</p>';return}
- content.innerHTML='<div class="featList">'+blockedEntries.map(e=>'<div class="taskRow"><div class="trim"><b>'+esc(e.host)+'</b><small>'+esc(e.url)+'</small></div></div>').join("")+'</div><button class="secondary warn" data-feat="clearBlockedLog">Очистить журнал</button>';
+ if(!$("#featureBlockedRows")){
+  content.innerHTML=`
+   <div class="shieldHero">
+    <strong id="featureBlockedCount"></strong>
+    <small>Журнал защиты Клевера</small>
+   </div>
+
+   ${featSearch("featureBlockedSearch","Поиск по домену или адресу",blockSearch)}
+
+   <div class="featList" id="featureBlockedRows"></div>
+
+   <button class="secondary warn" data-feat="clearBlockedLog">
+    Очистить журнал
+   </button>`;
+
+  $("#featureBlockedSearch").oninput=event=>{
+   blockSearch=event.target.value;
+   blockLimit=60;
+
+   renderBlockedRows();
+  };
+ }
+
+ renderBlockedRows();
+
+ const clear=content.querySelector('[data-feat="clearBlockedLog"]');
+
+ if(clear)clear.hidden=!blockedEntries.length;
 }
+
+
+/* Переводчик */
+
+const featureLanguages={
+ ru:"Русский",
+ en:"English",
+ de:"Deutsch",
+ fr:"Français",
+ es:"Español",
+ it:"Italiano",
+ pt:"Português",
+ uk:"Українська",
+ pl:"Polski",
+ tr:"Türkçe",
+ ja:"日本語",
+ ko:"한국어",
+ zh:"中文"
+};
+
+let featureLanguage="";
 
 function renderTranslate(){
- const lang=privacyState?.translateLang||"ru";
- const res=translateData;
- content.innerHTML='<div class="featBox">'+
- '<label class="fieldLabel">Язык перевода<select id="trLang" class="field">'+
- '<option value="ru" '+(lang==="ru"?"selected":"")+'>Русский</option>'+
- '<option value="en" '+(lang==="en"?"selected":"")+'>English</option>'+
- '<option value="de" '+(lang==="de"?"selected":"")+'>Deutsch</option>'+
- '<option value="fr" '+(lang==="fr"?"selected":"")+'>Français</option>'+
- '<option value="es" '+(lang==="es"?"selected":"")+'>Español</option></select></label>'+
- '<div class="histImportBtns">'+
- '<button class="primary" data-tr="selection">Перевести выделение</button>'+
- '<button class="secondary" data-tr="page">Перевести страницу</button></div>'+
- (res?'<div class="histImportMsg '+(res.ok?"ok":"err")+'">'+esc(res.text)+'</div>':'<p class="muted">Запрос отправляется только по нажатию кнопки.</p>')+
- '</div>';
- const sel=$("#trLang");if(sel)sel.onchange=()=>send("privacy",{action:"translateLang",lang:sel.value});
+ const lang=featureLanguage||privacyState?.translateLang||"ru";
+ const result=translateData;
+
+ content.innerHTML=`
+  <div class="featBox">
+   <label class="fieldLabel">
+    Язык перевода
+
+    <select id="trLang" class="field">
+     ${featOptions(featureLanguages,lang)}
+    </select>
+   </label>
+
+   <button class="primary" data-tr="selection"
+    ${translatePending?"disabled":""}>
+    ${icon("translate")} Перевести выделение
+   </button>
+
+   <button class="secondary" data-tr="page"
+    ${translatePending?"disabled":""}>
+    Перевести страницу
+   </button>
+  </div>
+
+  ${translatePending?`
+   <div class="histImportMsg" role="status">
+    Выполняется перевод…
+   </div>`
+   :result?`
+    <div class="featBox">
+     <div class="histImportMsg ${result.ok?"ok":"err"}"
+      style="white-space:pre-wrap;user-select:text;overflow-wrap:anywhere"
+      role="status">${featEsc(result.text||result.error)}</div>
+
+     ${result.ok&&result.text?`
+      <button class="secondary" data-tr-copy="1">
+       Копировать перевод
+      </button>`:""}
+    </div>`
+   :`<p class="muted">
+      Текст отправляется на перевод только после нажатия кнопки.
+     </p>`}`;
+
+ $("#trLang").onchange=event=>{
+  featureLanguage=event.target.value;
+
+  send("privacy",{
+   action:"translateLang",
+   lang:featureLanguage
+  });
+ };
 }
+
+
+/* Сниппеты */
 
 function renderSnippets(){
- const list=snippetList.map(s=>'<div class="taskRow"><div class="trim"><b>'+esc(s.name)+'</b><small>'+esc(s.kind.toUpperCase())+' · '+esc(s.pattern)+'</small></div>'+
- '<button class="histImportBtn" data-sn-tog="'+esc(s.id)+'">'+(s.enabled?"Вкл":"Выкл")+'</button>'+
- '<button class="histImportBtn" data-sn-edit="'+esc(s.id)+'">Изм.</button>'+
- '<button class="histImportBtn" data-sn-del="'+esc(s.id)+'">×</button></div>').join("");
- const cur=snippetList.find(s=>s.id===editingSnippetId)||{name:"",pattern:"*",kind:"css",code:""};
- content.innerHTML='<div class="featBox">'+
- '<input id="snName" class="field" placeholder="Название сниппета" value="'+esc(cur.name)+'">'+
- '<div class="histImportBtns"><input id="snPat" class="field" style="flex:1" placeholder="Домен (* или *.site.ru)" value="'+esc(cur.pattern)+'">'+
- '<select id="snKind" class="field" style="width:90px"><option value="css" '+(cur.kind==="css"?"selected":"")+'>CSS</option><option value="js" '+(cur.kind==="js"?"selected":"")+'>JS</option></select></div>'+
- '<textarea id="snCode" class="field" rows="4" placeholder="Код CSS или JS…">'+esc(cur.code)+'</textarea>'+
- '<button class="primary" data-sn-save="1">'+(editingSnippetId?"Обновить":"Добавить сниппет")+'</button></div>'+
- '<div class="featList">'+list+'</div>';
+ const current=snippetList.find(
+  item=>String(item.id)===String(editingSnippetId)
+ );
+
+ const cur=snippetDraft||current||{
+  name:"",
+  pattern:"*",
+  kind:"css",
+  code:""
+ };
+
+ const list=snippetList.map(item=>`
+  <div class="taskRow">
+   <div class="trim">
+    <b>${featEsc(item.name||"Без названия")}</b>
+
+    <small>
+     ${featEsc(String(item.kind||"css").toUpperCase())}
+     · ${featEsc(item.pattern)}
+    </small>
+   </div>
+
+   <button class="histImportBtn"
+    data-sn-tog="${featEsc(item.id)}"
+    aria-pressed="${!!item.enabled}">
+    ${item.enabled?"Вкл":"Выкл"}
+   </button>
+
+   <button class="histImportBtn"
+    data-sn-edit="${featEsc(item.id)}"
+    title="Редактировать">
+    Изм.
+   </button>
+
+   <button class="histImportBtn warn"
+    data-sn-del="${featEsc(item.id)}"
+    title="Удалить"
+    aria-label="Удалить сниппет">
+    ×
+   </button>
+  </div>`
+ ).join("");
+
+ content.innerHTML=`
+  <div class="featBox">
+   <label class="fieldLabel">
+    Название
+    <input id="snName"
+     class="field"
+     placeholder="Мой сниппет"
+     value="${featEsc(cur.name)}">
+   </label>
+
+   <label class="fieldLabel">
+    Домен
+    <input id="snPat"
+     class="field"
+     placeholder="* или *.site.ru"
+     value="${featEsc(cur.pattern)}">
+   </label>
+
+   <label class="fieldLabel">
+    Тип
+
+    <select id="snKind" class="field">
+     ${featOptions({css:"CSS",js:"JavaScript"},cur.kind)}
+    </select>
+   </label>
+
+   <textarea id="snCode"
+    class="field"
+    rows="7"
+    spellcheck="false"
+    aria-label="Код сниппета"
+    style="font-family:Consolas,monospace;tab-size:2;resize:vertical"
+    placeholder="Код CSS или JS…">${featEsc(cur.code)}</textarea>
+
+   <div class="toolsQuickRow">
+    <button class="primary" data-sn-save="1">
+     ${editingSnippetId?"Сохранить":"Добавить"}
+    </button>
+
+    ${editingSnippetId?`
+     <button class="secondary" data-sn-cancel="1">
+      Отмена
+     </button>`:""}
+   </div>
+  </div>
+
+  <p class="muted">
+   Используйте только проверенный код.
+   Маска * применяется ко всем сайтам.
+  </p>
+
+  <div class="toolsSubTitle">
+   Сниппеты · ${snippetList.length}
+  </div>
+
+  <div class="featList">
+   ${list||featEmpty(
+    "code",
+    "Сниппетов пока нет",
+    "Добавьте собственные стили или сценарии."
+   )}
+  </div>`;
+
+ for(const id of ["snName","snPat","snKind","snCode"]){
+  $("#"+id).oninput=()=>{
+   snippetDraft=readSnippet();
+  };
+ }
 }
 
-// Compact pure-JS QR matrix SVG generator (Byte mode, Version 1-6 ECC-L with GF(256) Reed-Solomon)
-const QR_VER=[null,[26,19,7],[44,34,10],[70,55,15],[100,80,20],[134,108,26],[172,136,18]];
+function readSnippet(){
+ return {
+  name:$("#snName")?.value||"",
+  pattern:$("#snPat")?.value||"",
+  kind:$("#snKind")?.value||"css",
+  code:$("#snCode")?.value||""
+ };
+}
+
+function saveSnippet(){
+ const data=readSnippet();
+
+ data.name=data.name.trim();
+ data.pattern=data.pattern.trim();
+
+ if(!data.name){
+  toast("Введите название сниппета");
+  $("#snName")?.focus();
+  return;
+ }
+
+ if(!data.pattern){
+  toast("Укажите домен или маску");
+  $("#snPat")?.focus();
+  return;
+ }
+
+ if(!data.code.trim()){
+  toast("Введите код сниппета");
+  $("#snCode")?.focus();
+  return;
+ }
+
+ send("features",{
+  action:"snippetSave",
+  id:editingSnippetId,
+  ...data
+ });
+
+ editingSnippetId="";
+ snippetDraft=null;
+}
+
+
+/* QR-коды: Byte Mode, ECC-L, версии 1–10 */
+
+const QR_VER=[
+ null,
+ [19,7,1],
+ [34,10,1],
+ [55,15,1],
+ [80,20,1],
+ [108,26,1],
+ [136,18,2],
+ [156,20,2],
+ [194,24,2],
+ [232,30,2],
+ [274,18,4]
+];
+
+const featureQrExp=new Uint8Array(512);
+const featureQrLog=new Uint8Array(256);
+
+{
+ let value=1;
+
+ for(let i=0;i<255;i++){
+  featureQrExp[i]=value;
+  featureQrLog[value]=i;
+
+  value<<=1;
+
+  if(value&256)value^=0x11d;
+ }
+
+ for(let i=255;i<512;i++){
+  featureQrExp[i]=featureQrExp[i-255];
+ }
+}
+
+function featureQrMultiply(a,b){
+ return a&&b
+  ?featureQrExp[featureQrLog[a]+featureQrLog[b]]
+  :0;
+}
+
+const featureQrGenerators=new Map();
+
+function featureQrEcc(data,count){
+ let generator=featureQrGenerators.get(count);
+
+ if(!generator){
+  generator=[1];
+
+  for(let i=0;i<count;i++){
+   const next=new Array(generator.length+1).fill(0);
+
+   for(let j=0;j<generator.length;j++){
+    next[j]^=generator[j];
+
+    next[j+1]^=featureQrMultiply(
+     generator[j],
+     featureQrExp[i]
+    );
+   }
+
+   generator=next;
+  }
+
+  featureQrGenerators.set(count,generator);
+ }
+
+ const result=new Uint8Array(count);
+
+ for(const byte of data){
+  const factor=byte^result[0];
+
+  for(let i=0;i<count;i++){
+   result[i]=(result[i+1]||0)^
+    featureQrMultiply(generator[i+1],factor);
+  }
+ }
+
+ return result;
+}
+
 function makeQrSvg(text){
- const bytes=[...new TextEncoder().encode(text)];
- if(bytes.length>134)return '<p class="muted">Ссылка слишком длинная для компактного QR-кода.</p>';
- let ver=1;while(ver<=6&&bytes.length+2>QR_VER[ver][1])ver++;
- if(ver>6)ver=6;
- const size=17+ver*4,cap=QR_VER[ver][1];
- const data=new Uint8Array(cap);
- const bits=[];const pushBits=(v,n)=>{for(let i=n-1;i>=0;i--)bits.push((v>>i)&1)};
- pushBits(4,4);pushBits(bytes.length,8);for(const b of bytes)pushBits(b,8);
- pushBits(0,Math.min(4,cap*8-bits.length));
+ const bytes=new TextEncoder().encode(String(text));
+
+ let version=1;
+
+ while(version<=10){
+  const capacity=QR_VER[version][0]*8;
+  const needed=4+(version<10?8:16)+bytes.length*8;
+
+  if(needed<=capacity)break;
+
+  version++;
+ }
+
+ if(version>10){
+  return `<p class="muted">
+   Ссылка слишком длинная для QR-кода.
+   Максимальный размер — 271 байт.
+  </p>`;
+ }
+
+ const [capacity,eccCount,blockCount]=QR_VER[version];
+
+ const size=17+version*4;
+ const bits=[];
+
+ function push(value,count){
+  for(let i=count-1;i>=0;i--){
+   bits.push((value>>>i)&1);
+  }
+ }
+
+ push(4,4);
+ push(bytes.length,version<10?8:16);
+
+ for(const byte of bytes)push(byte,8);
+
+ push(0,Math.min(4,capacity*8-bits.length));
+
  while(bits.length%8)bits.push(0);
- for(let i=0;i<bits.length/8&&i<cap;i++){let x=0;for(let j=0;j<8;j++)x=(x<<1)|bits[i*8+j];data[i]=x}
- let pad=0xEC;for(let i=bits.length/8;i<cap;i++){data[i]=pad;pad=pad===0xEC?0x11:0xEC}
- // Visual deterministic matrix fallback if >v4 keeps scannable finder+timing+data layout for v1-v6
- const m=Array.from({length:size},()=>Array(size).fill(-1));
- const finder=(r,c)=>{for(let i=-1;i<=7;i++)for(let j=-1;j<=7;j++){const y=r+i,x=c+j;if(y<0||x<0||y>=size||x>=size)continue;const inside=i>=0&&i<=6&&j>=0&&j<=6;const border=i===0||i===6||j===0||j===6;const dot=i>=2&&i<=4&&j>=2&&j<=4;m[y][x]=inside&&(border||dot)?1:0}};
- finder(0,0);finder(0,size-7);finder(size-7,0);
- for(let i=8;i<size-8;i++){m[6][i]=i%2===0?1:0;m[i][6]=i%2===0?1:0}
- m[size-8][8]=1;
- // GF(256) RS ECC
- const exp=new Uint8Array(512),log=new Uint8Array(256);let x=1;for(let i=0;i<255;i++){exp[i]=x;log[x]=i;x=(x<<1)^(x>=128?0x11d:0)}for(let i=255;i<512;i++)exp[i]=exp[i-255];
- const gmul=(a,b)=>a&&b?exp[log[a]+log[b]]:0;
- const rsGen=n=>{let g=[1];for(let i=0;i<n;i++){const ng=new Array(g.length+1).fill(0);for(let j=0;j<g.length;j++){ng[j]^=g[j];ng[j+1]^=gmul(g[j],exp[i])}g=ng}return g};
- const rsEnc=(d,n)=>{const g=rsGen(n),r=new Uint8Array(n);for(const b of d){const f=b^r[0];for(let i=0;i<n-1;i++)r[i]=r[i+1]^gmul(g[i+1],f);r[n-1]=gmul(g[n],f)}return r};
- const ecc=rsEnc(data,QR_VER[ver][2]);
- const all=[...data,...ecc];const stream=[];for(const b of all)for(let i=7;i>=0;i--)stream.push((b>>i)&1);
- let bi=0,up=true;
- for(let c=size-1;c>0;c-=2){if(c===6)c--;for(let k=0;k<size;k++){const r=up?size-1-k:k;for(let j=0;j<2;j++){const cc=c-j;if(m[r][cc]!==-1)continue;const bit=bi<stream.length?stream[bi++]:0;m[r][cc]=bit^((r+cc)%2===0?1:0)}}up=!up}
- // Format info mask 0 ECC L: 111011111000100
- const fmt=[1,1,1,0,1,1,1,1,1,0,0,0,1,0,0];
- for(let i=0;i<6;i++)m[8][i]=fmt[i];m[8][7]=fmt[6];m[8][8]=fmt[7];m[7][8]=fmt[8];for(let i=9;i<15;i++)m[14-i][8]=fmt[i];
- for(let i=0;i<8;i++)m[size-1-i][8]=fmt[i];for(let i=8;i<15;i++)m[8][size-15+i]=fmt[i];
- let rects="";for(let r=0;r<size;r++)for(let c=0;c<size;c++)if(m[r][c]===1)rects+='<rect x="'+(c+2)+'" y="'+(r+2)+'" width="1" height="1"/>';
- return '<svg class="qrSvg" viewBox="0 0 '+(size+4)+' '+(size+4)+'" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="#fff"/>'+rects+'</svg>';
+
+ const data=[];
+
+ for(let i=0;i<bits.length;i+=8){
+  let value=0;
+
+  for(let j=0;j<8;j++){
+   value=(value<<1)|bits[i+j];
+  }
+
+  data.push(value);
+ }
+
+ let pad=0xec;
+
+ while(data.length<capacity){
+  data.push(pad);
+  pad=pad===0xec?0x11:0xec;
+ }
+
+ const blocks=[];
+ const ecc=[];
+
+ const shortSize=Math.floor(capacity/blockCount);
+ const longCount=capacity%blockCount;
+
+ let offset=0;
+
+ for(let i=0;i<blockCount;i++){
+  const len=shortSize+
+   (i>=blockCount-longCount?1:0);
+
+  const block=data.slice(offset,offset+len);
+
+  blocks.push(block);
+  ecc.push(featureQrEcc(block,eccCount));
+
+  offset+=len;
+ }
+
+ const stream=[];
+
+ for(let i=0;i<=shortSize;i++){
+  for(const block of blocks){
+   if(i<block.length)stream.push(block[i]);
+  }
+ }
+
+ for(let i=0;i<eccCount;i++){
+  for(const block of ecc)stream.push(block[i]);
+ }
+
+ const matrix=Array.from(
+  {length:size},
+  ()=>new Int8Array(size).fill(-1)
+ );
+
+ function set(x,y,value){
+  if(x>=0&&y>=0&&x<size&&y<size){
+   matrix[y][x]=value?1:0;
+  }
+ }
+
+ function finder(cx,cy){
+  for(let dy=-4;dy<=4;dy++){
+   for(let dx=-4;dx<=4;dx++){
+    const dist=Math.max(Math.abs(dx),Math.abs(dy));
+
+    set(cx+dx,cy+dy,dist!==2&&dist!==4);
+   }
+  }
+ }
+
+ finder(3,3);
+ finder(size-4,3);
+ finder(3,size-4);
+
+ for(let i=8;i<size-8;i++){
+  set(6,i,i%2===0);
+  set(i,6,i%2===0);
+ }
+
+ if(version>=2){
+  const positions=version<7
+   ?[6,size-7]
+   :[6,version*2+8,size-7];
+
+  for(const y of positions){
+   for(const x of positions){
+    if(
+     (x===6&&y===6)||
+     (x===6&&y===size-7)||
+     (y===6&&x===size-7)
+    )continue;
+
+    for(let dy=-2;dy<=2;dy++){
+     for(let dx=-2;dx<=2;dx++){
+      set(
+       x+dx,
+       y+dy,
+       Math.max(Math.abs(dx),Math.abs(dy))!==1
+      );
+     }
+    }
+   }
+  }
+ }
+
+ if(version>=7){
+  let remainder=version;
+
+  for(let i=0;i<12;i++){
+   remainder=(remainder<<1)^
+    ((remainder>>>11)*0x1f25);
+  }
+
+  const value=(version<<12)|remainder;
+
+  for(let i=0;i<18;i++){
+   const bit=(value>>>i)&1;
+   const x=size-11+i%3;
+   const y=Math.floor(i/3);
+
+   set(x,y,bit);
+   set(y,x,bit);
+  }
+ }
+
+ /* Служебная информация ECC-L, маска 0 */
+
+ const format=0x77c4;
+
+ const formatBit=i=>(format>>>i)&1;
+
+ for(let i=0;i<=5;i++){
+  set(8,i,formatBit(i));
+ }
+
+ set(8,7,formatBit(6));
+ set(8,8,formatBit(7));
+ set(7,8,formatBit(8));
+
+ for(let i=9;i<15;i++){
+  set(14-i,8,formatBit(i));
+ }
+
+ for(let i=0;i<8;i++){
+  set(size-1-i,8,formatBit(i));
+ }
+
+ for(let i=8;i<15;i++){
+  set(8,size-15+i,formatBit(i));
+ }
+
+ set(8,size-8,1);
+
+ let index=0;
+ let upward=true;
+
+ for(let right=size-1;right>0;right-=2){
+  if(right===6)right--;
+
+  for(let i=0;i<size;i++){
+   const y=upward?size-1-i:i;
+
+   for(let j=0;j<2;j++){
+    const x=right-j;
+
+    if(matrix[y][x]!==-1)continue;
+
+    const byte=stream[index>>>3]||0;
+    const bit=(byte>>>(7-(index&7)))&1;
+
+    index++;
+
+    set(x,y,bit^Number((x+y)%2===0));
+   }
+  }
+
+  upward=!upward;
+ }
+
+ /* Объединяем соседние модули в один SVG path */
+
+ const quiet=4;
+ const dimension=size+quiet*2;
+
+ let path="";
+
+ for(let y=0;y<size;y++){
+  for(let x=0;x<size;){
+   if(matrix[y][x]!==1){
+    x++;
+    continue;
+   }
+
+   const start=x;
+
+   while(x<size&&matrix[y][x]===1)x++;
+
+   path+=`M${start+quiet} ${y+quiet}h${x-start}v1h-${x-start}Z`;
+  }
+ }
+
+ return `<svg
+  class="qrSvg"
+  viewBox="0 0 ${dimension} ${dimension}"
+  xmlns="http://www.w3.org/2000/svg"
+  shape-rendering="crispEdges"
+  role="img"
+  aria-label="QR-код страницы"
+  style="stroke:none;fill:#000">
+
+  <rect width="100%" height="100%" fill="#fff" stroke="none"/>
+  <path d="${path}" fill="#000" stroke="none"/>
+
+ </svg>`;
 }
 
 function renderQr(){
  const url=tab?.url||"";
- if(!url){content.innerHTML='<p class="muted">Откройте любой сайт, чтобы создать QR-код.</p>';return}
- content.innerHTML='<div class="qrBox">'+makeQrSvg(url)+'<small class="trim">'+esc(url)+'</small>'+
- '<button class="primary" data-paction="cleanUrl">Копировать чистую ссылку</button></div>';
+
+ if(!url){
+  content.innerHTML=featEmpty(
+   "qr",
+   "Сайт не открыт",
+   "Откройте страницу, чтобы создать QR-код."
+  );
+
+  return;
+ }
+
+ content.innerHTML=`
+  <div class="qrBox">
+   ${makeQrSvg(url)}
+
+   <small class="trim" title="${featEsc(url)}">
+    ${featEsc(url)}
+   </small>
+
+   <button class="primary" data-paction="cleanUrl">
+    Копировать чистую ссылку
+   </button>
+
+   <button class="secondary" data-feature-copy-url="1">
+    Копировать оригинал
+   </button>
+  </div>`;
 }
 
-document.addEventListener("click",e=>{
- const b=e.target.closest("button");if(!b)return;
- const d=b.dataset;
- if(d.toolstab){setToolsTab(d.toolstab);return}
+
+/* Подтверждение действий */
+
+function featConfirm(button,label,callback){
+ if(button.dataset.featureConfirm==="1"){
+  clearTimeout(button._featureConfirmTimer);
+
+  delete button.dataset.featureConfirm;
+
+  button.innerHTML=button._featureOriginal;
+
+  callback();
+  return;
+ }
+
+ button._featureOriginal=button.innerHTML;
+ button.dataset.featureConfirm="1";
+ button.textContent=label;
+
+ button._featureConfirmTimer=setTimeout(()=>{
+  if(!button.isConnected)return;
+
+  button.innerHTML=button._featureOriginal;
+  delete button.dataset.featureConfirm;
+ },4000);
+}
+
+
+/* Обработка кнопок */
+
+document.addEventListener("click",event=>{
+ const button=event.target.closest?.("button");
+
+ if(!button||button.disabled)return;
+
+ const d=button.dataset;
+
+ if(d.toolstab){
+  setToolsTab(d.toolstab);
+  return;
+ }
+
  if(d.feat){
-  if(d.feat==="exportMdCopy")send("features",{action:"exportMd",copy:true});
-  else if(d.feat==="exportMdSave")send("features",{action:"exportMd",copy:false});
-  else send("features",{action:d.feat});
- }else if(d.ptog){
-  const next=b.getAttribute("aria-checked")!=="true";
-  send("privacy",{action:"toggle",key:d.ptog,value:next});
- }else if(d.paction){
-  if(d.paction==="saveDoh")send("privacy",{action:"doh",mode:$("#dohMode").value,custom:$("#dohCustom").value});
-  else if(d.paction==="saveNote")send("privacy",{action:"note",text:$("#siteNote").value});
-  else if(d.paction==="clearSite")send("privacy",{action:"clearSite"});
-  else if(d.paction==="darkExclude")send("privacy",{action:"darkExclude"});
-  else if(d.paction==="cleanUrl")send("privacy",{action:"cleanUrl",url:tab?.url||""});
- }else if(d.bmio){
-  if(d.bmio==="exportHtml")send("bookmarksIo",{action:"exportHtml",bookmarks:p.bookmarks});
-  else send("bookmarksIo",{action:d.bmio});
- }else if(d.unload){send("features",{action:"taskUnload",id:+d.unload})}
- else if(d.eqReset){send("features",{action:"audioEq",gain:100,low:0,mid:0,high:0})}
- else if(d.tr){translateData=null;send("features",{action:"translate",mode:d.tr,lang:$("#trLang")?.value||"ru"})}
- else if(d.snSave){send("features",{action:"snippetSave",id:editingSnippetId,name:$("#snName").value,pattern:$("#snPat").value,kind:$("#snKind").value,code:$("#snCode").value});editingSnippetId=""}
- else if(d.snTog){send("features",{action:"snippetToggle",id:d.snTog})}
- else if(d.snEdit){editingSnippetId=d.snEdit;renderSnippets()}
- else if(d.snDel){send("features",{action:"snippetDelete",id:d.snDel})}
+  if(d.feat==="exportMdCopy"||d.feat==="exportMdSave"){
+   send("features",{
+    action:"exportMd",
+    copy:d.feat==="exportMdCopy"
+   });
+
+  }else if(d.feat==="clearBlockedLog"){
+   featConfirm(button,"Подтвердить очистку?",()=>{
+    send("features",{action:"clearBlockedLog"});
+   });
+
+  }else{
+   send("features",{action:d.feat});
+  }
+
+  return;
+ }
+
+ if(d.ptog){
+  const next=button.getAttribute("aria-checked")!=="true";
+
+  send("privacy",{
+   action:"toggle",
+   key:d.ptog,
+   value:next
+  });
+
+  return;
+ }
+
+ if(d.paction){
+  switch(d.paction){
+   case "saveDoh":{
+    const mode=$("#dohMode")?.value||"system";
+    const custom=$("#dohCustom")?.value.trim()||"";
+
+    if(mode==="custom"){
+     try{
+      const url=new URL(custom);
+
+      if(
+       url.protocol!=="https:"||
+       url.username||
+       url.password
+      ){
+       throw new Error();
+      }
+     }catch{
+      toast("Введите корректный HTTPS-адрес DNS-сервера");
+      $("#dohCustom")?.focus();
+      return;
+     }
+    }
+
+    send("privacy",{action:"doh",mode,custom});
+
+    dohDraft=null;
+    break;
+   }
+
+   case "saveNote":{
+    const text=$("#siteNote")?.value||"";
+
+    send("privacy",{action:"note",text});
+
+    noteDraft=null;
+    break;
+   }
+
+   case "clearSite":
+    featConfirm(button,"Подтвердить очистку?",()=>{
+     send("privacy",{action:"clearSite"});
+    });
+    break;
+
+   case "darkExclude":
+    send("privacy",{action:"darkExclude"});
+    break;
+
+   case "cleanUrl":
+    send("privacy",{
+     action:"cleanUrl",
+     url:tab?.url||""
+    });
+    break;
+  }
+
+  return;
+ }
+
+ if(d.bmio){
+  if(d.bmio==="exportHtml"){
+   send("bookmarksIo",{
+    action:"exportHtml",
+    bookmarks:p.bookmarks
+   });
+  }else{
+   send("bookmarksIo",{action:d.bmio});
+  }
+
+  return;
+ }
+
+ if(d.unload!=null){
+  const id=Number(d.unload);
+
+  if(Number.isFinite(id)){
+   send("features",{action:"taskUnload",id});
+  }
+
+  return;
+ }
+
+ if(d.eqReset){
+  audioState={
+   gain:100,
+   low:0,
+   mid:0,
+   high:0
+  };
+
+  updateEqControls();
+  sendAudioEq();
+
+  return;
+ }
+
+ if(d.blockMore){
+  blockLimit+=60;
+  renderBlockedRows();
+  return;
+ }
+
+ if(d.tr){
+  if(translatePending)return;
+
+  featureLanguage=$("#trLang")?.value||"ru";
+
+  translateData=null;
+  translatePending=true;
+
+  renderTranslate();
+
+  send("features",{
+   action:"translate",
+   mode:d.tr,
+   lang:featureLanguage
+  });
+
+  return;
+ }
+
+ if(d.trCopy){
+  featCopy(translateData?.text);
+  return;
+ }
+
+ if(d.featureCopyUrl){
+  featCopy(tab?.url);
+  return;
+ }
+
+ if(d.snSave){
+  saveSnippet();
+  return;
+ }
+
+ if(d.snCancel){
+  editingSnippetId="";
+  snippetDraft=null;
+
+  renderSnippets();
+  return;
+ }
+
+ if(d.snTog!=null){
+  send("features",{
+   action:"snippetToggle",
+   id:d.snTog
+  });
+
+  return;
+ }
+
+ if(d.snEdit!=null){
+  editingSnippetId=d.snEdit;
+  snippetDraft=null;
+
+  renderSnippets();
+
+  $("#snName")?.focus();
+
+  return;
+ }
+
+ if(d.snDel!=null){
+  featConfirm(button,"Удалить?",()=>{
+   if(editingSnippetId===d.snDel){
+    editingSnippetId="";
+    snippetDraft=null;
+   }
+
+   send("features",{
+    action:"snippetDelete",
+    id:d.snDel
+   });
+  });
+ }
 });

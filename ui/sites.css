@@ -1,80 +1,1360 @@
-#pins{display:flex;flex-direction:column;align-items:center;width:100%;gap:7px;min-height:0;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain}
-#pins:empty{display:none}
-#rail #pins button{flex:none;background:#ffffff08;border:1px solid transparent}
-#rail #pins button.here,#rail #pins button:hover,#rail #pins button.drop{background:var(--sel);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
-#rail #pins button.drop{transform:translateY(3px)}
-#rail #pinAdd{height:32px;width:32px;min-width:32px;border:1px dashed #ffffff47;border-radius:10px;color:var(--accent)}
-#rail #pinAdd:hover{background:var(--sel);border-color:var(--accent)}
-#rail #pinAdd svg{width:17px}
-#rail .space{min-height:0}
-#rail .line{flex:none}
-#rail #pins svg,#rail #pins img{width:22px;height:22px}
-#pins button>*,.tab>img,.tab>svg,.tab>.mono{pointer-events:none}
-#rail #pins img,.tile img,.markGrid img{border-radius:4px;object-fit:contain}
-.mono{display:inline-grid;flex:none;place-items:center;line-height:1;font-family:Manrope,sans-serif;font-style:normal;font-weight:800;width:23px;height:23px;min-width:0;border-radius:7px;font-size:13px;color:hsl(var(--h) 91% 87%);background:linear-gradient(140deg,hsl(var(--h) 56% 40%),hsl(var(--h) 54% 26%))}
-.tile i>.mono{background:none;color:var(--accent);font-size:23px}
-.tile img{width:48%;height:48%}
-.markGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(49px,1fr));gap:8px}
-.markGrid button{height:auto;aspect-ratio:1;border:1px solid var(--line);border-radius:14px;background:#ffffff07}
-.markGrid button:hover,.markGrid button.active{border-color:var(--accent);background:var(--sel)}
-.markGrid img,.markGrid svg,.markGrid .mono{width:26px;height:26px}
-#markTools .group{padding:10px 12px}
-#markTools .trim{padding:6px;color:var(--accent);font-size:13px;font-weight:600}
-.pinPreview{display:flex;align-items:center;gap:12px;padding:18px 14px;margin:0 0 20px;border-radius:15px;background:linear-gradient(110deg,var(--sel),#ffffff04);font:700 16px Manrope;border:1px solid var(--line)}
-.pinPreview>svg,.pinPreview>img,.pinPreview .mono{width:32px;height:32px;color:var(--accent)}
-.tab{position:relative}
-.tab .mono{width:18px;height:18px;font-size:11px;border-radius:5px}
-.tab.dormant>:first-child{opacity:.55}
-.tab.dormant:after{content:"";position:absolute;right:4px;top:4px;background:var(--accent);width:5px;height:5px;border-radius:50%}
-.iconTabs #tabs .tab{flex:none;min-width:0;width:46px;justify-content:center;gap:4px;padding:0;cursor:pointer}
-.iconTabs #tabs .tab:has(button){width:66px}
-.iconTabs #tabs .tab>span{display:none}
-.iconTabs #tabs .tab>svg,.iconTabs #tabs .tab>img{width:19px;height:19px}
-.iconTabs #tabs .tab>.spin{display:flex}
-#tools #shield{height:86%;color:#96a4b9;border-radius:8px;padding:0 6px}
-#tools #shield svg{width:18px;height:18px}
-#tools #shield.on{color:var(--accent)}
-#addressForm{gap:4px}
-#status{margin-right:5px}
-.shieldHero{display:grid;justify-items:center;gap:7px;padding:21px 8px;border:1px solid var(--line);border-radius:17px;background:radial-gradient(ellipse at 50% 0%,var(--sel),transparent 90%)}
-.shieldHero svg{width:40px;height:40px;color:var(--accent)}
-.shieldHero strong{font:750 18px Manrope,sans-serif}
-.shieldHero small,.numbers div{font-size:12px;color:var(--dim)}
-.shieldToggle{justify-content:space-between;color:white;padding:0 10px}
-.shieldToggle i{flex:none;margin-left:auto;border-radius:16px;background:#495363;padding:3px;width:36px}
-.shieldToggle i:after{display:block;width:15px;height:15px;border-radius:50%;content:"";background:white;transition:transform .18s}
-.shieldToggle[aria-checked=true] i{background:var(--grad)}
-.shieldToggle[aria-checked=true] i:after{transform:translateX(15px);background:#101622}
-.numbers{display:flex;gap:8px}
-.numbers div{border-radius:12px;padding:14px 12px;flex:1;background:#ffffff08}
-.numbers strong{display:block;font:760 20px Manrope;color:white;margin-bottom:4px}
-.muted{line-height:1.55;overflow-wrap:anywhere}
-.game .markGrid button,.game .pinPreview,.game .shieldHero,.game #rail #pinAdd,.game #rail #pins button{border-radius:10px 3px}
-@media(max-height:600px){
- #rail{gap:3px;padding-bottom:5px}
- #rail button{height:33px;width:33px}
- #rail .line{margin:2px 0}
- #pins{gap:3px}
+/* Klever — Sites, Pins, Tabs & Shield */
+
+body{
+ --site-accent:var(--accent,#9fcaff);
+ --site-text:var(--pk-text,#edf2fb);
+ --site-muted:var(--pk-muted,var(--dim,#a3aec2));
+ --site-line:var(--line,rgba(255,255,255,.09));
+ --site-card:var(--pk-card,rgba(255,255,255,.04));
+ --site-hover:var(--pk-hover,rgba(255,255,255,.075));
+ --site-active:var(--sel,rgba(155,201,255,.12));
+ --site-soft:color-mix(in srgb,var(--site-accent) 11%,transparent);
+ --site-border:color-mix(in srgb,var(--site-accent) 38%,transparent);
+ --site-glow:color-mix(in srgb,var(--site-accent) 13%,transparent);
+ --site-good:var(--pk-ok,#86efbd);
+ --site-error:var(--pk-error,#fca5a5);
+ --site-ease:var(--ease2026,cubic-bezier(.22,1,.36,1));
 }
 
+body[data-theme="tgweb-light"]{
+ --site-text:#1c2739;
+ --site-muted:#59677d;
+ --site-card:rgba(26,48,84,.035);
+ --site-hover:rgba(26,48,84,.075);
+ --site-good:#047857;
+ --site-error:#c0263a;
+}
 
-.shieldExcList{display:grid;gap:5px;margin:8px 0 10px}
-.shieldExc{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:10px;background:#ffffff07;border:1px solid var(--line);font-size:12.5px;color:#f5f8fe}
-.shieldExc .trim{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.shieldExc button{min-width:24px;height:24px;padding:0;color:var(--dim)}
-.shieldExc button:hover{color:#ffa0ad}
-.shieldExc button svg{width:14px;height:14px}
+/* Закреплённые сайты */
 
-.histImport{margin:10px 0 12px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:#ffffff07;display:grid;gap:8px}
-.histImportHead{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.histImportHead strong{font:700 13px Manrope,sans-serif;color:#f5f8fe}
-.histImportHead span{font-size:11.5px;color:var(--dim)}
-.histImportBtns{display:flex;flex-wrap:wrap;gap:6px}
-.histImportBtn{display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:#ffffff09;color:#eef2fa;font-size:12px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s}
-.histImportBtn:hover:not(:disabled){background:var(--sel);border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
-.histImportBtn:disabled{opacity:.55;cursor:default}
-.histImportBtn.file svg{width:14px;height:14px;color:var(--accent)}
-.histImportMsg{font-size:12px;line-height:1.4;color:var(--dim)}
-.histImportMsg.ok{color:#8ce8b3}
-.histImportMsg.err{color:#ffa0ad}
-.game .histImport,.game .histImportBtn{border-radius:10px 3px}
+#pins{
+ display:flex;
+ flex-direction:column;
+ align-items:center;
+ width:100%;
+ min-height:0;
+ flex-shrink:1;
+ gap:7px;
+ padding:3px 0;
+ overflow-x:hidden;
+ overflow-y:auto;
+ scrollbar-width:none;
+ overscroll-behavior:contain;
+ scroll-padding-block:5px;
+}
+
+#pins:empty{
+ display:none;
+}
+
+#pins::-webkit-scrollbar{
+ display:none;
+}
+
+#rail #pins button{
+ position:relative;
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ flex:none;
+ background:var(--site-card);
+ border:1px solid transparent;
+ color:var(--site-muted);
+ transition:
+  background-color .16s var(--site-ease),
+  border-color .16s var(--site-ease),
+  color .16s var(--site-ease),
+  transform .18s var(--site-ease),
+  box-shadow .18s var(--site-ease);
+}
+
+#rail #pins button:hover{
+ background:var(--site-hover);
+ border-color:var(--site-line);
+ color:var(--site-text);
+}
+
+#rail #pins button.here{
+ background:var(--site-active);
+ border-color:var(--site-border);
+ color:var(--site-accent);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.055);
+}
+
+#rail #pins button.here:not([data-outlined])::after{
+ content:"";
+ position:absolute;
+ left:2px;
+ top:50%;
+ width:3px;
+ height:15px;
+ border-radius:8px;
+ background:var(--site-accent);
+ transform:translateY(-50%);
+ pointer-events:none;
+}
+
+#rail #pins button.here:hover{
+ border-color:var(--site-accent);
+ background:var(--site-active);
+}
+
+#rail #pins button:active{
+ transform:scale(.94);
+}
+
+#rail #pins button.drop{
+ background:var(--site-soft);
+ border-color:var(--site-accent);
+ box-shadow:0 0 0 2px var(--site-glow);
+ transform:translateY(3px);
+}
+
+#rail #pins button.drop:not([data-outlined])::before{
+ content:"";
+ position:absolute;
+ left:12%;
+ right:12%;
+ top:-5px;
+ height:2px;
+ border-radius:10px;
+ background:var(--site-accent);
+ pointer-events:none;
+}
+
+#rail #pins button:focus-visible,
+#rail #pinAdd:focus-visible{
+ outline:2px solid var(--site-accent);
+ outline-offset:2px;
+}
+
+#rail #pins svg,
+#rail #pins img{
+ width:22px;
+ height:22px;
+ flex:none;
+}
+
+#rail #pins img{
+ object-fit:contain;
+ border-radius:5px;
+}
+
+#rail #pins button img,
+#rail #pins button>.mono,
+#rail #pins button>svg:not(.stroke){
+ transition:scale .18s var(--site-ease);
+}
+
+@media(hover:hover) and (pointer:fine){
+ #rail #pins button:hover img,
+ #rail #pins button:hover>.mono,
+ #rail #pins button:hover>svg:not(.stroke){
+  scale:1.08;
+ }
+}
+
+/* Добавление сайта */
+
+#rail #pinAdd{
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ flex:none;
+ width:32px;
+ min-width:32px;
+ height:32px;
+ padding:0;
+ background:transparent;
+ border:1px dashed var(--site-border);
+ color:var(--site-accent);
+ transition:
+  background-color .17s var(--site-ease),
+  border-color .17s var(--site-ease),
+  transform .17s var(--site-ease);
+}
+
+body:not(.customForm) #rail #pinAdd{
+ border-radius:10px;
+}
+
+#rail #pinAdd:hover{
+ background:var(--site-soft);
+ border-color:var(--site-accent);
+ border-style:solid;
+}
+
+#rail #pinAdd:active{
+ transform:scale(.93);
+}
+
+#rail #pinAdd svg:not(.stroke){
+ width:17px;
+ height:17px;
+ transition:transform .22s var(--site-ease);
+}
+
+#rail #pinAdd:hover svg:not(.stroke){
+ transform:rotate(90deg);
+}
+
+#rail .space{
+ min-height:0;
+}
+
+#rail .line{
+ flex:none;
+}
+
+#pins button>*,
+.tab>img,
+.tab>svg,
+.tab>.mono{
+ pointer-events:none;
+}
+
+/* Иконки сайтов без favicon */
+
+.mono{
+ display:inline-grid;
+ place-items:center;
+ flex:none;
+ width:23px;
+ height:23px;
+ min-width:0;
+ border-radius:7px;
+ font-family:Manrope,"Segoe UI",sans-serif;
+ font-size:13px;
+ font-style:normal;
+ font-weight:800;
+ line-height:1;
+ letter-spacing:-.035em;
+ color:hsl(var(--h,215) 93% 91%);
+ background:linear-gradient(
+  145deg,
+  hsl(var(--h,215) 58% 43%),
+  hsl(var(--h,215) 56% 29%)
+ );
+ box-shadow:
+  inset 0 1px 0 rgba(255,255,255,.15),
+  inset 0 -1px 0 rgba(0,0,0,.12);
+ user-select:none;
+ overflow:hidden;
+}
+
+body[data-theme="tgweb-light"] .mono{
+ color:hsl(var(--h,215) 70% 27%);
+ background:linear-gradient(
+  145deg,
+  hsl(var(--h,215) 76% 89%),
+  hsl(var(--h,215) 67% 80%)
+ );
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.6);
+}
+
+/* Быстрые ссылки на новой вкладке */
+
+.tile img,
+.markGrid img{
+ border-radius:5px;
+ object-fit:contain;
+}
+
+.tile img{
+ width:48%;
+ height:48%;
+ max-width:100%;
+ max-height:100%;
+ transition:scale .2s var(--site-ease);
+}
+
+.tile i>.mono,
+body[data-theme="tgweb-light"] .tile i>.mono{
+ width:auto;
+ height:auto;
+ min-width:0;
+ background:none;
+ box-shadow:none;
+ color:var(--site-accent);
+ font-size:23px;
+ font-weight:800;
+ overflow:visible;
+ transition:scale .2s var(--site-ease);
+}
+
+@media(hover:hover) and (pointer:fine){
+ .tile:hover i>.mono,
+ .tile:hover i>img{
+  scale:1.08;
+ }
+}
+
+/* Выбор иконки сайта */
+
+.markGrid{
+ display:grid;
+ grid-template-columns:repeat(auto-fill,minmax(49px,1fr));
+ gap:8px;
+ width:100%;
+ min-width:0;
+}
+
+.markGrid button{
+ position:relative;
+ display:grid;
+ place-items:center;
+ width:100%;
+ min-width:0;
+ height:auto;
+ aspect-ratio:1;
+ padding:6px;
+ border:1px solid var(--site-line);
+ border-radius:14px;
+ background:var(--site-card);
+ color:var(--site-text);
+ cursor:pointer;
+ transition:
+  background-color .16s var(--site-ease),
+  border-color .16s var(--site-ease),
+  box-shadow .18s var(--site-ease),
+  transform .18s var(--site-ease);
+}
+
+.markGrid button:hover{
+ border-color:var(--site-border);
+ background:var(--site-hover);
+}
+
+.markGrid button.active,
+.markGrid button[aria-pressed="true"]{
+ border-color:var(--site-accent);
+ background:var(--site-active);
+ box-shadow:0 0 0 2px var(--site-glow);
+}
+
+.markGrid button.active:not([data-outlined])::after,
+.markGrid button[aria-pressed="true"]:not([data-outlined])::after{
+ content:"";
+ position:absolute;
+ right:5px;
+ bottom:5px;
+ width:5px;
+ height:5px;
+ background:var(--site-accent);
+ border-radius:50%;
+ pointer-events:none;
+}
+
+.markGrid button:active{
+ transform:scale(.95);
+}
+
+.markGrid button:focus-visible{
+ outline:2px solid var(--site-accent);
+ outline-offset:2px;
+}
+
+.markGrid img,
+.markGrid svg:not(.stroke),
+.markGrid .mono{
+ width:26px;
+ height:26px;
+ min-width:0;
+ pointer-events:none;
+}
+
+.markGrid .mono{
+ font-size:14px;
+ border-radius:8px;
+}
+
+.markGrid button:disabled{
+ opacity:.45;
+ cursor:default;
+ transform:none;
+}
+
+/* Настройка закреплённого сайта */
+
+#markTools{
+ min-width:0;
+}
+
+#markTools .group{
+ padding:11px 12px;
+}
+
+#markTools .trim{
+ min-width:0;
+ padding:6px;
+ color:var(--site-accent);
+ font-size:13px;
+ font-weight:650;
+ line-height:1.45;
+ overflow:hidden;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+}
+
+.pinPreview{
+ display:flex;
+ align-items:center;
+ gap:13px;
+ min-width:0;
+ padding:17px 15px;
+ margin:0 0 18px;
+ border:1px solid var(--site-line);
+ border-radius:16px;
+ background:linear-gradient(
+  115deg,
+  var(--site-soft),
+  var(--site-card)
+ );
+ color:var(--site-text);
+ font:700 16px/1.4 Manrope,"Segoe UI",sans-serif;
+ letter-spacing:-.02em;
+ overflow-wrap:anywhere;
+}
+
+.pinPreview>svg:not(.stroke),
+.pinPreview>img,
+.pinPreview .mono{
+ flex:none;
+ width:34px;
+ height:34px;
+}
+
+.pinPreview>svg:not(.stroke){
+ color:var(--site-accent);
+}
+
+.pinPreview>img{
+ object-fit:contain;
+ border-radius:8px;
+}
+
+.pinPreview .mono{
+ font-size:18px;
+ border-radius:10px;
+}
+
+.pinPreview .trim{
+ min-width:0;
+ overflow:hidden;
+ white-space:nowrap;
+ text-overflow:ellipsis;
+}
+
+/* Вкладки и иконки сайтов */
+
+#tabs .tab{
+ position:relative;
+}
+
+#tabs .tab .mono{
+ width:18px;
+ height:18px;
+ min-width:18px;
+ font-size:11px;
+ border-radius:5px;
+ letter-spacing:-.025em;
+}
+
+#tabs .tab>img{
+ flex:none;
+ object-fit:contain;
+}
+
+#tabs .tab>img,
+#tabs .tab>.mono,
+#tabs .tab>svg:not(.stroke){
+ transition:opacity .17s var(--site-ease);
+}
+
+/* Спящие вкладки */
+
+#tabs .tab.dormant:not(.selected)>img,
+#tabs .tab.dormant:not(.selected)>.mono,
+#tabs .tab.dormant:not(.selected)>svg:not(.stroke){
+ opacity:.53;
+}
+
+#tabs .tab.dormant:not(.selected)>span:not(.spin):not(.mono){
+ opacity:.67;
+}
+
+#tabs .tab.dormant:not(.selected)>img,
+#tabs .tab.dormant:not(.selected)>.mono{
+ outline:1px dashed var(--site-muted);
+ outline-offset:2px;
+}
+
+#tabs .tab.dormant:not(.selected):hover>img,
+#tabs .tab.dormant:not(.selected):hover>.mono,
+#tabs .tab.dormant:not(.selected):hover>svg:not(.stroke),
+#tabs .tab.dormant:not(.selected):hover>span:not(.spin){
+ opacity:.9;
+}
+
+/* Компактные вкладки */
+
+body.iconTabs #tabs .tab:not(.pinned){
+ flex:none;
+ min-width:0;
+ width:46px;
+ justify-content:center;
+ gap:4px;
+ padding-inline:0;
+ cursor:pointer;
+}
+
+body.iconTabs #tabs .tab:not(.pinned).selected:has(button[data-close]){
+ width:64px;
+}
+
+body.iconTabs #tabs .tab>span:not(.spin):not(.mono){
+ display:none;
+}
+
+body.iconTabs #tabs .tab>svg:not(.stroke),
+body.iconTabs #tabs .tab>img{
+ width:19px;
+ height:19px;
+ flex:none;
+}
+
+body.iconTabs #tabs .tab>.mono{
+ display:inline-grid;
+ width:19px;
+ height:19px;
+ min-width:19px;
+ font-size:11px;
+}
+
+body.iconTabs #tabs .tab>.spin{
+ display:inline-flex;
+ flex:none;
+ align-items:center;
+ justify-content:center;
+}
+
+body.iconTabs #tabs .tab:not(.selected):not(.pinned)>button[data-close]{
+ position:absolute;
+ right:2px;
+ top:50%;
+ margin:0;
+ transform:translateY(-50%);
+ opacity:0;
+ pointer-events:none;
+}
+
+body.iconTabs #tabs .tab:not(.selected):not(.pinned):is(:hover,:focus-within)>button[data-close]{
+ opacity:1;
+ pointer-events:auto;
+}
+
+body.iconTabs #tabs .tab:not(.selected):not(.pinned):has(>button[data-close]):is(:hover,:focus-within)>img,
+body.iconTabs #tabs .tab:not(.selected):not(.pinned):has(>button[data-close]):is(:hover,:focus-within)>.mono,
+body.iconTabs #tabs .tab:not(.selected):not(.pinned):has(>button[data-close]):is(:hover,:focus-within)>svg:not(.stroke){
+ translate:-9px 0;
+}
+
+body.iconTabs #tabs .tab.pinned{
+ flex:none;
+ width:40px;
+ min-width:40px;
+ max-width:40px;
+ justify-content:center;
+ padding-inline:0;
+}
+
+body.iconTabs #tabs .tab.pinned>button[data-close]{
+ display:none;
+}
+
+/* Щит в адресной строке */
+
+#addressForm{
+ gap:4px;
+}
+
+#status{
+ margin-right:4px;
+}
+
+#tools #shield{
+ position:relative;
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ flex:none;
+ height:86%;
+ min-width:29px;
+ padding:0 6px;
+ color:var(--site-muted);
+ background:transparent;
+ transition:
+  color .17s var(--site-ease),
+  background-color .17s var(--site-ease);
+}
+
+body:not(.customForm) #tools #shield{
+ border-radius:8px;
+}
+
+#tools #shield svg:not(.stroke){
+ width:18px;
+ height:18px;
+ flex:none;
+}
+
+#tools #shield:hover{
+ background:var(--site-hover);
+ color:var(--site-text);
+}
+
+#tools #shield.on{
+ color:var(--site-accent);
+}
+
+#tools #shield.on:hover{
+ background:var(--site-soft);
+}
+
+#tools #shield:focus-visible{
+ outline:2px solid var(--site-border);
+ outline-offset:1px;
+}
+
+/* Панель защиты */
+
+.shieldHero{
+ position:relative;
+ display:grid;
+ justify-items:center;
+ align-content:center;
+ gap:8px;
+ padding:23px 14px;
+ border:1px solid var(--site-line);
+ border-radius:17px;
+ background:
+  radial-gradient(
+   ellipse at 50% 0%,
+   var(--site-soft),
+   transparent 85%
+  ),
+  var(--site-card);
+ text-align:center;
+ color:var(--site-text);
+}
+
+.shieldHero svg:not(.stroke){
+ width:43px;
+ height:43px;
+ color:var(--site-accent);
+ margin-bottom:3px;
+}
+
+.shieldHero strong{
+ font:750 18px/1.35 Manrope,"Segoe UI",sans-serif;
+ letter-spacing:-.025em;
+ color:var(--site-text);
+ overflow-wrap:anywhere;
+}
+
+.shieldHero small{
+ max-width:100%;
+ color:var(--site-muted);
+ font-size:12px;
+ line-height:1.55;
+ overflow-wrap:anywhere;
+}
+
+.shieldHero.on{
+ border-color:var(--site-border);
+}
+
+.shieldHero.off svg:not(.stroke){
+ color:var(--site-muted);
+}
+
+/* Переключатели */
+
+.shieldToggle{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:12px;
+ width:100%;
+ min-height:43px;
+ height:auto;
+ padding:9px 10px;
+ color:var(--site-text);
+ text-align:left;
+ line-height:1.45;
+ white-space:normal;
+ cursor:pointer;
+}
+
+.shieldToggle i{
+ position:relative;
+ display:block;
+ box-sizing:border-box;
+ flex:none;
+ width:38px;
+ min-width:38px;
+ height:22px;
+ margin-left:auto;
+ padding:3px;
+ border:0;
+ border-radius:999px;
+ background:#495363;
+ box-shadow:inset 0 1px 2px rgba(0,0,0,.15);
+ transition:
+  background-color .18s var(--site-ease),
+  box-shadow .18s var(--site-ease),
+  scale .16s var(--site-ease);
+}
+
+.shieldToggle i::after{
+ content:"";
+ display:block;
+ width:16px;
+ height:16px;
+ border-radius:50%;
+ background:#f8fafc;
+ box-shadow:0 1px 3px rgba(0,0,0,.23);
+ transition:
+  transform .22s var(--site-ease),
+  background-color .18s var(--site-ease);
+}
+
+.shieldToggle[aria-checked="true"] i{
+ background:var(--grad,var(--site-accent));
+ box-shadow:0 0 0 3px var(--site-glow);
+}
+
+.shieldToggle[aria-checked="true"] i::after{
+ transform:translateX(16px);
+ background:var(--onFill,#101622);
+}
+
+.shieldToggle:hover:not(:disabled) i{
+ box-shadow:0 0 0 3px var(--site-hover);
+}
+
+.shieldToggle[aria-checked="true"]:hover:not(:disabled) i{
+ box-shadow:0 0 0 4px var(--site-glow);
+}
+
+.shieldToggle:focus-visible{
+ outline:2px solid var(--site-border);
+ outline-offset:2px;
+}
+
+.shieldToggle:disabled,
+.shieldToggle[aria-disabled="true"]{
+ opacity:.5;
+ cursor:default;
+}
+
+body[data-theme="tgweb-light"] .shieldToggle:not([aria-checked="true"]) i{
+ background:#aab6c7;
+}
+
+/* Статистика блокировок */
+
+.numbers{
+ display:flex;
+ flex-wrap:wrap;
+ gap:8px;
+ min-width:0;
+}
+
+.numbers div{
+ flex:1 1 82px;
+ min-width:0;
+ padding:14px 12px;
+ border-radius:13px;
+ background:var(--site-card);
+ border:1px solid var(--site-line);
+ color:var(--site-muted);
+ font-size:12px;
+ line-height:1.4;
+ overflow-wrap:anywhere;
+}
+
+.numbers strong{
+ display:block;
+ margin-bottom:5px;
+ font:760 21px/1.2 Manrope,"Segoe UI",sans-serif;
+ font-variant-numeric:tabular-nums;
+ letter-spacing:-.035em;
+ color:var(--site-text);
+ overflow-wrap:anywhere;
+}
+
+.shieldHero+.numbers{
+ margin-top:10px;
+}
+
+.muted{
+ line-height:1.55;
+ overflow-wrap:anywhere;
+}
+
+/* Исключения из защиты */
+
+.shieldExcList{
+ display:grid;
+ grid-template-columns:minmax(0,1fr);
+ gap:6px;
+ margin:9px 0 12px;
+}
+
+.shieldExcList:empty{
+ display:none;
+}
+
+.shieldExc{
+ display:flex;
+ align-items:center;
+ gap:8px;
+ min-width:0;
+ padding:7px 9px 7px 12px;
+ border-radius:11px;
+ background:var(--site-card);
+ border:1px solid var(--site-line);
+ color:var(--site-text);
+ font-size:12.5px;
+ line-height:1.45;
+ transition:
+  background-color .16s var(--site-ease),
+  border-color .16s var(--site-ease);
+}
+
+.shieldExc:hover{
+ background:var(--site-hover);
+}
+
+.shieldExc:focus-within{
+ border-color:var(--site-border);
+}
+
+.shieldExc .trim{
+ flex:1;
+ min-width:0;
+ overflow:hidden;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+}
+
+.shieldExc button{
+ display:inline-flex;
+ justify-content:center;
+ align-items:center;
+ flex:none;
+ width:27px;
+ min-width:27px;
+ height:27px;
+ padding:0;
+ border:0;
+ border-radius:8px;
+ background:transparent;
+ color:var(--site-muted);
+ cursor:pointer;
+ transition:color .15s,background-color .15s;
+}
+
+.shieldExc button:hover{
+ color:var(--site-error);
+ background:color-mix(in srgb,var(--site-error) 12%,transparent);
+}
+
+.shieldExc button:focus-visible{
+ outline:2px solid var(--site-border);
+ outline-offset:1px;
+}
+
+.shieldExc button svg:not(.stroke){
+ width:14px;
+ height:14px;
+}
+
+/* Импорт истории */
+
+.histImport{
+ display:grid;
+ grid-template-columns:minmax(0,1fr);
+ gap:10px;
+ margin:10px 0 14px;
+ padding:13px 14px;
+ border-radius:15px;
+ border:1px solid var(--site-line);
+ background:var(--site-card);
+}
+
+.histImportHead{
+ display:flex;
+ align-items:baseline;
+ justify-content:space-between;
+ flex-wrap:wrap;
+ gap:5px 10px;
+ min-width:0;
+}
+
+.histImportHead strong{
+ color:var(--site-text);
+ font:700 13.5px/1.4 Manrope,"Segoe UI",sans-serif;
+}
+
+.histImportHead span{
+ color:var(--site-muted);
+ font-size:11.5px;
+ line-height:1.45;
+}
+
+.histImportBtns{
+ display:flex;
+ align-items:stretch;
+ flex-wrap:wrap;
+ gap:7px;
+ min-width:0;
+}
+
+.histImportBtn{
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ gap:6px;
+ min-width:0;
+ min-height:33px;
+ max-width:100%;
+ padding:7px 11px;
+ border-radius:10px;
+ border:1px solid var(--site-line);
+ background:var(--site-card);
+ color:var(--site-text);
+ font-size:12px;
+ font-weight:600;
+ line-height:1.35;
+ white-space:normal;
+ overflow-wrap:anywhere;
+ cursor:pointer;
+ transition:
+  background-color .16s var(--site-ease),
+  border-color .16s var(--site-ease),
+  color .16s var(--site-ease),
+  transform .16s var(--site-ease);
+}
+
+.histImportBtn:hover:not(:disabled){
+ background:var(--site-active);
+ border-color:var(--site-border);
+}
+
+.histImportBtn:active:not(:disabled){
+ transform:scale(.97);
+}
+
+.histImportBtn:focus-visible{
+ outline:2px solid var(--site-border);
+ outline-offset:2px;
+}
+
+.histImportBtn:disabled{
+ opacity:.48;
+ cursor:default;
+}
+
+.histImportBtn svg:not(.stroke),
+.histImportBtn img{
+ width:15px;
+ height:15px;
+ flex:none;
+ object-fit:contain;
+}
+
+.histImportBtn.file{
+ background:var(--site-soft);
+ border-color:var(--site-border);
+}
+
+.histImportBtn.file svg:not(.stroke){
+ color:var(--site-accent);
+}
+
+.histImportMsg{
+ min-width:0;
+ color:var(--site-muted);
+ font-size:12px;
+ line-height:1.5;
+ overflow-wrap:anywhere;
+}
+
+.histImportMsg:empty{
+ display:none;
+}
+
+.histImportMsg.ok{
+ color:var(--site-good);
+}
+
+.histImportMsg.err{
+ color:var(--site-error);
+}
+
+.histImport[aria-busy="true"] .histImportMsg{
+ color:var(--site-accent);
+}
+
+/* Пользовательские формы */
+
+body.customForm #rail #pinAdd,
+body.customForm #rail #pins button,
+body.customForm .markGrid button,
+body.customForm .histImportBtn{
+ border-radius:var(--button-radius,12px);
+}
+
+body.customForm .pinPreview,
+body.customForm .shieldHero,
+body.customForm .histImport{
+ border-radius:var(--tile-radius,16px);
+}
+
+/* Game Mode */
+
+body.game:not(.customForm) .markGrid button,
+body.game:not(.customForm) .pinPreview,
+body.game:not(.customForm) .shieldHero,
+body.game:not(.customForm) .histImport,
+body.game:not(.customForm) .histImportBtn,
+body.game:not(.customForm) .shieldExc,
+body.game:not(.customForm) .numbers div,
+body.game:not(.customForm) #rail #pinAdd,
+body.game:not(.customForm) #rail #pins button{
+ border-radius:10px 3px;
+}
+
+.game #rail #pins button.here{
+ background:var(--site-soft);
+ border-color:var(--site-border);
+ box-shadow:none;
+}
+
+.game #rail #pins button.here:not([data-outlined])::after{
+ height:18px;
+ border-radius:1px;
+}
+
+.game .shieldHero{
+ background:linear-gradient(
+  120deg,
+  var(--site-soft),
+  var(--site-card)
+ );
+}
+
+.game .shieldToggle[aria-checked="true"] i,
+.game .markGrid button.active,
+.game .markGrid button[aria-pressed="true"]{
+ box-shadow:none;
+}
+
+.game #rail #pinAdd:hover svg:not(.stroke){
+ transform:none;
+}
+
+.game .mono{
+ border-radius:6px 2px;
+ box-shadow:none;
+}
+
+.game #tabs .tab .mono{
+ border-radius:5px 2px;
+}
+
+/* Небольшие окна */
+
+@media(max-height:720px){
+ #pins{
+  gap:5px;
+ }
+
+ #rail #pins svg,
+ #rail #pins img{
+  width:20px;
+  height:20px;
+ }
+
+ #rail #pins .mono{
+  width:21px;
+  height:21px;
+  font-size:12px;
+ }
+}
+
+@media(max-height:600px){
+ #rail{
+  gap:3px;
+  padding-bottom:5px;
+ }
+
+ #rail button{
+  width:33px;
+  height:33px;
+ }
+
+ #rail .line{
+  margin:2px 0;
+ }
+
+ #rail #pinAdd{
+  width:29px;
+  min-width:29px;
+  height:29px;
+ }
+
+ #pins{
+  gap:3px;
+  padding-block:2px;
+ }
+}
+
+@media(max-height:480px){
+ #rail{
+  gap:2px;
+ }
+
+ #rail button{
+  width:30px;
+  height:30px;
+ }
+
+ #rail #pins img,
+ #rail #pins svg{
+  width:18px;
+  height:18px;
+ }
+
+ #rail #pins .mono{
+  width:19px;
+  height:19px;
+  font-size:11px;
+ }
+
+ #rail #pinAdd{
+  width:27px;
+  min-width:27px;
+  height:27px;
+ }
+}
+
+@media(max-width:760px){
+ #addressForm{
+  gap:2px;
+ }
+
+ #status{
+  margin-right:2px;
+ }
+
+ #tools #shield{
+  min-width:26px;
+  padding-inline:4px;
+ }
+
+ body.iconTabs #tabs .tab:not(.pinned){
+  width:42px;
+ }
+
+ body.iconTabs #tabs .tab:not(.pinned).selected:has(button[data-close]){
+  width:59px;
+ }
+}
+
+@media(max-width:420px){
+ .markGrid{
+  grid-template-columns:repeat(auto-fill,minmax(44px,1fr));
+  gap:6px;
+ }
+
+ .markGrid button{
+  border-radius:11px;
+ }
+
+ .pinPreview{
+  padding:14px 12px;
+  margin-bottom:14px;
+  font-size:14px;
+ }
+
+ .shieldHero{
+  padding:18px 10px;
+ }
+
+ .shieldHero strong{
+  font-size:16px;
+ }
+
+ .shieldHero svg:not(.stroke){
+  width:36px;
+  height:36px;
+ }
+
+ .numbers{
+  gap:6px;
+ }
+
+ .numbers div{
+  padding:11px 9px;
+ }
+
+ .numbers strong{
+  font-size:18px;
+ }
+
+ .histImport{
+  padding:11px;
+ }
+
+ .histImportBtn{
+  flex:1 1 auto;
+ }
+}
+
+/* Сенсорное управление */
+
+@media(hover:none) and (pointer:coarse){
+ .shieldToggle{
+  min-height:47px;
+ }
+
+ .histImportBtn{
+  min-height:38px;
+ }
+
+ .shieldExc button{
+  width:32px;
+  height:32px;
+  min-width:32px;
+ }
+
+ #rail #pinAdd:hover svg:not(.stroke){
+  transform:none;
+ }
+
+ body.iconTabs #tabs .tab:not(.selected):not(.pinned)>button[data-close]{
+  display:none;
+ }
+}
+
+/* Энергосбережение */
+
+body:is(.game,.eco) #rail #pins button,
+body:is(.game,.eco) #rail #pins button img,
+body:is(.game,.eco) #rail #pins button>.mono,
+body:is(.game,.eco) #rail #pins button>svg,
+body:is(.game,.eco) .tile img,
+body:is(.game,.eco) .tile i>.mono{
+ transition:none;
+}
+
+body:is(.game,.eco) #rail #pins button:hover img,
+body:is(.game,.eco) #rail #pins button:hover>.mono,
+body:is(.game,.eco) #rail #pins button:hover>svg,
+body:is(.game,.eco) .tile:hover i>img,
+body:is(.game,.eco) .tile:hover i>.mono{
+ scale:1;
+}
+
+/* Доступность */
+
+@media(prefers-reduced-motion:reduce){
+ #rail #pins button,
+ #rail #pins button>*,
+ #rail #pinAdd,
+ #rail #pinAdd svg,
+ #tabs .tab>img,
+ #tabs .tab>.mono,
+ #tabs .tab>svg,
+ #tools #shield,
+ .tile img,
+ .tile i>.mono,
+ .markGrid button,
+ .shieldToggle i,
+ .shieldToggle i::after,
+ .shieldExc,
+ .shieldExc button,
+ .histImportBtn{
+  transition:none!important;
+  animation:none!important;
+ }
+
+ #rail #pins button:active,
+ #rail #pins button.drop,
+ #rail #pinAdd:active,
+ #rail #pinAdd:hover svg:not(.stroke),
+ .markGrid button:active,
+ .histImportBtn:active:not(:disabled){
+  transform:none;
+ }
+
+ #rail #pins button:hover img,
+ #rail #pins button:hover>.mono,
+ #rail #pins button:hover>svg,
+ .tile:hover i>img,
+ .tile:hover i>.mono{
+  scale:1;
+ }
+}
+
+@media(forced-colors:active){
+ #rail #pins button,
+ #rail #pinAdd,
+ .markGrid button,
+ .pinPreview,
+ .shieldHero,
+ .shieldExc,
+ .histImport,
+ .histImportBtn,
+ .numbers div{
+  border:1px solid ButtonText;
+  background:Canvas;
+  color:CanvasText;
+  box-shadow:none;
+ }
+
+ #rail #pins button.here,
+ .markGrid button.active,
+ .markGrid button[aria-pressed="true"]{
+  color:HighlightText;
+  background:Highlight;
+  border-color:Highlight;
+ }
+
+ .shieldToggle i{
+  border:1px solid ButtonText;
+  background:Canvas;
+ }
+
+ .shieldToggle i::after{
+  background:ButtonText;
+ }
+
+ .shieldToggle[aria-checked="true"] i{
+  background:Highlight;
+ }
+
+ .shieldToggle[aria-checked="true"] i::after{
+  background:HighlightText;
+ }
+
+ .mono{
+  color:CanvasText;
+  background:Canvas;
+  border:1px solid CanvasText;
+  box-shadow:none;
+ }
+}
