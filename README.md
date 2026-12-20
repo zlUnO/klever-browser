@@ -6,7 +6,7 @@
 
 **Быстрый, приватный и по-настоящему кастомизируемый браузер для Windows на C# WinForms · `.NET 10` · `WebView2`**
 
-Актуальная версия: **<!-- KLEVER_VERSION -->v2.3.1<!-- /KLEVER_VERSION -->** · Обновлено: <!-- KLEVER_DATE -->2026-12-21<!-- /KLEVER_DATE -->
+Актуальная версия: **<!-- KLEVER_VERSION -->v2.3.2<!-- /KLEVER_VERSION -->** · Обновлено: <!-- KLEVER_DATE -->2026-12-21<!-- /KLEVER_DATE -->
 
 <p>
   <a href="https://github.com/zlUnO/klever-browser/releases/latest"><img src="https://img.shields.io/github/v/release/zlUnO/klever-browser?style=for-the-badge&color=4ade80&labelColor=131620&label=Релиз" alt="Последний релиз" /></a>

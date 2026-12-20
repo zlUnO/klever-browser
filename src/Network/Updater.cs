@@ -752,8 +752,8 @@ sealed partial class Browser
                     PublishUpdaterState();
                     try
                     {
-                        var psi = new ProcessStartInfo(currentExe) { UseShellExecute = true };
-                        Process.Start(psi);
+                        var uiRestartPsi = new ProcessStartInfo(currentExe) { UseShellExecute = true };
+                        Process.Start(uiRestartPsi);
                         BeginInvoke(() => { try { Close(); } catch { } });
                     }
                     catch (Exception rx) { LogUpdate($"ui-patch restart failed: {rx.Message}"); }

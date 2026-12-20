@@ -6,7 +6,7 @@
 
     <AssemblyName>Клевер</AssemblyName>
     <RootNamespace>Klever</RootNamespace>
-    <Version>2.3.1</Version>
+    <Version>2.3.2</Version>
     <Product>Клевер</Product>
     <Description>Браузер Клевер для Windows</Description>
 
