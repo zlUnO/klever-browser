@@ -556,3 +556,34 @@ function openFindBar(){
 })();
 window.onresize=layout;
 
+
+// v1.0.33: Keep shell modals/overlays above active tab native WebView2 HWND via SetShellOverlay
+(function(){
+ const SEL=["#updateModalBackdrop","#cmdPalette","#v27CmdOverlay","#studioModal","#v31StudioOverlay","#shotEditor","#v30ShotOverlay","#readerOverlay","#v27ReaderOverlay","#translatePop","#v31TransPop","#vaultModal",".v27-modal-bg",".v30-modal-bg",".v31-overlay"];
+ const state=new Map();
+ let t=0;
+ function isShown(el){
+  if(!el||!el.isConnected||el.hidden)return false;
+  const st=getComputedStyle(el);
+  if(st.display==="none"||st.visibility==="hidden"||st.opacity==="0")return false;
+  const r=el.getBoundingClientRect();
+  return r.width>20&&r.height>20&&r.bottom>92;
+ }
+ function sync(){
+  t=0;
+  for(const s of SEL){
+   const el=document.querySelector(s);
+   const open=isShown(el);
+   if(state.get(s)!==open){
+    state.set(s,open);
+    try{send("shell-overlay",{id:s,open});}catch{}
+   }
+  }
+ }
+ function sched(){if(!t)t=setTimeout(sync,40);}
+ document.addEventListener("DOMContentLoaded",()=>{
+  const obs=new MutationObserver(sched);
+  obs.observe(document.body||document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden","class","style"]});
+  sync();
+ });
+})();

@@ -807,7 +807,8 @@ sealed partial class Browser
             try
             {
                 var menu = e.MenuItems;
-                var env = page.Environment;
+                var env = engine;
+                if (env == null) return;
 
                 void Sep() => menu.Add(env.CreateContextMenuItem("", null, CoreWebView2ContextMenuItemKind.Separator));
                 void Cmd(string label, Action action)
@@ -817,16 +818,41 @@ sealed partial class Browser
                     menu.Add(item);
                 }
 
-                if (!string.IsNullOrEmpty(e.ContextMenuTarget.SourceUri) && e.ContextMenuTarget.Kind == CoreWebView2ContextMenuTargetKind.Image)
+                // Safely inspect target image URI (SourceUri can throw on non-image targets in some WebView2 builds)
+                try
                 {
-                    string imgUrl = e.ContextMenuTarget.SourceUri;
-                    Cmd("Найти по картинке", () =>
-                        NewTab("https://yandex.ru/images/search?rpt=imageview&url=" + Uri.EscapeDataString(imgUrl)));
+                    if (e.ContextMenuTarget.Kind == CoreWebView2ContextMenuTargetKind.Image)
+                    {
+                        string imgUrl = e.ContextMenuTarget.SourceUri;
+                        if (!string.IsNullOrEmpty(imgUrl))
+                            Cmd("Найти по картинке", () =>
+                                NewTab("https://yandex.ru/images/search?rpt=imageview&url=" + Uri.EscapeDataString(imgUrl)));
+                    }
                 }
+                catch { }
+
+                bool hasSelection = false;
+                try { hasSelection = e.ContextMenuTarget.HasSelection; } catch { }
+
+                bool hasBuiltInPrint = false;
+                bool hasBuiltInInspect = false;
+                try
+                {
+                    foreach (var mi in menu)
+                    {
+                        string nm = mi.Name ?? "";
+                        string lb = mi.Label ?? "";
+                        if (nm.Equals("print", StringComparison.OrdinalIgnoreCase) || lb.Contains("Печать", StringComparison.OrdinalIgnoreCase) || lb.Contains("Print", StringComparison.OrdinalIgnoreCase))
+                            hasBuiltInPrint = true;
+                        if (nm.Equals("inspectElement", StringComparison.OrdinalIgnoreCase) || lb.Contains("Проверить", StringComparison.OrdinalIgnoreCase) || lb.Contains("Inspect", StringComparison.OrdinalIgnoreCase))
+                            hasBuiltInInspect = true;
+                    }
+                }
+                catch { }
 
                 Sep();
                 Cmd("Быстрый скриншот области", () => _ = CaptureRegionScreenshotAsync());
-                if (e.ContextMenuTarget.HasSelection)
+                if (hasSelection)
                     Cmd("Перевести выделение", () => { Send(new { openPanel = "translate" }); _ = TranslateActivePageAsync(prefs.translateLang, "selection"); });
                 else
                     Cmd("Перевести страницу", () => { Send(new { openPanel = "translate" }); _ = TranslateActivePageAsync(prefs.translateLang, "page"); });
@@ -843,9 +869,11 @@ sealed partial class Browser
                 Cmd("QR-код и чистая ссылка", () => Send(new { openPanel = "qr" }));
 
                 Sep();
-                Cmd("Печать / PDF (Ctrl+P)", () => page.ShowPrintUI(CoreWebView2PrintDialogKind.Browser));
+                if (!hasBuiltInPrint)
+                    Cmd("Печать / PDF (Ctrl+P)", () => page.ShowPrintUI(CoreWebView2PrintDialogKind.Browser));
                 Cmd("Исходный код (Ctrl+U)", () => { Send(new { openPanel = "sourceView" }); _ = FetchPageSourceAsync(); });
-                Cmd("Инспектировать (F12)", () => page.OpenDevToolsWindow());
+                if (!hasBuiltInInspect)
+                    Cmd("Инспектировать (F12)", () => page.OpenDevToolsWindow());
             }
             catch { }
         };

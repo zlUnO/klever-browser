@@ -320,6 +320,7 @@ sealed partial class Browser : Form
             case "smartSearch":HandleSmartSearch(arg.Clone());break;
             case "darkMode":HandleDarkMode(arg.Clone());break;
             case "videoPerf":HandleVideoPerf(arg.Clone());break;
+            case "shell-overlay": { string id = arg.TryGetProperty("id", out var oid) ? oid.GetString() ?? "" : ""; bool op = arg.TryGetProperty("open", out var oop) && oop.ValueKind == JsonValueKind.True; SetShellOverlay(id, op); break; }
             case "importCookies":BeginInvoke(PromptCookieImport);break;
             case "historyImport":BeginInvoke(()=>HandleHistoryImport(arg.Clone()));break;
             case "privacy":HandlePrivacy(arg.Clone());break;
@@ -542,6 +543,20 @@ sealed partial class Browser : Form
     int Px(int units) => (int)Math.Round(units * DeviceDpi / 96.0);
     int Edge => full || WindowState == FormWindowState.Maximized ? 0 : Px(4);
     bool placing;
+    readonly HashSet<string> openShellOverlays = new(StringComparer.OrdinalIgnoreCase);
+
+    void SetShellOverlay(string name, bool open)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return;
+        bool changed = open ? openShellOverlays.Add(name) : openShellOverlays.Remove(name);
+        if (!changed) return;
+        bool hide = openShellOverlays.Count > 0;
+        if (selected?.View is { IsDisposed: false } v && Web(selected.Url))
+            v.Visible = !hide;
+        foreach (var kv in webPanelViews)
+            if (!kv.Value.IsDisposed) kv.Value.Visible = !hide && kv.Key == activeWebPanelId;
+        if (!hide && !exiting) Place();
+    }
     void Place()
     {
         if (WindowState == FormWindowState.Minimized || exiting) return;
@@ -567,7 +582,7 @@ sealed partial class Browser : Form
             // WebView2 resizing can pump messages. Reconcile any newer bounds after it returns.
             var applied=(left,top,right);
             placing=true;
-            try{view.Bounds=rect;}finally{placing=false;}
+            try{view.Bounds=rect; if(openShellOverlays.Count>0)view.Visible=false;}finally{placing=false;}
             if(applied!=(left,top,right)&&!exiting)BeginInvoke(Place);
         }
     }

@@ -375,7 +375,7 @@ sealed partial class Browser
 
             var list = new List<ParsedCookie>();
             int skipped = 0;
-            foreach (var row in ReadTableRows(tbl.root))
+            foreach (var row in ReadTableRows(tbl.rootPage))
             {
                 string host = iHost < row.Length ? (row[iHost] as string ?? "").Trim() : "";
                 string name = iName < row.Length ? (row[iName] as string ?? "").Trim() : "";

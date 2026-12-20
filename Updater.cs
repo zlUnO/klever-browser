@@ -71,6 +71,7 @@ sealed partial class Browser
     string updaterStatusKind = "idle"; // idle | checking | uptodate | available | downloading | error
     CancellationTokenSource? updaterCts;
     bool startupUpdateChecked;
+    string nativeUpdateShownFor = "";
 
     string UpdaterFile => Path.Combine(profile, "updater.json");
 
@@ -125,6 +126,8 @@ sealed partial class Browser
     {
         if (startupUpdateChecked || test || checkingStartup || exiting) return;
         startupUpdateChecked = true;
+        if (string.IsNullOrWhiteSpace(updaterCfg.repo)) updaterCfg.repo = UpdaterConfig.DefaultRepo;
+        StartupLog($"[updater] scheduled repo={updaterCfg.repo} cur={CurrentAppVersion} autoCheck={updaterCfg.autoCheck}");
         if (!updaterCfg.autoCheck || !IsValidRepo(updaterCfg.repo)) return;
         _ = Task.Run(async () =>
         {
@@ -412,10 +415,13 @@ sealed partial class Browser
             updaterStatusKind = "available";
 
             bool skipped = !manual && string.Equals(updaterCfg.skippedVersion, normVer, StringComparison.OrdinalIgnoreCase);
-            if (!skipped && !exiting && !IsDisposed)
+            bool showPopup = (!skipped || manual) && !exiting && !IsDisposed;
+            StartupLog($"[updater] latestTag={tag} remote={remoteVer} local={localVer} skipped={skipped} status=available popupShown={showPopup}");
+            if (showPopup)
+            {
                 PublishUpdaterState(openModal: true);
-            else if (manual)
-                PublishUpdaterState(openModal: true);
+                ShowNativeUpdateDialog(availableRelease);
+            }
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or IOException)
         {
@@ -497,11 +503,144 @@ sealed partial class Browser
             updaterStatusKind = "available";
 
             bool skipped = !manual && string.Equals(updaterCfg.skippedVersion, normVer, StringComparison.OrdinalIgnoreCase);
-            if ((!skipped || manual) && !exiting && !IsDisposed)
+            bool showPopup = (!skipped || manual) && !exiting && !IsDisposed;
+            StartupLog($"[updater] fallback latestTag={tag} remote={remoteVer} local={localVer} skipped={skipped} status=available popupShown={showPopup}");
+            if (showPopup)
+            {
                 PublishUpdaterState(openModal: true);
+                ShowNativeUpdateDialog(availableRelease);
+            }
             return true;
         }
         catch { return false; }
+    }
+
+    void ShowNativeUpdateDialog(ReleaseInfo rel)
+    {
+        if (rel == null || exiting || IsDisposed) return;
+        if (string.Equals(nativeUpdateShownFor, rel.version, StringComparison.OrdinalIgnoreCase)) return;
+        nativeUpdateShownFor = rel.version;
+
+        void Display()
+        {
+            if (exiting || IsDisposed) return;
+            try
+            {
+                using var dlg = new Form
+                {
+                    Text = $"Обновление Клевера — v{rel.version}",
+                    Size = new Size(460, 290),
+                    FormBorderStyle = FormBorderStyle.FixedDialog,
+                    StartPosition = FormStartPosition.CenterParent,
+                    MaximizeBox = false,
+                    MinimizeBox = false,
+                    TopMost = true,
+                    BackColor = Color.FromArgb(22, 25, 34),
+                    ForeColor = Color.FromArgb(238, 240, 246),
+                    Font = new Font("Segoe UI", 9.5f)
+                };
+
+                var lblTitle = new Label
+                {
+                    Text = $"Доступна новая версия Клевера: v{rel.version}",
+                    Font = new Font("Segoe UI", 11.5f, FontStyle.Bold),
+                    ForeColor = Color.FromArgb(245, 247, 255),
+                    Location = new Point(20, 18),
+                    AutoSize = true
+                };
+
+                var lblSub = new Label
+                {
+                    Text = $"Текущая версия: v{CurrentAppVersion}  →  Новая: v{rel.version}",
+                    ForeColor = Color.FromArgb(164, 174, 194),
+                    Location = new Point(20, 44),
+                    AutoSize = true
+                };
+
+                var notes = new TextBox
+                {
+                    Text = string.IsNullOrWhiteSpace(rel.body)
+                        ? "Найдено обновление на GitHub Releases."
+                        : rel.body.Replace("\r\n", "\n").Replace("\n", Environment.NewLine),
+                    Multiline = true,
+                    ReadOnly = true,
+                    ScrollBars = ScrollBars.Vertical,
+                    BorderStyle = BorderStyle.FixedSingle,
+                    BackColor = Color.FromArgb(16, 18, 26),
+                    ForeColor = Color.FromArgb(215, 222, 236),
+                    Location = new Point(20, 72),
+                    Size = new Size(404, 118)
+                };
+
+                var btnNow = new Button
+                {
+                    Text = "Обновить сейчас",
+                    Location = new Point(20, 204),
+                    Size = new Size(150, 34),
+                    FlatStyle = FlatStyle.Flat,
+                    BackColor = Color.FromArgb(135, 116, 225),
+                    ForeColor = Color.White,
+                    Cursor = Cursors.Hand
+                };
+                btnNow.FlatAppearance.BorderSize = 0;
+                btnNow.Click += (_, _) =>
+                {
+                    dlg.DialogResult = DialogResult.OK;
+                    dlg.Close();
+                    _ = DownloadAndInstallUpdateAsync(rel);
+                };
+
+                var btnSkip = new Button
+                {
+                    Text = "Пропустить версию",
+                    Location = new Point(178, 204),
+                    Size = new Size(146, 34),
+                    FlatStyle = FlatStyle.Flat,
+                    BackColor = Color.FromArgb(38, 43, 56),
+                    ForeColor = Color.FromArgb(220, 226, 238),
+                    Cursor = Cursors.Hand
+                };
+                btnSkip.FlatAppearance.BorderSize = 0;
+                btnSkip.Click += (_, _) =>
+                {
+                    updaterCfg.skippedVersion = rel.version;
+                    try { updaterCfg.Save(UpdaterFile); } catch (IOException) { }
+                    dlg.DialogResult = DialogResult.Ignore;
+                    dlg.Close();
+                };
+
+                var btnLater = new Button
+                {
+                    Text = "Позже",
+                    Location = new Point(332, 204),
+                    Size = new Size(92, 34),
+                    FlatStyle = FlatStyle.Flat,
+                    BackColor = Color.FromArgb(38, 43, 56),
+                    ForeColor = Color.FromArgb(220, 226, 238),
+                    Cursor = Cursors.Hand
+                };
+                btnLater.FlatAppearance.BorderSize = 0;
+                btnLater.Click += (_, _) =>
+                {
+                    dlg.DialogResult = DialogResult.Cancel;
+                    dlg.Close();
+                };
+
+                dlg.Controls.AddRange([lblTitle, lblSub, notes, btnNow, btnSkip, btnLater]);
+                dlg.AcceptButton = btnNow;
+                dlg.CancelButton = btnLater;
+                dlg.ShowDialog(this);
+            }
+            catch (Exception ex)
+            {
+                StartupLog("[updater] native dialog error: " + ex.GetType().Name);
+            }
+        }
+
+        if (InvokeRequired)
+            BeginInvoke((Action)Display);
+        else
+            Display();
     }
 
     async Task DownloadAndInstallUpdateAsync(ReleaseInfo rel)
