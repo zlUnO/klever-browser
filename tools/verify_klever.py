@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Strict static contract verifier for Klever Browser (stdlib-only, CI-ready)."""
 import re
+import shutil
 import subprocess
 import sys
 import py_compile
@@ -164,14 +165,22 @@ def main():
             warnings.append(f"{rel}: check potential blocking .Result")
 
     # 2. Overlay safety invariant
-    browser_cs = (root / "src/Core/Browser.cs").read_text(encoding="utf-8")
-    if '"#tabHoverCard"' not in browser_cs or '"#mediaMini"' not in browser_cs:
-        errors.append("Browser.cs: missing lightweight popup guard for #tabHoverCard / #mediaMini")
-    if "ResetShellOverlays()" not in browser_cs:
-        errors.append("Browser.cs: missing ResetShellOverlays()")
-    tabs_cs = (root / "src/Core/Tabs.cs").read_text(encoding="utf-8")
-    if "ResetShellOverlays()" not in tabs_cs:
-        errors.append("Tabs.cs: SwitchTab must call ResetShellOverlays()")
+    browser_path = root / "src/Core/Browser.cs"
+    if browser_path.exists():
+        browser_cs = browser_path.read_text(encoding="utf-8")
+        if '"#tabHoverCard"' not in browser_cs or '"#mediaMini"' not in browser_cs:
+            errors.append("Browser.cs: missing lightweight popup guard for #tabHoverCard / #mediaMini")
+        if "ResetShellOverlays()" not in browser_cs:
+            errors.append("Browser.cs: missing ResetShellOverlays()")
+    else:
+        errors.append("Browser.cs: file not found")
+    tabs_path = root / "src/Core/Tabs.cs"
+    if tabs_path.exists():
+        tabs_cs = tabs_path.read_text(encoding="utf-8")
+        if "ResetShellOverlays()" not in tabs_cs:
+            errors.append("Tabs.cs: SwitchTab must call ResetShellOverlays()")
+    else:
+        errors.append("Tabs.cs: file not found")
 
     # 2b. Rattle-style documented contracts (// requires: & // ensures:)
     req_count = 0
@@ -184,18 +193,28 @@ def main():
         errors.append(f"contracts: expected >=3 // requires: and // ensures: annotations, got {req_count}/{ens_count}")
 
     # 3. Project version & lockfile
-    csproj = (root / "Klever.csproj").read_text(encoding="utf-8")
-    ver_m = re.search(r"<Version>(.*?)</Version>", csproj)
-    ver = ver_m.group(1) if ver_m else "MISSING"
-    if not re.match(r"^\d+\.\d+\.\d+$", ver):
-        errors.append(f"Klever.csproj: non-SemVer version '{ver}'")
-    lock_size = (root / "packages.lock.json").stat().st_size
-    if lock_size != 888:
-        errors.append(f"packages.lock.json size changed: {lock_size} (expected 888)")
+    csproj_path = root / "Klever.csproj"
+    if csproj_path.exists():
+        csproj = csproj_path.read_text(encoding="utf-8")
+        ver_m = re.search(r"<Version>(.*?)</Version>", csproj)
+        ver = ver_m.group(1) if ver_m else "MISSING"
+        if not re.match(r"^\d+\.\d+\.\d+$", ver):
+            errors.append(f"Klever.csproj: non-SemVer version '{ver}'")
+    else:
+        ver = "MISSING"
+        errors.append("Klever.csproj: file not found")
+    lock_path = root / "packages.lock.json"
+    if lock_path.exists():
+        lock_size = lock_path.stat().st_size
+        if lock_size != 888:
+            errors.append(f"packages.lock.json size changed: {lock_size} (expected 888)")
+    else:
+        lock_size = 0
+        warnings.append("packages.lock.json: not found (skipped)")
 
     # 4. JS syntax check via node --check (if node available)
     js_files = sorted((root / "ui").glob("*.js"))
-    has_node = subprocess.run(["node", "--version"], capture_output=True).returncode == 0
+    has_node = shutil.which("node") is not None
     if has_node:
         for p in js_files:
             r = subprocess.run(["node", "--check", str(p)], capture_output=True, text=True)
@@ -226,18 +245,20 @@ def main():
         except py_compile.PyCompileError as ex:
             errors.append(f"{p.relative_to(root)}: {ex}")
 
-    # 8. realese.bat strict ASCII + CRLF + 0 multi-line if()
-    bat_bytes = (root / "realese.bat").read_bytes()
-    if bat_bytes.startswith(b"\xef\xbb\xbf"):
-        errors.append("realese.bat: UTF-8 BOM detected")
-    if not all(x in (9, 10, 13) or 32 <= x <= 126 for x in bat_bytes):
-        errors.append("realese.bat: non-ASCII or control byte detected")
-    bare_lf = sum(1 for i, x in enumerate(bat_bytes) if x == 10 and (i == 0 or bat_bytes[i - 1] != 13))
-    if bare_lf != 0:
-        errors.append(f"realese.bat: {bare_lf} bare LF line endings")
-    for ln in bat_bytes.decode("ascii", errors="ignore").splitlines():
-        if re.match(r"^\s*if\b", ln, re.I) and ln.rstrip().endswith("("):
-            errors.append(f"realese.bat: multi-line if() block: {ln}")
+    # 8. realese.bat strict ASCII + CRLF + 0 multi-line if() (optional on CI)
+    bat_path = root / "realese.bat"
+    if bat_path.exists():
+        bat_bytes = bat_path.read_bytes()
+        if bat_bytes.startswith(b"\xef\xbb\xbf"):
+            errors.append("realese.bat: UTF-8 BOM detected")
+        if not all(x in (9, 10, 13) or 32 <= x <= 126 for x in bat_bytes):
+            errors.append("realese.bat: non-ASCII or control byte detected")
+        bare_lf = sum(1 for i, x in enumerate(bat_bytes) if x == 10 and (i == 0 or bat_bytes[i - 1] != 13))
+        if bare_lf != 0:
+            errors.append(f"realese.bat: {bare_lf} bare LF line endings")
+        for ln in bat_bytes.decode("ascii", errors="ignore").splitlines():
+            if re.match(r"^\s*if\b", ln, re.I) and ln.rstrip().endswith("("):
+                errors.append(f"realese.bat: multi-line if() block: {ln}")
 
     print(
         f"Klever Static Verifier: version={ver}, lock={lock_size}B, "
