@@ -307,6 +307,8 @@ function activateSmartItem(it){
  if(it.kind==="cmd"){
   if(it.value.startsWith("panel:"))show(it.value.slice(6));
   else if(it.value==="v31:translator")toggleTranslatorPopover();
+  else if(it.value==="action:resetVisuals")send("adaptiveTheme",{resetVisuals:true});
+  else if(it.value==="action:toggleCalm")window.kleverCalm?.toggle();
   return;
  }
  if(it.kind==="url"||it.kind==="history"){send("open",it.value);return}

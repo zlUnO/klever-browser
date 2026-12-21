@@ -9,6 +9,32 @@ sealed partial class Browser
     static readonly HttpClient sharedSuggestHttp = new() { Timeout = TimeSpan.FromSeconds(4) };
     CancellationTokenSource? suggestCts;
 
+    static readonly Regex SmartPctRx = new(@"^(-?\d+(?:[.,]\d+)?)\s*%\s*(?:от|of)\s*(-?\d+(?:[.,]\d+)?)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    static readonly Regex SmartHexColorRx = new(@"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$", RegexOptions.Compiled);
+    static readonly Regex SmartRgbColorRx = new(@"^rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    static readonly (string key, string title, string sub, string action)[] SmartCommands =
+    [
+        ("!yt ", "Поиск на YouTube", "Быстрая команда", "bang:https://www.youtube.com/results?search_query="),
+        ("!gh ", "Поиск на GitHub", "Быстрая команда", "bang:https://github.com/search?q="),
+        ("!vk ", "Поиск в VK", "Быстрая команда", "bang:https://vk.com/search?c%5Bq%5D="),
+        ("!g ", "Поиск в Google", "Быстрая команда", "bang:https://www.google.com/search?q="),
+        ("!ya ", "Поиск в Яндексе", "Быстрая команда", "bang:https://yandex.ru/search/?text="),
+        ("!wiki ", "Поиск в Википедии", "Быстрая команда", "bang:https://ru.wikipedia.org/w/index.php?search="),
+        (">пароли", "Открыть Пароли и сессии", "Команда Клевера", "panel:vault"),
+        (">перевод", "Открыть Переводчик", "Команда Клевера", "v31:translator"),
+        (">студия", "Открыть Студию кастомизации", "Команда Клевера", "panel:studio"),
+        (">темы", "Открыть Темы и цвета", "Команда Клевера", "panel:theme"),
+        (">сброс", "Сбросить визуальные эффекты на сайте", "Команда Клевера", "action:resetVisuals"),
+        (">спокойный", "Переключить спокойный режим", "Команда Клевера", "action:toggleCalm"),
+        (">фокус", "Открыть Режим фокуса", "Команда Клевера", "panel:focus"),
+        (">контейнеры", "Открыть Контейнеры вкладок", "Команда Клевера", "panel:containers"),
+        (">vpn", "Открыть VPN и прокси", "Команда Клевера", "panel:vpn"),
+        (">синк", "Открыть Синхронизацию", "Команда Клевера", "panel:sync"),
+        (">загрузки", "Открыть Загрузки", "Команда Клевера", "panel:downloads"),
+        (">расширения", "Открыть Расширения", "Команда Клевера", "panel:extensions"),
+        (">настройки", "Открыть Настройки", "Команда Клевера", "panel:settings")
+    ];
+
     void HandleSmartSearch(JsonElement arg)
     {
         string q = arg.TryGetProperty("query", out var qEl) ? (qEl.GetString() ?? "").Trim() : "";
@@ -31,7 +57,7 @@ sealed partial class Browser
         }
 
         // 2. Quick percentage ("15% от 480" / "15% of 480")
-        var pctM = Regex.Match(q, @"^(-?\d+(?:[.,]\d+)?)\s*%\s*(?:от|of)\s*(-?\d+(?:[.,]\d+)?)$", RegexOptions.IgnoreCase);
+        var pctM = SmartPctRx.Match(q);
         if (pctM.Success &&
             double.TryParse(pctM.Groups[1].Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double pct) &&
             double.TryParse(pctM.Groups[2].Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double whole))
@@ -42,8 +68,7 @@ sealed partial class Browser
         }
 
         // 3. Color preview swatch (#hex or rgb(...))
-        if (Regex.IsMatch(q, @"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$") ||
-            Regex.IsMatch(q, @"^rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\)$", RegexOptions.IgnoreCase))
+        if (SmartHexColorRx.IsMatch(q) || SmartRgbColorRx.IsMatch(q))
         {
             local.Add(new { kind = "color", title = q, sub = "Цвет · Enter копирует код", value = q, color = q });
         }
@@ -51,20 +76,7 @@ sealed partial class Browser
         // 4. Quick bangs & commands
         if (q.StartsWith('>') || q.StartsWith('!'))
         {
-            var cmds = new (string key, string title, string sub, string action)[]
-            {
-                ("!yt ", "Поиск на YouTube", "Быстрая команда", "bang:https://www.youtube.com/results?search_query="),
-                ("!gh ", "Поиск на GitHub", "Быстрая команда", "bang:https://github.com/search?q="),
-                ("!vk ", "Поиск в VK", "Быстрая команда", "bang:https://vk.com/search?c%5Bq%5D="),
-                ("!g ", "Поиск в Google", "Быстрая команда", "bang:https://www.google.com/search?q="),
-                ("!ya ", "Поиск в Яндексе", "Быстрая команда", "bang:https://yandex.ru/search/?text="),
-                ("!wiki ", "Поиск в Википедии", "Быстрая команда", "bang:https://ru.wikipedia.org/w/index.php?search="),
-                (">пароли", "Открыть Пароли и сессии", "Команда Клевера", "panel:vault"),
-                (">перевод", "Открыть Переводчик", "Команда Клевера", "v31:translator"),
-                (">студия", "Открыть Студию кастомизации", "Команда Клевера", "panel:studio"),
-                (">темы", "Открыть Темы и цвета", "Команда Клевера", "panel:theme")
-            };
-            foreach (var c in cmds)
+            foreach (var c in SmartCommands)
             {
                 if (c.key.StartsWith('!') && q.StartsWith(c.key, StringComparison.OrdinalIgnoreCase))
                 {
@@ -121,7 +133,8 @@ sealed partial class Browser
                 if (!ct.IsCancellationRequested)
                     Send(new { smartResults = new { query = q, target, items = webItems } });
             }
-            catch { }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) { LogErr("smart-search", ex); }
         }, ct);
     }
 
