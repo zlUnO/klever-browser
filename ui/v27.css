@@ -1515,8 +1515,8 @@ body.vtabs #mediaMini {
 
   background:#0c1019b8;
 
-  backdrop-filter:blur(14px);
-  -webkit-backdrop-filter:blur(14px);
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
 }
 
 body.vtabs #crashCard {

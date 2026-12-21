@@ -102,8 +102,8 @@ body[data-theme="tgweb-light"]{
  background:color-mix(in srgb,var(--bar,var(--pk-surface)) 76%,var(--pk-glass));
  border-left:1px solid var(--pk-border);
  border-top:1px solid var(--pk-border);
- backdrop-filter:blur(22px) saturate(140%);
- -webkit-backdrop-filter:blur(22px) saturate(140%);
+ backdrop-filter:blur(8px);
+ -webkit-backdrop-filter:blur(8px);
  box-shadow:-14px 0 44px rgba(0,0,0,.22);
  transition:
   transform .24s var(--ease2026),
@@ -392,8 +392,8 @@ body[data-theme="tgweb-light"] #center::before{
 #searchForm{
  background:rgba(16,22,36,.72);
  border:1px solid rgba(255,255,255,.15);
- backdrop-filter:blur(18px) saturate(135%);
- -webkit-backdrop-filter:blur(18px) saturate(135%);
+ backdrop-filter:blur(8px);
+ -webkit-backdrop-filter:blur(8px);
  box-shadow:
   0 12px 36px rgba(0,0,0,.25),
   inset 0 1px 0 rgba(255,255,255,.08);
@@ -475,8 +475,8 @@ body[data-theme="tgweb-light"] #search::placeholder{
  background:rgba(16,22,36,.58);
  border:1px solid rgba(255,255,255,.14);
  color:#f3f6fc;
- backdrop-filter:blur(12px);
- -webkit-backdrop-filter:blur(12px);
+ backdrop-filter:blur(8px);
+ -webkit-backdrop-filter:blur(8px);
  padding:8px 13px;
  gap:7px;
  box-shadow:0 4px 16px rgba(0,0,0,.12);
@@ -753,8 +753,8 @@ body[data-theme="tgweb-light"] #start footer button[data-go="theme"]{
  border:1px solid var(--pk-bright);
  background:var(--pk-glass);
  color:var(--pk-text);
- backdrop-filter:blur(18px) saturate(140%);
- -webkit-backdrop-filter:blur(18px) saturate(140%);
+ backdrop-filter:blur(8px);
+ -webkit-backdrop-filter:blur(8px);
  box-shadow:inset 0 1px 0 var(--pk-shine),var(--pk-shadow);
  cursor:pointer;
  opacity:0;
@@ -891,8 +891,8 @@ body.compact #rail:is(:hover,:focus-within){
  border:1px solid var(--pk-bright);
  background:var(--pk-glass);
  color:var(--pk-text);
- backdrop-filter:blur(25px) saturate(145%);
- -webkit-backdrop-filter:blur(25px) saturate(145%);
+ backdrop-filter:blur(10px);
+ -webkit-backdrop-filter:blur(10px);
  box-shadow:inset 0 1px 0 var(--pk-shine),var(--pk-deep);
  overflow:hidden;
 }
@@ -1279,8 +1279,8 @@ button[role="switch"]:active i{
  border:1px solid var(--pk-bright);
  background:var(--pk-glass);
  color:var(--pk-text);
- backdrop-filter:blur(26px) saturate(145%);
- -webkit-backdrop-filter:blur(26px) saturate(145%);
+ backdrop-filter:blur(10px);
+ -webkit-backdrop-filter:blur(10px);
  box-shadow:inset 0 1px 0 var(--pk-shine),var(--pk-deep);
 }
 

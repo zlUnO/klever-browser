@@ -227,7 +227,6 @@ sealed partial class Browser : Form
         }
 
         exiting = true;
-        StopAgentBridge();
 
         sleeper.Stop();
         writer.Stop();
