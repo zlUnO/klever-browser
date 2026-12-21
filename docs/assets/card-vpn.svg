@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 180" width="1200" height="180" role="img" aria-label="Xray and Sing-box Routing">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#070a10"/><stop offset="100%" stop-color="#091a1c"/></linearGradient>
+    <radialGradient id="g" cx="12%" cy="50%" r="45%"><stop offset="0%" stop-color="#34d399" stop-opacity="0.2"/><stop offset="100%" stop-color="#34d399" stop-opacity="0"/></radialGradient>
+    <pattern id="p" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#fff" stroke-opacity="0.025"/></pattern>
+  </defs>
+  <rect width="1200" height="180" rx="18" fill="url(#bg)"/>
+  <rect width="1200" height="180" rx="18" fill="url(#p)"/>
+  <rect width="1200" height="180" rx="18" fill="url(#g)"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="178.5" rx="17.25" fill="none" stroke="#fff" stroke-opacity="0.09" stroke-width="1.5"/>
+  <g transform="translate(46,50)">
+    <rect width="80" height="80" rx="20" fill="#0d1b20" stroke="#34d399" stroke-opacity="0.35"/>
+    <path d="M40 16l22 10v16c0 13-9 23-22 27-13-4-22-14-22-27V26l22-10z" fill="none" stroke="#6ee7b7" stroke-width="3.2" stroke-linejoin="round"/>
+    <path d="M30 41l7 7 14-14" fill="none" stroke="#6ee7b7" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="158" y="76" fill="#f1f5f9" font-family="Segoe UI,system-ui,sans-serif" font-size="30" font-weight="800">Встроенный Xray / Sing-box + автоперехват VPN-ссылок</text>
+  <text x="158" y="108" fill="#9fb0c7" font-family="Segoe UI,system-ui,sans-serif" font-size="18">Роутинг только для браузера (all / bypass / only). Нажимаешь «Подключить» на сайте-навигаторе —</text>
+  <text x="158" y="134" fill="#6ee7b7" font-family="ui-monospace,Consolas,monospace" font-size="15">happ://  v2raytun://  sing-box://  clash://  hiddify://  sub://  vless://  vmess://  trojan://</text>
+</svg>

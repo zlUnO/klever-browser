@@ -187,6 +187,7 @@
     for (const w of active) {
       const card = document.createElement("div");
       card.className = "klvWidgetCard" + (w.span === 2 ? " wide" : "");
+      card.dataset.klvWid = w.id || "";
       const head = document.createElement("div");
       head.className = "klvWidgetHead";
       const ttl = document.createElement("span");

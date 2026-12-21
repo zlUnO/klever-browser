@@ -1,0 +1,123 @@
+/* Klever v3.2.0 — Unified Minimalist Design System (Theme-Adaptive SVG Icons + Motion)
+ * Loaded LAST in BuildShellBundle(): enforces one coherent minimalist visual language
+ * across buttons, inputs, tabs, panels, checkboxes, sliders, widgets, and all SVG icons.
+ */
+
+:root {
+  --u-accent: var(--accent, #67e8f9);
+  --u-radius-xs: 6px;
+  --u-radius-sm: 9px;
+  --u-radius-md: 12px;
+  --u-radius-lg: 16px;
+  --u-border: rgba(255, 255, 255, 0.085);
+  --u-border-hi: rgba(255, 255, 255, 0.18);
+  --u-surface: rgba(255, 255, 255, 0.04);
+  --u-surface-hover: rgba(255, 255, 255, 0.08);
+  --u-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --u-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* ── 1. Theme-Adaptive SVG Icons + Micro-Animations ───────────────────────── */
+#rail svg,
+#bar svg,
+#tools svg,
+#tabs svg,
+#panel svg,
+.klv-ico {
+  stroke: currentColor;
+  transition: transform 200ms var(--u-ease), color 180ms var(--u-ease), filter 200ms var(--u-ease), opacity 180ms ease;
+}
+
+#rail button:hover svg,
+#tools button:hover svg,
+#bar button:hover svg {
+  color: var(--u-accent);
+  transform: translateY(-1px) scale(1.06);
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--u-accent) 45%, transparent));
+}
+
+/* Targeted purposeful motion per icon */
+button[data-go="settings"]:hover svg,
+#settingsBtn:hover svg,
+.klv-ico-gear:hover {
+  transform: rotate(52deg) scale(1.08) !important;
+}
+
+button[data-go="reload"]:hover svg,
+#reload:hover svg,
+.klv-ico-refresh:hover {
+  transform: rotate(180deg) scale(1.06) !important;
+}
+
+#shield:hover svg,
+button[data-go="shield"]:hover svg {
+  transform: scale(1.1) !important;
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--u-accent) 55%, transparent));
+}
+
+button[data-go="bookmark"]:hover svg,
+#bookmark:hover svg {
+  transform: scale(1.12) translateY(-1px) !important;
+}
+
+/* Active state accent glow on left rail */
+#rail button.active,
+#rail button[aria-pressed="true"] {
+  color: var(--u-accent) !important;
+  background: color-mix(in srgb, var(--u-accent) 13%, transparent) !important;
+}
+
+/* ── 2. Unified Minimalist Surfaces, Buttons & Inputs ─────────────────────── */
+#strip,
+#bar,
+#rail,
+#panel {
+  border-color: var(--u-border) !important;
+}
+
+#tabs .tab {
+  border-radius: var(--u-radius-sm) !important;
+  font-weight: 550;
+  letter-spacing: 0.005em;
+}
+#tabs .tab.selected,
+#tabs .tab.active {
+  border-color: color-mix(in srgb, var(--u-accent) 28%, var(--u-border)) !important;
+  background: color-mix(in srgb, var(--u-accent) 9%, rgba(255, 255, 255, 0.06)) !important;
+}
+
+#panel button,
+#panel input:not([type="checkbox"]):not([type="range"]),
+#panel select,
+#panel textarea {
+  border-radius: var(--u-radius-sm);
+  border-color: var(--u-border);
+  transition: border-color 160ms var(--u-ease), background 160ms var(--u-ease), transform 120ms var(--u-ease);
+}
+
+#panel button:active,
+#tools button:active,
+#rail button:active {
+  transform: scale(0.93);
+}
+
+/* ── 3. Unified Animated Widget Drag-and-Drop ─────────────────────────────── */
+.klvWidgetCard[draggable="true"] {
+  cursor: grab;
+}
+.klvWidgetCard.klv-dragging {
+  opacity: 0.55;
+  transform: scale(0.97) !important;
+  cursor: grabbing;
+}
+.klvWidgetCard.klv-drag-over {
+  border-color: var(--u-accent) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--u-accent) 35%, transparent), 0 14px 32px rgba(0, 0, 0, 0.4) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #rail svg, #bar svg, #tools svg, #tabs svg, #panel svg, .klv-ico,
+  input[type="checkbox"], input[type="checkbox"]::after {
+    transition: none !important;
+  }
+}

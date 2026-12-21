@@ -355,14 +355,14 @@ sealed partial class Browser : Form
         [
             "ui", "style", "chrome", "sites", "design", "widgets",
             "extensions", "vpn", "features", "v10", "polish2026",
-            "vault", "tgweb", "v27", "v30", "v31", "sync", "marketplace", "containers", "focus", "v37", "onboarding", "visuals", "animations", "winter", "v230", "obsidian", "v301", "shaders"
+            "vault", "tgweb", "v27", "v30", "v31", "sync", "marketplace", "containers", "focus", "v37", "onboarding", "visuals", "animations", "winter", "v230", "obsidian", "v301", "shaders", "unified"
         ];
 
         string[] scripts =
         [
             "ui", "chrome", "sites", "design", "widgets",
             "extensions", "vpn", "features", "v10", "style",
-            "polish2026", "vault", "v27", "v30", "v31", "i18n", "sync", "marketplace", "containers", "focus", "visuals", "animations", "winter", "v230", "icons", "v301", "shaders"
+            "polish2026", "vault", "v27", "v30", "v31", "i18n", "sync", "marketplace", "containers", "focus", "visuals", "animations", "winter", "v230", "icons", "v301", "shaders", "unified"
         ];
 
         using var css = new MemoryStream(256 * 1024);
