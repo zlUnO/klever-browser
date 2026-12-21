@@ -309,6 +309,7 @@ function activateSmartItem(it){
   else if(it.value==="v31:translator")toggleTranslatorPopover();
   else if(it.value==="action:resetVisuals")send("adaptiveTheme",{resetVisuals:true});
   else if(it.value==="action:toggleCalm")window.kleverCalm?.toggle();
+  else if(it.value==="studio301:shaders")window.kleverShaders?.open();
   else if(it.value.startsWith("studio301:"))window.kleverV301?.openStudio(it.value.slice(10));
   else if(it.value.startsWith("defaultBrowser:"))send("defaultBrowser",{action:it.value.slice(15)});
   else if(it.value.startsWith("power:"))send("power",{action:it.value.slice(6)});

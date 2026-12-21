@@ -52,7 +52,7 @@
   <!-- Minimal metric chips -->
   <g transform="translate(298,236)" font-family="ui-monospace, Consolas, SFMono-Regular, monospace" font-size="13" font-weight="600">
     <rect x="0" y="0" width="96" height="30" rx="8" fill="#0f2529" stroke="#22d3ee" stroke-opacity="0.45"/>
-    <text x="48" y="19.5" text-anchor="middle" fill="#67e8f9">v3.0.3</text>
+    <text x="48" y="19.5" text-anchor="middle" fill="#67e8f9">v3.1.0</text>
 
     <rect x="108" y="0" width="122" height="30" rx="8" fill="#111827" stroke="#ffffff" stroke-opacity="0.14"/>
     <text x="169" y="19.5" text-anchor="middle" fill="#cbd5e1">.NET 10 x64</text>

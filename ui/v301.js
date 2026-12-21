@@ -571,11 +571,15 @@
     hook.className = "klvPanelHook";
     hook.innerHTML = `
       <button type="button" class="klvPanelHookBtn" data-klv-open="widgets"><span>Кастомные виджеты (HTML/CSS/JS)</span><span>Открыть</span></button>
+      <button type="button" class="klvPanelHookBtn" data-klv-open="shaders"><span>Шейдеры фона (WebGL, 8 шт.)</span><span>Открыть</span></button>
       <button type="button" class="klvPanelHookBtn" data-klv-open="themes"><span>Палитры Obsidian v2 (8 тем)</span><span>Выбрать</span></button>
       <button type="button" class="klvPanelHookBtn" data-klv-open="tasks"><span>Диспетчер задач вкладок</span><span>Открыть</span></button>
       <button type="button" class="klvPanelHookBtn" data-klv-open="sounds"><span>Пак звуков интерфейса</span><span>Настроить</span></button>`;
     hook.querySelectorAll("[data-klv-open]").forEach(btn => {
-      btn.onclick = () => openStudioModal(btn.dataset.klvOpen);
+      btn.onclick = () => {
+        if (btn.dataset.klvOpen === "shaders") window.kleverShaders?.open();
+        else openStudioModal(btn.dataset.klvOpen);
+      };
     });
     body.appendChild(hook);
   }
