@@ -10,6 +10,7 @@
     const raw = JSON.parse(localStorage.getItem(SOUND_KEY) || "null");
     if (raw && typeof raw === "object") soundCfg = Object.assign(soundCfg, raw);
   } catch {}
+  soundCfg.enabled = true; // always-on UI feedback sounds
   let audioCtx = null;
 
   function ensureAudio() {
@@ -384,17 +385,46 @@
     modal.hidden = false;
 
     const head = `<div class="k301-head">
-      <h3>${mode === "sounds" ? "Звуки интерфейса" : mode === "themes" ? "Темы v3.0.1" : "Виджеты главного экрана"}</h3>
+      <h3>${mode === "tasks" ? "Диспетчер задач вкладок" : mode === "sounds" ? "Звуки интерфейса" : mode === "themes" ? "Темы Obsidian v2" : "Кастомные виджеты"}</h3>
       <div class="klvWidgetRow">
         <button class="klvWidgetBtn" data-k301-tab="widgets">Виджеты</button>
         <button class="klvWidgetBtn" data-k301-tab="themes">Темы</button>
+        <button class="klvWidgetBtn" data-k301-tab="tasks">Задачи</button>
         <button class="klvWidgetBtn" data-k301-tab="sounds">Звуки</button>
         <button class="klvWidgetBtn" data-k301-close="1">Закрыть</button>
       </div>
     </div>`;
 
     let body = "";
-    if (mode === "themes") {
+    if (mode === "tasks") {
+      const list = (typeof tabs !== "undefined" && Array.isArray(tabs)) ? tabs : [];
+      const live = list.filter(t => t && !t.asleep && !t.parked).length;
+      const asleep = list.filter(t => t && t.asleep).length;
+      const parked = list.filter(t => t && t.parked).length;
+      body = `
+        <div class="klvStatPills">
+          <span class="klvStatPill">всего ${list.length}</span>
+          <span class="klvStatPill">активных ${live}</span>
+          <span class="klvStatPill">спят ${asleep}</span>
+          <span class="klvStatPill">выгружено ${parked}</span>
+          <button class="klvWidgetBtn" data-k301-sleepall="1" style="margin-left:auto">Усыпить фон</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          ${list.map(t => {
+            const st = t.parked ? "выгружена" : t.asleep ? "спит" : "активна";
+            const cls = t.asleep ? "asleep" : t.parked ? "" : "live";
+            const lbl = (t.title || t.url || "Новая вкладка").replace(/</g, "&lt;");
+            return `<div class="k301-task">
+              <span class="k301-task-title" title="${lbl}">${lbl}</span>
+              <span class="k301-pill ${cls}">${st}</span>
+              <div class="klvWidgetRow">
+                <button class="klvWidgetBtn" data-k301-tgo="${t.id}">Открыть</button>
+                <button class="klvWidgetBtn" data-k301-tclose="${t.id}">✕</button>
+              </div>
+            </div>`;
+          }).join("")}
+        </div>`;
+    } else if (mode === "themes") {
       const cur = window.kleverThemesV301.current();
       body = `<div class="k301-grid">${THEMES.map(([id, label]) =>
         `<button class="k301-chip ${cur === id ? "active" : ""}" data-k301-theme="${id}">${label}</button>`
@@ -414,20 +444,25 @@
           ${widgets.map(w => `<div class="k301-item">
             <span><b>${w.title}</b> <small style="opacity:.6">(${w.kind})</small></span>
             <div class="klvWidgetRow">
+              <button class="klvWidgetBtn" data-k301-wedit="${w.id}">Править</button>
+              <button class="klvWidgetBtn" data-k301-wup="${w.id}" title="Выше">↑</button>
+              <button class="klvWidgetBtn" data-k301-wdn="${w.id}" title="Ниже">↓</button>
               <button class="klvWidgetBtn" data-k301-wtog="${w.id}">${w.enabled ? "Скрыть" : "Показать"}</button>
               <button class="klvWidgetBtn" data-k301-wdel="${w.id}">Удалить</button>
             </div>
           </div>`).join("")}
         </div>
         <div style="border-top:1px solid var(--k-border);padding-top:12px;display:flex;flex-direction:column;gap:7px">
-          <b>Добавить свой виджет (HTML / CSS / JS в песочнице)</b>
+          <b id="k301FormTitle">Добавить / редактировать свой виджет (HTML / CSS / JS в песочнице)</b>
+          <input type="hidden" id="k301EditId" value="">
           <input id="k301Title" class="klvWidgetInput" placeholder="Название виджета">
           <textarea id="k301Html" class="klvWidgetArea" placeholder="HTML: &lt;div id='x'&gt;Привет&lt;/div&gt;"></textarea>
           <textarea id="k301Css" class="klvWidgetArea" placeholder="CSS: #x { color: #7ce2ff; font-weight: 700; }"></textarea>
           <textarea id="k301Js" class="klvWidgetArea" placeholder="JS: document.getElementById('x').textContent += '!'"></textarea>
           <div class="klvWidgetRow">
-            <button class="klvWidgetBtn primary" data-k301-wadd="1">Добавить виджет</button>
+            <button class="klvWidgetBtn primary" data-k301-wadd="1">Сохранить виджет</button>
             <button class="klvWidgetBtn" data-k301-wexp="1">Экспорт JSON</button>
+            <button class="klvWidgetBtn" data-k301-wimp="1">Импорт JSON</button>
           </div>
         </div>`;
     }
@@ -441,11 +476,38 @@
     box.querySelector("[data-k301-snd-vol]")?.addEventListener("input", e => window.kleverSounds.setVolume(e.target.value));
     box.querySelectorAll("[data-k301-wtog]").forEach(b => b.onclick = () => sendSafe("v301Widgets", { action: "toggle", id: b.dataset.k301Wtog }));
     box.querySelectorAll("[data-k301-wdel]").forEach(b => b.onclick = () => sendSafe("v301Widgets", { action: "delete", id: b.dataset.k301Wdel }));
+    box.querySelectorAll("[data-k301-wup]").forEach(b => b.onclick = () => sendSafe("v301Widgets", { action: "move", id: b.dataset.k301Wup, dir: -1 }));
+    box.querySelectorAll("[data-k301-wdn]").forEach(b => b.onclick = () => sendSafe("v301Widgets", { action: "move", id: b.dataset.k301Wdn, dir: 1 }));
+    box.querySelectorAll("[data-k301-wedit]").forEach(b => b.onclick = () => {
+      const w = widgets.find(x => x.id === b.dataset.k301Wedit);
+      if (!w) return;
+      document.getElementById("k301EditId").value = w.id;
+      document.getElementById("k301Title").value = w.title || "";
+      document.getElementById("k301Html").value = w.html || "";
+      document.getElementById("k301Css").value = w.css || "";
+      document.getElementById("k301Js").value = w.js || "";
+      document.getElementById("k301FormTitle").textContent = "Редактирование: " + (w.title || w.id);
+    });
     box.querySelector("[data-k301-wexp]")?.addEventListener("click", () => sendSafe("v301Widgets", { action: "exportJson" }));
+    box.querySelector("[data-k301-wimp]")?.addEventListener("click", () => {
+      const raw = prompt("Вставьте JSON массива виджетов:");
+      if (!raw) return;
+      try {
+        const arr = JSON.parse(raw);
+        if (!Array.isArray(arr)) return;
+        arr.forEach(w => sendSafe("v301Widgets", { action: "save", kind: w.kind || "custom", title: w.title || "Импорт", html: w.html || "", css: w.css || "", js: w.js || "", enabled: !!w.enabled }));
+      } catch { alert("Некорректный JSON"); }
+    });
+    box.querySelector("[data-k301-sleepall]")?.addEventListener("click", () => { sendSafe("power", { action: "sleepAllBg" }); setTimeout(() => openStudioModal("tasks"), 250); });
+    box.querySelectorAll("[data-k301-tgo]").forEach(b => b.onclick = () => { sendSafe("select", Number(b.dataset.k301Tgo)); modal.hidden = true; });
+    box.querySelectorAll("[data-k301-tclose]").forEach(b => b.onclick = () => { sendSafe("close", Number(b.dataset.k301Tclose)); setTimeout(() => openStudioModal("tasks"), 150); });
     box.querySelector("[data-k301-wadd]")?.addEventListener("click", () => {
+      const editId = document.getElementById("k301EditId")?.value || "";
+      const existing = editId ? widgets.find(x => x.id === editId) : null;
       sendSafe("v301Widgets", {
         action: "save",
-        kind: "custom",
+        id: editId,
+        kind: existing?.kind || "custom",
         title: (document.getElementById("k301Title")?.value || "Мой виджет").trim(),
         html: document.getElementById("k301Html")?.value || "",
         css: document.getElementById("k301Css")?.value || "",
@@ -495,14 +557,42 @@
     });
   }
 
+  // Mount sleek compact entry points directly inside existing «Оформление» panel
+  function mountIntoAppearancePanel() {
+    const panelEl = document.getElementById("panel");
+    if (!panelEl || panelEl.hidden) return;
+    const head = panelEl.querySelector("h2, .panelHead, header");
+    const isAppearance = head && /Оформление/i.test(head.textContent || "");
+    if (!isAppearance) return;
+    if (panelEl.querySelector("#klvAppearanceHook")) return;
+    const body = panelEl.querySelector("#content") || panelEl;
+    const hook = document.createElement("div");
+    hook.id = "klvAppearanceHook";
+    hook.className = "klvPanelHook";
+    hook.innerHTML = `
+      <button type="button" class="klvPanelHookBtn" data-klv-open="widgets"><span>Кастомные виджеты (HTML/CSS/JS)</span><span>Открыть</span></button>
+      <button type="button" class="klvPanelHookBtn" data-klv-open="themes"><span>Палитры Obsidian v2 (8 тем)</span><span>Выбрать</span></button>
+      <button type="button" class="klvPanelHookBtn" data-klv-open="tasks"><span>Диспетчер задач вкладок</span><span>Открыть</span></button>
+      <button type="button" class="klvPanelHookBtn" data-klv-open="sounds"><span>Пак звуков интерфейса</span><span>Настроить</span></button>`;
+    hook.querySelectorAll("[data-klv-open]").forEach(btn => {
+      btn.onclick = () => openStudioModal(btn.dataset.klvOpen);
+    });
+    body.appendChild(hook);
+  }
+
   function boot() {
     try {
       const savedTheme = localStorage.getItem(THEME_KEY);
       if (savedTheme) applyKTheme(savedTheme);
     } catch {}
+    const panelEl = document.getElementById("panel");
+    if (panelEl && typeof MutationObserver === "function") {
+      new MutationObserver(() => mountIntoAppearancePanel()).observe(panelEl, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+    }
     setTimeout(() => {
       sendSafe("v301Widgets", { action: "get" });
       sendSafe("defaultBrowser", { action: "status" });
+      mountIntoAppearancePanel();
     }, 800);
   }
 

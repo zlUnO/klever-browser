@@ -749,7 +749,7 @@ function syncMediaMiniPlayer() {
   }
 
   mini.dataset.tabId = String(mediaTab.id);
-  if (document.body.classList.contains("klv-site-active") && typeof send === "function") {
+  if (typeof send === "function") {
     mini.hidden = true;
     const eqPreset = (typeof tabEqMap === "object" && tabEqMap && tabEqMap[mediaTab.id]) || "flat";
     send("mediaPopup", {
