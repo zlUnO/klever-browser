@@ -1,0 +1,448 @@
+// Klever v3.0.1 — Sound Synth (14 events, 3 packs), Custom JS/CSS/HTML Widgets,
+// 8 Curated Themes, Default Browser First-Run Banner, Power Studio Modal.
+(function () {
+  "use strict";
+
+  // ── 1. Dynamic / Gaming UI Sound Engine (Web Audio API, 0 assets) ──────────
+  const SOUND_KEY = "klever.sounds.v301";
+  let soundCfg = { enabled: true, pack: "soft", volume: 0.25 };
+  try {
+    const raw = JSON.parse(localStorage.getItem(SOUND_KEY) || "null");
+    if (raw && typeof raw === "object") soundCfg = Object.assign(soundCfg, raw);
+  } catch {}
+  let audioCtx = null;
+
+  function ensureAudio() {
+    if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+
+  function tone(freq, dur, type, gainMul, endFreq) {
+    if (!soundCfg.enabled || soundCfg.volume <= 0) return;
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type || "sine";
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + dur);
+      const peak = Math.max(0.001, Math.min(0.4, soundCfg.volume * (gainMul || 0.25)));
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(peak, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    } catch {}
+  }
+
+  const PACKS = {
+    soft: {
+      click: () => tone(520, 0.055, "sine", 0.16, 420),
+      hover: () => tone(780, 0.025, "sine", 0.05),
+      tabOpen: () => tone(440, 0.09, "sine", 0.2, 660),
+      tabClose: () => tone(420, 0.08, "sine", 0.18, 240),
+      tabSwitch: () => tone(580, 0.045, "sine", 0.12, 640),
+      toggleOn: () => tone(500, 0.08, "triangle", 0.18, 760),
+      toggleOff: () => tone(560, 0.08, "triangle", 0.16, 360),
+      bookmark: () => { tone(660, 0.07, "sine", 0.18); setTimeout(() => tone(880, 0.11, "sine", 0.18), 55); },
+      download: () => { tone(523, 0.08, "sine", 0.2); setTimeout(() => tone(659, 0.08, "sine", 0.2), 70); setTimeout(() => tone(784, 0.14, "sine", 0.2), 140); },
+      notify: () => tone(740, 0.09, "sine", 0.16, 860),
+      error: () => { tone(240, 0.11, "triangle", 0.22, 180); setTimeout(() => tone(190, 0.13, "triangle", 0.22, 150), 90); },
+      focusStart: () => { tone(440, 0.12, "sine", 0.2); setTimeout(() => tone(554, 0.16, "sine", 0.2), 100); },
+      focusBreak: () => { tone(659, 0.12, "sine", 0.2); setTimeout(() => tone(523, 0.18, "sine", 0.2), 110); },
+      success: () => { tone(587, 0.07, "sine", 0.2); setTimeout(() => tone(880, 0.12, "sine", 0.2), 65); }
+    },
+    mechanical: {
+      click: () => tone(165, 0.032, "square", 0.14, 90),
+      hover: () => tone(310, 0.016, "triangle", 0.05),
+      tabOpen: () => { tone(190, 0.035, "square", 0.14, 120); setTimeout(() => tone(320, 0.04, "triangle", 0.14), 30); },
+      tabClose: () => tone(140, 0.045, "square", 0.16, 65),
+      tabSwitch: () => tone(210, 0.025, "square", 0.1, 130),
+      toggleOn: () => tone(280, 0.04, "square", 0.14, 420),
+      toggleOff: () => tone(300, 0.04, "square", 0.14, 160),
+      bookmark: () => { tone(260, 0.04, "square", 0.14); setTimeout(() => tone(420, 0.05, "square", 0.14), 45); },
+      download: () => { tone(220, 0.05, "square", 0.14); setTimeout(() => tone(330, 0.05, "square", 0.14), 55); setTimeout(() => tone(440, 0.07, "square", 0.14), 110); },
+      notify: () => tone(360, 0.05, "square", 0.12, 240),
+      error: () => tone(110, 0.14, "sawtooth", 0.18, 70),
+      focusStart: () => { tone(240, 0.06, "square", 0.15); setTimeout(() => tone(360, 0.08, "square", 0.15), 70); },
+      focusBreak: () => { tone(360, 0.06, "square", 0.15); setTimeout(() => tone(240, 0.08, "square", 0.15), 70); },
+      success: () => { tone(300, 0.045, "square", 0.15); setTimeout(() => tone(450, 0.065, "square", 0.15), 55); }
+    },
+    cyber: {
+      click: () => tone(920, 0.045, "sawtooth", 0.1, 520),
+      hover: () => tone(1400, 0.02, "sine", 0.04, 1100),
+      tabOpen: () => tone(380, 0.09, "sawtooth", 0.12, 1180),
+      tabClose: () => tone(980, 0.085, "sawtooth", 0.12, 190),
+      tabSwitch: () => tone(640, 0.04, "triangle", 0.14, 960),
+      toggleOn: () => tone(440, 0.07, "sawtooth", 0.11, 1320),
+      toggleOff: () => tone(980, 0.07, "sawtooth", 0.11, 280),
+      bookmark: () => { tone(880, 0.06, "sawtooth", 0.1); setTimeout(() => tone(1320, 0.1, "sine", 0.15), 50); },
+      download: () => { tone(520, 0.06, "sawtooth", 0.1); setTimeout(() => tone(780, 0.06, "sawtooth", 0.1), 55); setTimeout(() => tone(1170, 0.12, "sine", 0.16), 110); },
+      notify: () => tone(1040, 0.06, "triangle", 0.14, 1480),
+      error: () => tone(210, 0.18, "sawtooth", 0.18, 75),
+      focusStart: () => tone(320, 0.16, "sawtooth", 0.12, 960),
+      focusBreak: () => tone(960, 0.16, "sawtooth", 0.12, 320),
+      success: () => { tone(660, 0.06, "triangle", 0.15); setTimeout(() => tone(1320, 0.1, "sine", 0.16), 55); }
+    }
+  };
+
+  function playSound(name) {
+    const pack = PACKS[soundCfg.pack] || PACKS.soft;
+    const fn = pack[name];
+    if (fn) fn();
+  }
+
+  function saveSoundCfg() {
+    try { localStorage.setItem(SOUND_KEY, JSON.stringify(soundCfg)); } catch {}
+  }
+
+  window.kleverSounds = {
+    play: playSound,
+    getConfig: () => ({ ...soundCfg }),
+    setPack(p) { if (PACKS[p]) { soundCfg.pack = p; saveSoundCfg(); playSound("success"); } },
+    setVolume(v) { soundCfg.volume = Math.max(0, Math.min(1, Number(v) || 0)); saveSoundCfg(); },
+    toggle() { soundCfg.enabled = !soundCfg.enabled; saveSoundCfg(); if (soundCfg.enabled) playSound("toggleOn"); return soundCfg.enabled; },
+    packs: Object.keys(PACKS),
+    events: Object.keys(PACKS.soft)
+  };
+
+  document.addEventListener("pointerdown", e => {
+    if (e.target.closest?.(".tab")) playSound("tabSwitch");
+    else if (e.target.closest?.("button, [role='switch'], .tile")) playSound("click");
+  }, { passive: true });
+
+  // ── 2. 8 Brand-New Curated Themes ──────────────────────────────────────────
+  const THEME_KEY = "klever.theme.v301";
+  const THEMES = [
+    ["obsidian-noir", "Obsidian Noir"],
+    ["nordic-mist", "Nordic Mist"],
+    ["cyber-emerald", "Cyber Emerald"],
+    ["espresso-warm", "Espresso Warm"],
+    ["slate-pro", "Slate Pro"],
+    ["sakura-velvet", "Sakura Velvet"],
+    ["ocean-abyss", "Ocean Abyss"],
+    ["solar-paper", "Solar Paper"],
+    ["", "По умолчанию"]
+  ];
+
+  function applyKTheme(id) {
+    if (!document.body) return;
+    if (id) document.body.setAttribute("data-ktheme", id);
+    else document.body.removeAttribute("data-ktheme");
+    try { localStorage.setItem(THEME_KEY, id || ""); } catch {}
+  }
+
+  window.kleverThemesV301 = { list: THEMES, apply: applyKTheme, current: () => localStorage.getItem(THEME_KEY) || "" };
+
+  // ── 3. Custom New-Tab Widgets Engine (Built-in + Sandboxed HTML/CSS/JS) ────
+  let widgets = [];
+  let clockTimer = 0;
+
+  function ensureWidgetsDock() {
+    let dock = document.getElementById("klvWidgetsDock");
+    if (!dock) {
+      dock = document.createElement("div");
+      dock.id = "klvWidgetsDock";
+      const center = document.getElementById("center") || document.body;
+      center.appendChild(dock);
+    }
+    return dock;
+  }
+
+  function renderWidgets() {
+    const dock = ensureWidgetsDock();
+    dock.innerHTML = "";
+    const active = (widgets || []).filter(w => w.enabled);
+    for (const w of active) {
+      const card = document.createElement("div");
+      card.className = "klvWidgetCard" + (w.span === 2 ? " wide" : "");
+      const head = document.createElement("div");
+      head.className = "klvWidgetHead";
+      const ttl = document.createElement("span");
+      ttl.textContent = w.title || "Виджет";
+      head.appendChild(ttl);
+      card.appendChild(head);
+
+      if (w.kind === "clock") {
+        const clk = document.createElement("div");
+        clk.className = "klvWidgetClock";
+        clk.dataset.klvClock = "1";
+        const dt = document.createElement("div");
+        dt.className = "klvWidgetSub";
+        dt.dataset.klvDate = "1";
+        const upd = () => {
+          const now = new Date();
+          clk.textContent = now.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+          dt.textContent = now.toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" });
+        };
+        upd();
+        card.append(clk, dt);
+      } else if (w.kind === "stats") {
+        const cnt = (typeof tabs !== "undefined" && Array.isArray(tabs)) ? tabs.length : 1;
+        const sub = document.createElement("div");
+        sub.className = "klvWidgetClock";
+        sub.textContent = cnt;
+        const lbl = document.createElement("div");
+        lbl.className = "klvWidgetSub";
+        lbl.textContent = "открытых вкладок · нажмите для RAM";
+        card.style.cursor = "pointer";
+        card.onclick = () => sendSafe("power", { action: "memoryStats" });
+        card.append(sub, lbl);
+      } else if (w.kind === "notes") {
+        const ta = document.createElement("textarea");
+        ta.className = "klvWidgetArea";
+        ta.placeholder = "Заметка…";
+        const nk = "klever.wnote." + w.id;
+        try { ta.value = localStorage.getItem(nk) || ""; } catch {}
+        ta.addEventListener("input", () => { try { localStorage.setItem(nk, ta.value); } catch {} });
+        card.appendChild(ta);
+      } else if (w.kind === "pomodoro") {
+        let left = 25 * 60, iv = 0;
+        const t = document.createElement("div");
+        t.className = "klvWidgetClock";
+        const fmt = () => `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
+        t.textContent = fmt();
+        const row = document.createElement("div");
+        row.className = "klvWidgetRow";
+        const start = document.createElement("button");
+        start.className = "klvWidgetBtn";
+        start.textContent = "Старт";
+        start.onclick = () => {
+          if (iv) { clearInterval(iv); iv = 0; start.textContent = "Старт"; return; }
+          playSound("focusStart");
+          start.textContent = "Пауза";
+          iv = setInterval(() => {
+            if (left <= 0) { clearInterval(iv); iv = 0; playSound("focusBreak"); start.textContent = "Старт"; return; }
+            left--; t.textContent = fmt();
+          }, 1000);
+        };
+        const reset = document.createElement("button");
+        reset.className = "klvWidgetBtn";
+        reset.textContent = "Сброс";
+        reset.onclick = () => { clearInterval(iv); iv = 0; left = 25 * 60; t.textContent = fmt(); start.textContent = "Старт"; };
+        row.append(start, reset);
+        card.append(t, row);
+      } else if (w.kind === "calc") {
+        const inp = document.createElement("input");
+        inp.className = "klvWidgetInput";
+        inp.placeholder = "2 + 2 * 5";
+        const out = document.createElement("div");
+        out.className = "klvWidgetSub";
+        out.textContent = "= 0";
+        inp.addEventListener("input", () => {
+          const clean = inp.value.replace(/[^0-9+\-*/().\s]/g, "");
+          if (!clean.trim()) { out.textContent = "= 0"; return; }
+          try {
+            const val = Function(`"use strict";return (${clean})`)();
+            out.textContent = Number.isFinite(val) ? "= " + Math.round(val * 1e6) / 1e6 : "…";
+          } catch { out.textContent = "…"; }
+        });
+        card.append(inp, out);
+      } else if (w.kind === "checklist") {
+        const ck = "klever.wcheck." + w.id;
+        let items = [];
+        try { items = JSON.parse(localStorage.getItem(ck) || "[]"); } catch {}
+        const list = document.createElement("div");
+        list.style.cssText = "display:flex;flex-direction:column;gap:4px;font-size:12.5px";
+        const draw = () => {
+          list.innerHTML = "";
+          items.forEach((it, idx) => {
+            const row = document.createElement("label");
+            row.style.cssText = "display:flex;align-items:center;gap:6px;cursor:pointer";
+            const cb = document.createElement("input");
+            cb.type = "checkbox"; cb.checked = !!it.done;
+            cb.onchange = () => { items[idx].done = cb.checked; localStorage.setItem(ck, JSON.stringify(items)); playSound("toggleOn"); draw(); };
+            const sp = document.createElement("span");
+            sp.textContent = it.text;
+            if (it.done) sp.style.textDecoration = "line-through";
+            row.append(cb, sp);
+            list.appendChild(row);
+          });
+        };
+        const add = document.createElement("input");
+        add.className = "klvWidgetInput";
+        add.placeholder = "Добавить задачу + Enter";
+        add.addEventListener("keydown", e => {
+          if (e.key === "Enter" && add.value.trim()) {
+            items.push({ text: add.value.trim(), done: false });
+            add.value = "";
+            localStorage.setItem(ck, JSON.stringify(items));
+            draw();
+          }
+        });
+        draw();
+        card.append(list, add);
+      } else {
+        // Sandboxed custom HTML/CSS/JS widget
+        const frame = document.createElement("iframe");
+        frame.className = "klvWidgetFrame";
+        frame.setAttribute("sandbox", "allow-scripts");
+        frame.srcdoc = `<!doctype html><meta charset="utf-8"><style>body{margin:0;color:#eef3fb;font:13px/1.4 system-ui,sans-serif;background:transparent}${w.css || ""}</style>${w.html || ""}<script>${w.js || ""}<\/script>`;
+        card.appendChild(frame);
+      }
+      dock.appendChild(card);
+    }
+
+    clearInterval(clockTimer);
+    if (document.querySelector("[data-klv-clock]")) {
+      clockTimer = setInterval(() => {
+        if (document.hidden) return;
+        const now = new Date();
+        document.querySelectorAll("[data-klv-clock]").forEach(el => {
+          el.textContent = now.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+        });
+      }, 15000);
+    }
+  }
+
+  function sendSafe(cmd, arg) {
+    if (typeof send === "function") send(cmd, arg);
+  }
+
+  // ── 4. Studio Modal (Themes + Sound Packs + Custom Widgets) ────────────────
+  function openStudioModal(tabName) {
+    let modal = document.getElementById("klvV301Modal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "klvV301Modal";
+      modal.innerHTML = `<div id="klvV301Box"></div>`;
+      modal.addEventListener("click", e => { if (e.target === modal) modal.hidden = true; });
+      document.body.appendChild(modal);
+    }
+    const box = modal.firstElementChild;
+    const mode = tabName || "widgets";
+    modal.hidden = false;
+
+    const head = `<div class="k301-head">
+      <h3>${mode === "sounds" ? "Звуки интерфейса" : mode === "themes" ? "Темы v3.0.1" : "Виджеты главного экрана"}</h3>
+      <div class="klvWidgetRow">
+        <button class="klvWidgetBtn" data-k301-tab="widgets">Виджеты</button>
+        <button class="klvWidgetBtn" data-k301-tab="themes">Темы</button>
+        <button class="klvWidgetBtn" data-k301-tab="sounds">Звуки</button>
+        <button class="klvWidgetBtn" data-k301-close="1">✕</button>
+      </div>
+    </div>`;
+
+    let body = "";
+    if (mode === "themes") {
+      const cur = window.kleverThemesV301.current();
+      body = `<div class="k301-grid">${THEMES.map(([id, label]) =>
+        `<button class="k301-chip ${cur === id ? "active" : ""}" data-k301-theme="${id}">${label}</button>`
+      ).join("")}</div>`;
+    } else if (mode === "sounds") {
+      body = `
+        <div class="klvWidgetRow">
+          <button class="klvWidgetBtn" data-k301-snd-toggle="1">${soundCfg.enabled ? "Звук: ВКЛ" : "Звук: ВЫКЛ"}</button>
+          <input type="range" min="0" max="1" step="0.05" value="${soundCfg.volume}" data-k301-snd-vol="1" style="flex:1">
+        </div>
+        <div class="k301-grid">${Object.keys(PACKS).map(p =>
+          `<button class="k301-chip ${soundCfg.pack === p ? "active" : ""}" data-k301-snd-pack="${p}">${p}</button>`
+        ).join("")}</div>`;
+    } else {
+      body = `
+        <div style="display:flex;flex-direction:column;gap:6px">
+          ${widgets.map(w => `<div class="k301-item">
+            <span><b>${w.title}</b> <small style="opacity:.6">(${w.kind})</small></span>
+            <div class="klvWidgetRow">
+              <button class="klvWidgetBtn" data-k301-wtog="${w.id}">${w.enabled ? "Скрыть" : "Показать"}</button>
+              <button class="klvWidgetBtn" data-k301-wdel="${w.id}">✕</button>
+            </div>
+          </div>`).join("")}
+        </div>
+        <div style="border-top:1px solid var(--k-border);padding-top:10px;display:flex;flex-direction:column;gap:6px">
+          <b>Добавить свой виджет (HTML / CSS / JS, в песочнице)</b>
+          <input id="k301Title" class="klvWidgetInput" placeholder="Название виджета">
+          <textarea id="k301Html" class="klvWidgetArea" placeholder="HTML: &lt;div id='x'&gt;Привет!&lt;/div&gt;"></textarea>
+          <textarea id="k301Css" class="klvWidgetArea" placeholder="CSS: #x { color: #7ce2ff; font-weight: 700; }"></textarea>
+          <textarea id="k301Js" class="klvWidgetArea" placeholder="JS: document.getElementById('x').textContent += ' 🚀'"></textarea>
+          <div class="klvWidgetRow">
+            <button class="klvWidgetBtn" data-k301-wadd="1">Добавить виджет</button>
+            <button class="klvWidgetBtn" data-k301-wexp="1">Экспорт JSON</button>
+          </div>
+        </div>`;
+    }
+    box.innerHTML = head + body;
+
+    box.querySelectorAll("[data-k301-tab]").forEach(b => b.onclick = () => openStudioModal(b.dataset.k301Tab));
+    box.querySelector("[data-k301-close]")?.addEventListener("click", () => { modal.hidden = true; });
+    box.querySelectorAll("[data-k301-theme]").forEach(b => b.onclick = () => { applyKTheme(b.dataset.k301Theme); playSound("success"); openStudioModal("themes"); });
+    box.querySelectorAll("[data-k301-snd-pack]").forEach(b => b.onclick = () => { window.kleverSounds.setPack(b.dataset.k301SndPack); openStudioModal("sounds"); });
+    box.querySelector("[data-k301-snd-toggle]")?.addEventListener("click", () => { window.kleverSounds.toggle(); openStudioModal("sounds"); });
+    box.querySelector("[data-k301-snd-vol]")?.addEventListener("input", e => window.kleverSounds.setVolume(e.target.value));
+    box.querySelectorAll("[data-k301-wtog]").forEach(b => b.onclick = () => sendSafe("v301Widgets", { action: "toggle", id: b.dataset.k301Wtog }));
+    box.querySelectorAll("[data-k301-wdel]").forEach(b => b.onclick = () => sendSafe("v301Widgets", { action: "delete", id: b.dataset.k301Wdel }));
+    box.querySelector("[data-k301-wexp]")?.addEventListener("click", () => sendSafe("v301Widgets", { action: "exportJson" }));
+    box.querySelector("[data-k301-wadd]")?.addEventListener("click", () => {
+      sendSafe("v301Widgets", {
+        action: "save",
+        kind: "custom",
+        title: (document.getElementById("k301Title")?.value || "Мой виджет").trim(),
+        html: document.getElementById("k301Html")?.value || "",
+        css: document.getElementById("k301Css")?.value || "",
+        js: document.getElementById("k301Js")?.value || "",
+        enabled: true
+      });
+    });
+  }
+
+  window.kleverV301 = { openStudio: openStudioModal, renderWidgets };
+
+  // ── 5. Default Browser First-Run Banner ────────────────────────────────────
+  function updateDefaultBanner(state) {
+    if (!state) return;
+    let bar = document.getElementById("klvDefaultBanner");
+    if (state.isDefault || state.prompted) {
+      if (bar) bar.hidden = true;
+      return;
+    }
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "klvDefaultBanner";
+      bar.innerHTML = `<span>Сделать <b>Клевер</b> браузером по умолчанию в Windows?</span>
+        <div class="kdb-actions">
+          <button class="primary" data-kdb="set">Сделать основным</button>
+          <button data-kdb="dismiss">Позже</button>
+        </div>`;
+      bar.querySelector("[data-kdb='set']").onclick = () => { sendSafe("defaultBrowser", { action: "setDefault" }); bar.hidden = true; };
+      bar.querySelector("[data-kdb='dismiss']").onclick = () => { sendSafe("defaultBrowser", { action: "dismiss" }); bar.hidden = true; };
+      document.body.appendChild(bar);
+    }
+    bar.hidden = false;
+  }
+
+  // ── 6. Wire IPC listener & initial boot ────────────────────────────────────
+  if (window.chrome?.webview?.addEventListener) {
+    window.chrome.webview.addEventListener("message", e => {
+      const d = e.data;
+      if (!d) return;
+      if (Array.isArray(d.v301Widgets)) {
+        widgets = d.v301Widgets;
+        renderWidgets();
+        const modal = document.getElementById("klvV301Modal");
+        if (modal && !modal.hidden) openStudioModal("widgets");
+      }
+      if (d.defaultBrowser) updateDefaultBanner(d.defaultBrowser);
+    });
+  }
+
+  function boot() {
+    try {
+      const savedTheme = localStorage.getItem(THEME_KEY);
+      if (savedTheme) applyKTheme(savedTheme);
+    } catch {}
+    setTimeout(() => {
+      sendSafe("v301Widgets", { action: "get" });
+      sendSafe("defaultBrowser", { action: "status" });
+    }, 800);
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();

@@ -1,0 +1,39 @@
+name: Update Adblock & Tracker Filters
+
+on:
+  schedule:
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-filters:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Download fresh filter lists & rebuild rules.gz
+        run: |
+          curl -fsSL "https://easylist.to/easylist/easylist.txt" -o filters/easylist.txt
+          curl -fsSL "https://easylist-downloads.adblockplus.org/ruadlist+easylist.txt" -o filters/ruadlist.txt
+          node filters/build.cjs
+
+      - name: Commit updated filters if changed
+        run: |
+          git config user.name "klever-bot"
+          git config user.email "bot@users.noreply.github.com"
+          if ! git diff --quiet filters/; then
+            git add filters/easylist.txt filters/ruadlist.txt filters/rules.gz filters/summary.json
+            git commit -m "chore(filters): auto-update EasyList + RuAdList"
+            git push
+          else
+            echo "Filters already up to date."
+          fi

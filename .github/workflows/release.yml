@@ -198,26 +198,50 @@ jobs:
             Write-Warning "Delta generation skipped: $_"
           }
 
+      - name: Fetch optional VPN cores (separate ZIP assets)
+        if: steps.meta.outputs.ui_only != 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          try {
+            $xr = Invoke-RestMethod "https://api.github.com/repos/XTLS/Xray-core/releases/latest" -Headers @{"User-Agent"="klever-ci"}
+            $xa = $xr.assets | Where-Object { $_.name -eq "Xray-windows-64.zip" } | Select-Object -First 1
+            if ($xa) {
+              Invoke-WebRequest -Uri $xa.browser_download_url -OutFile "./out/xray-win-x64.zip"
+              Write-Host "Downloaded optional xray-win-x64.zip"
+            }
+          } catch { Write-Warning "Optional Xray fetch skipped: $_" }
+          try {
+            $sb = Invoke-RestMethod "https://api.github.com/repos/SagerNet/sing-box/releases/latest" -Headers @{"User-Agent"="klever-ci"}
+            $sa = $sb.assets | Where-Object { $_.name -match "windows-amd64\.zip$" } | Select-Object -First 1
+            if ($sa) {
+              Invoke-WebRequest -Uri $sa.browser_download_url -OutFile "./out/sing-box-win-x64.zip"
+              Write-Host "Downloaded optional sing-box-win-x64.zip"
+            }
+          } catch { Write-Warning "Optional sing-box fetch skipped: $_" }
+
       - name: Smoke test built EXE (--startup-check)
         shell: pwsh
         run: |
           $checkId = [guid]::NewGuid().ToString()
-          $prof = Join-Path $env:TEMP ("klever-ci-" + $checkId)
-          $proc = Start-Process -FilePath ./out/Klever-win-x64.exe -ArgumentList @("--profile", $prof, "--startup-check", $checkId) -PassThru
-          if (-not $proc.WaitForExit(60000)) {
-            $proc.Kill()
-            throw "Startup check timed out after 60s"
-          }
-          if ($proc.ExitCode -ne 0) {
-            throw "Startup check failed with ExitCode=$($proc.ExitCode)"
-          }
-          $logPath = Join-Path $prof "startup.log"
-          if (Test-Path $logPath) {
-            $logText = Get-Content $logPath -Raw
-            Write-Host $logText
-            if ($logText -notmatch "PASS") {
-              throw "startup.log did not report PASS"
+          $prof = Join-Path $env:TEMP ("Klever-launch-check-" + $checkId)
+          $proc = Start-Process -FilePath ./out/Klever-win-x64.exe -ArgumentList @("--startup-check", $checkId) -PassThru
+          try {
+            if (-not $proc.WaitForExit(60000)) {
+              $proc.Kill()
+              throw "Startup check timed out after 60s"
             }
+            $logPath = Join-Path $prof "startup.log"
+            $logText = ""
+            if (Test-Path $logPath) {
+              $logText = Get-Content $logPath -Raw
+              Write-Host $logText
+            }
+            if ($proc.ExitCode -ne 0 -or $logText -notmatch "\bPASS\b") {
+              throw "Startup check failed (ExitCode=$($proc.ExitCode))"
+            }
+          } finally {
+            Remove-Item $prof -Recurse -Force -ErrorAction SilentlyContinue
           }
           Write-Host "Startup smoke check passed."
 
@@ -226,7 +250,7 @@ jobs:
         shell: pwsh
         run: |
           $lines = @()
-          foreach ($item in Get-ChildItem ./out -File | Where-Object { $_.Name -like "Klever-*.exe" -or $_.Name -like "klever-delta-*.bin" -or $_.Name -like "klever-ui-*.zip" }) {
+          foreach ($item in Get-ChildItem ./out -File | Where-Object { $_.Name -like "Klever-*.exe" -or $_.Name -like "klever-delta-*.bin" -or $_.Name -like "klever-ui-*.zip" -or $_.Name -like "*-win-x64.zip" }) {
             $hash = (Get-FileHash $item.FullName -Algorithm SHA256).Hash.ToLower()
             $lines += "$hash  $($item.Name)"
             Write-Host "SHA256 ($($item.Name)): $hash"
@@ -245,4 +269,6 @@ jobs:
             ./out/KleverSetup-x64.exe
             ./out/klever-delta-*.bin
             ./out/klever-ui-*.zip
+            ./out/xray-win-x64.zip
+            ./out/sing-box-win-x64.zip
             ./out/SHA256SUMS.txt

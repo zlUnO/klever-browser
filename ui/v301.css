@@ -1,0 +1,227 @@
+/* Klever v3.0.1 — Obsidian v2 Design Layer (anti-ui-slop aligned)
+ * Clear visual hierarchy, unified spacing/radius/border rhythm, 8 curated themes,
+ * sandboxed Custom Widgets grid, sleek first-run Default Browser banner.
+ */
+
+:root {
+  --k-bg: #0c0f16;
+  --k-surface: #131823;
+  --k-surface-2: #19202e;
+  --k-hover: rgba(255, 255, 255, 0.065);
+  --k-active: rgba(255, 255, 255, 0.11);
+  --k-border: rgba(255, 255, 255, 0.085);
+  --k-border-hi: rgba(255, 255, 255, 0.18);
+  --k-text: #eef3fb;
+  --k-muted: #8f9db5;
+  --k-accent: #7ce2ff;
+  --k-radius-s: 8px;
+  --k-radius-m: 12px;
+  --k-radius-l: 16px;
+}
+
+/* 8 Brand-New Curated Themes */
+body[data-ktheme="obsidian-noir"] { --bg: #07080b; --bar: #0c0e14; --panel: #0e1118; --accent: #94a3b8; --k-accent: #cbd5e1; --k-bg: #07080b; --k-surface: #10131a; }
+body[data-ktheme="nordic-mist"]   { --bg: #141a22; --bar: #19212c; --panel: #1b2430; --accent: #88c0d0; --k-accent: #88c0d0; --k-bg: #141a22; --k-surface: #1e2734; }
+body[data-ktheme="cyber-emerald"] { --bg: #081210; --bar: #0d1c18; --panel: #0e1f1b; --accent: #34d399; --k-accent: #34d399; --k-bg: #081210; --k-surface: #11241f; }
+body[data-ktheme="espresso-warm"] { --bg: #15100d; --bar: #1d1612; --panel: #201814; --accent: #f0b27a; --k-accent: #f0b27a; --k-bg: #15100d; --k-surface: #251c16; }
+body[data-ktheme="slate-pro"]     { --bg: #0f131a; --bar: #151a24; --panel: #171d28; --accent: #60a5fa; --k-accent: #60a5fa; --k-bg: #0f131a; --k-surface: #1b2230; }
+body[data-ktheme="sakura-velvet"] { --bg: #160e15; --bar: #1f141e; --panel: #221620; --accent: #f472b6; --k-accent: #f472b6; --k-bg: #160e15; --k-surface: #271a25; }
+body[data-ktheme="ocean-abyss"]   { --bg: #06131c; --bar: #0a1c28; --panel: #0c202e; --accent: #22d3ee; --k-accent: #22d3ee; --k-bg: #06131c; --k-surface: #102636; }
+body[data-ktheme="solar-paper"]   { --bg: #1b1812; --bar: #242018; --panel: #28231b; --accent: #fbbf24; --k-accent: #fbbf24; --k-bg: #1b1812; --k-surface: #2f291f; }
+
+/* Consistent focus rings & crisp typography */
+#address:focus-visible,
+#search:focus-visible,
+button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--k-accent) 70%, transparent);
+  outline-offset: 1px;
+}
+
+/* First-run Default Browser Banner (non-blocking bottom pill) */
+#klvDefaultBanner {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 9850;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  max-width: min(560px, calc(100vw - 32px));
+  border-radius: 14px;
+  background: rgba(16, 21, 32, 0.96);
+  border: 1px solid var(--k-border-hi);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+  color: var(--k-text);
+  font-size: 13px;
+}
+#klvDefaultBanner[hidden] { display: none !important; }
+#klvDefaultBanner .kdb-actions { display: flex; gap: 6px; margin-left: auto; flex: none; }
+#klvDefaultBanner button {
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--k-border);
+  background: var(--k-hover);
+  color: var(--k-text);
+  font-weight: 600;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+#klvDefaultBanner button.primary {
+  background: var(--k-accent);
+  color: #091018;
+  border-color: transparent;
+}
+
+/* New-Tab Custom Widgets Grid */
+#klvWidgetsDock {
+  width: min(920px, calc(100% - 48px));
+  margin: 18px auto 28px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  position: relative;
+  z-index: 6;
+}
+body.klv-site-active #klvWidgetsDock,
+body.hasPage #klvWidgetsDock { display: none !important; }
+
+.klvWidgetCard {
+  background: rgba(15, 20, 30, 0.84);
+  border: 1px solid var(--k-border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  color: var(--k-text);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 112px;
+  transition: border-color 0.16s ease, transform 0.16s ease;
+}
+.klvWidgetCard:hover {
+  border-color: var(--k-border-hi);
+  transform: translateY(-1px);
+}
+.klvWidgetCard.wide { grid-column: span 2; }
+.klvWidgetHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--k-muted);
+}
+.klvWidgetClock {
+  font-size: 32px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+}
+.klvWidgetSub {
+  font-size: 12.5px;
+  color: var(--k-muted);
+}
+.klvWidgetInput,
+.klvWidgetArea {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--k-border);
+  border-radius: 9px;
+  color: var(--k-text);
+  padding: 7px 9px;
+  font: inherit;
+  font-size: 12.5px;
+  box-sizing: border-box;
+}
+.klvWidgetArea { min-height: 76px; resize: vertical; }
+.klvWidgetRow { display: flex; gap: 6px; align-items: center; }
+.klvWidgetBtn {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--k-border);
+  background: var(--k-hover);
+  color: var(--k-text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.klvWidgetBtn:hover { background: var(--k-active); }
+.klvWidgetFrame {
+  width: 100%;
+  height: 128px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+}
+
+/* Modal Studio for Widgets / Themes / Sounds */
+#klvV301Modal {
+  position: fixed;
+  inset: 0;
+  z-index: 9920;
+  display: grid;
+  place-items: center;
+  background: rgba(5, 8, 14, 0.62);
+}
+#klvV301Modal[hidden] { display: none !important; }
+#klvV301Box {
+  width: min(680px, calc(100vw - 32px));
+  max-height: min(82vh, 720px);
+  overflow: auto;
+  background: #101520;
+  border: 1px solid var(--k-border-hi);
+  border-radius: 18px;
+  padding: 18px 20px;
+  color: var(--k-text);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.k301-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+.k301-chip {
+  padding: 9px 10px;
+  border-radius: 11px;
+  border: 1px solid var(--k-border);
+  background: var(--k-surface);
+  color: var(--k-text);
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+}
+.k301-chip:hover,
+.k301-chip.active {
+  border-color: var(--k-accent);
+  background: rgba(124, 226, 255, 0.12);
+}
+.k301-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.k301-head h3 { margin: 0; font-size: 16px; }
+.k301-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--k-border);
+  background: var(--k-surface);
+  font-size: 12.5px;
+}
+
+@media (max-width: 720px) {
+  .klvWidgetCard.wide { grid-column: span 1; }
+  #klvWidgetsDock { width: calc(100% - 24px); }
+}

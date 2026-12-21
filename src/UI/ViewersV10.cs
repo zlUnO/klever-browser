@@ -11,8 +11,14 @@ sealed partial class Browser
 
     bool TryHandleKleverProtocol(string rawUrl)
     {
+        if (IsVpnDeepLinkScheme(rawUrl))
+        {
+            Ui("vpn");
+            _ = RefreshOrAddSubscription(rawUrl, null);
+            return true;
+        }
         if (!rawUrl.StartsWith("klever://", StringComparison.OrdinalIgnoreCase)) return false;
-        string target = rawUrl[9..].TrimEnd('/').ToLowerInvariant();
+        string target = rawUrl[9..].Split('?', 2)[0].TrimEnd('/').ToLowerInvariant();
         string? panelName = target switch
         {
             "" => "kleverLinks",
@@ -29,6 +35,8 @@ sealed partial class Browser
             "snippets" => "snippets",
             "source" => "sourceView",
             "info" => "siteInfo",
+            "default" => "settings",
+            "widgets" or "sounds" or "audit" => "settings",
             _ => null
         };
         if (panelName == null)

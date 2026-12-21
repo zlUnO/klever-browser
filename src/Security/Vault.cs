@@ -628,25 +628,60 @@ sealed partial class Browser
     static (string code, int remaining) GenerateTotp(string? secret)
     {
         if (string.IsNullOrWhiteSpace(secret)) return ("", 0);
-        byte[]? key = DecodeBase32(secret);
-        if (key == null || key.Length == 0) return ("", 0);
-        long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        long step = now / 30;
-        int remaining = 30 - (int)(now % 30);
-        Span<byte> counter = stackalloc byte[8];
-        for (int i = 7; i >= 0; i--)
+        string rawSecret = secret.Trim();
+        int digits = 6;
+        int period = 30;
+        string algo = "SHA1";
+
+        if (rawSecret.StartsWith("otpauth://", StringComparison.OrdinalIgnoreCase) &&
+            Uri.TryCreate(rawSecret, UriKind.Absolute, out var otpUri))
         {
-            counter[i] = (byte)(step & 0xFF);
-            step >>= 8;
+            string q = otpUri.Query.TrimStart('?');
+            foreach (string part in q.Split('&', StringSplitOptions.RemoveEmptyEntries))
+            {
+                int eq = part.IndexOf('=');
+                if (eq <= 0) continue;
+                string k = Uri.UnescapeDataString(part[..eq]).ToLowerInvariant();
+                string v = Uri.UnescapeDataString(part[(eq + 1)..]);
+                if (k == "secret") rawSecret = v;
+                else if (k == "digits" && int.TryParse(v, out int d) && d is 6 or 7 or 8) digits = d;
+                else if (k == "period" && int.TryParse(v, out int p) && p is >= 10 and <= 120) period = p;
+                else if (k == "algorithm") algo = v.ToUpperInvariant();
+            }
         }
-        byte[] hash = HMACSHA1.HashData(key, counter);
-        int offset = hash[^1] & 0x0F;
-        int bin = ((hash[offset] & 0x7F) << 24)
-            | ((hash[offset + 1] & 0xFF) << 16)
-            | ((hash[offset + 2] & 0xFF) << 8)
-            | (hash[offset + 3] & 0xFF);
-        int otp = bin % 1_000_000;
-        return (otp.ToString("D6"), remaining);
+
+        byte[]? key = DecodeBase32(rawSecret);
+        if (key == null || key.Length == 0) return ("", 0);
+        try
+        {
+            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            long step = now / period;
+            int remaining = period - (int)(now % period);
+            Span<byte> counter = stackalloc byte[8];
+            for (int i = 7; i >= 0; i--)
+            {
+                counter[i] = (byte)(step & 0xFF);
+                step >>= 8;
+            }
+            byte[] hash = algo switch
+            {
+                "SHA256" => HMACSHA256.HashData(key, counter),
+                "SHA512" => HMACSHA512.HashData(key, counter),
+                _ => HMACSHA1.HashData(key, counter)
+            };
+            int offset = hash[^1] & 0x0F;
+            int bin = ((hash[offset] & 0x7F) << 24)
+                | ((hash[offset + 1] & 0xFF) << 16)
+                | ((hash[offset + 2] & 0xFF) << 8)
+                | (hash[offset + 3] & 0xFF);
+            int mod = (int)Math.Pow(10, digits);
+            int otp = bin % mod;
+            return (otp.ToString("D" + digits), remaining);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(key);
+        }
     }
 
     static double EstimateEntropy(string? password)

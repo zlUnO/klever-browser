@@ -115,6 +115,7 @@ sealed partial class Browser : Form
         InitProfileSync();
         InitContainers();
         InitFocusMode();
+        InitCustomWidgets();
         HookDpiAdaptation();
         InitAdaptiveTheme();
 
@@ -253,6 +254,7 @@ sealed partial class Browser : Form
         StopModule(StopAgentServer);
         StopModule(CleanupEphemeralContainers);
         StopModule(DisposeNativePopups);
+        StopModule(ShutdownTabAutoReload);
     }
 
     // Сборка интерфейса из встроенных ресурсов.
@@ -353,14 +355,14 @@ sealed partial class Browser : Form
         [
             "ui", "style", "chrome", "sites", "design", "widgets",
             "extensions", "vpn", "features", "v10", "polish2026",
-            "vault", "tgweb", "v27", "v30", "v31", "sync", "marketplace", "containers", "focus", "v37", "onboarding", "visuals", "animations", "winter", "v230", "obsidian"
+            "vault", "tgweb", "v27", "v30", "v31", "sync", "marketplace", "containers", "focus", "v37", "onboarding", "visuals", "animations", "winter", "v230", "obsidian", "v301"
         ];
 
         string[] scripts =
         [
             "ui", "chrome", "sites", "design", "widgets",
             "extensions", "vpn", "features", "v10", "style",
-            "polish2026", "vault", "v27", "v30", "v31", "i18n", "sync", "marketplace", "containers", "focus", "visuals", "animations", "winter", "v230", "icons"
+            "polish2026", "vault", "v27", "v30", "v31", "i18n", "sync", "marketplace", "containers", "focus", "visuals", "animations", "winter", "v230", "icons", "v301"
         ];
 
         using var css = new MemoryStream(256 * 1024);
@@ -1041,6 +1043,9 @@ sealed partial class Browser : Form
             case "features": HandleFeatures(arg.Clone()); break;
             case "v10": HandleV10(arg.Clone()); break;
             case "vpn": _ = HandleVpn(arg.Clone()); break;
+            case "defaultBrowser": HandleDefaultBrowser(arg.Clone()); break;
+            case "v301Widgets": HandleCustomWidgets(arg.Clone()); break;
+            case "power": HandlePowerAction(arg.Clone()); break;
             case "find": _ = FindInPage(arg.Clone()); break;
 
             case "tabPreview": HandleTabPreviewMessage(arg.Clone()); break;

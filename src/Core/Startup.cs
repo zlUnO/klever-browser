@@ -65,7 +65,7 @@ sealed partial class Browser
         finally
         {
             startupFilter.TrySetResult();
-            if (!exiting && !IsDisposed) { ShieldState(); ScheduleStartupUpdateCheck(); }
+            if (!exiting && !IsDisposed) { ShieldState(); ScheduleStartupUpdateCheck(); ScheduleAutoFilterUpdate(); }
         }
     }
     void LoadShell()

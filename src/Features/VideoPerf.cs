@@ -7,8 +7,9 @@ sealed partial class Browser
 {
     string BuildVideoBrowserArgs()
     {
+        // Always keep Widevine/PlayReady EME hardware DRM enabled via WebView2 Edge Runtime.
         if (prefs.videoSmoothMode == "off") return "";
-        return " --enable-gpu-rasterization --enable-zero-copy";
+        return " --enable-gpu-rasterization --enable-zero-copy --enable-hardware-overlays=single-fullscreen";
     }
 
     void HandleVideoPerf(JsonElement arg)

@@ -251,7 +251,22 @@ sealed partial class Browser
             page.LaunchingExternalUriScheme += (_, e) =>
             {
                 e.Cancel = true;
-                if (selected != t || !Uri.TryCreate(e.Uri, UriKind.Absolute, out var extUri)) return;
+                if (selected != t) return;
+                if (IsVpnDeepLinkScheme(e.Uri))
+                {
+                    BeginInvoke(async () =>
+                    {
+                        if (MessageBox.Show(this,
+                                "Обнаружена ссылка импорта VPN-подписки.\n\nИмпортировать её прямо в Клевер VPN?",
+                                "Клевер · Импорт VPN", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                        {
+                            Ui("vpn");
+                            await RefreshOrAddSubscription(e.Uri, null);
+                        }
+                    });
+                    return;
+                }
+                if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var extUri)) return;
                 string scheme = extUri.Scheme.ToLowerInvariant();
                 if (scheme is not ("mailto" or "tg" or "discord" or "magnet")) return;
                 BeginInvoke(() =>

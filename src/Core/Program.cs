@@ -343,6 +343,7 @@ sealed class Prefs
     public List<UserSnippet> snippets { get; set; } = [];
     public List<TextTemplate> textTemplates { get; set; } = [];
     public string shieldRevision { get; set; } = "";
+    public bool defaultBrowserPrompted { get; set; }
     public JsonElement? options { get; set; }
     public List<Visit> history { get; set; } = [];
     public List<DownloadItem> transfers { get; set; } = [];

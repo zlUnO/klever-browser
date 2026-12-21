@@ -814,6 +814,9 @@ sealed partial class Browser
             case "openCores":
                 OpenCoresFolder();
                 break;
+            case "downloadCore":
+                await DownloadVpnCoreAsync(arg.TryGetProperty("core", out var coreEl) ? coreEl.GetString() ?? "xray" : "xray");
+                break;
         }
     }
 
@@ -872,11 +875,68 @@ sealed partial class Browser
             .Take(200)
             .ToList();
 
+    static readonly string[] VpnDeepLinkPrefixes =
+    [
+        "happ://", "v2raytun://", "v2rayng://", "v2rayn://", "shadowrocket://",
+        "sing-box://", "clash://", "clashmeta://", "nekobox://", "hiddify://",
+        "streisand://", "sub://", "klever://vpn/import",
+        "vless://", "vmess://", "trojan://", "ss://", "ssr://", "hysteria2://", "hy2://", "tuic://"
+    ];
+
+    internal static bool IsVpnDeepLinkScheme(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+        string s = raw.Trim();
+        foreach (string p in VpnDeepLinkPrefixes)
+            if (s.StartsWith(p, StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
+
+    static string? ExtractQueryParam(string raw, params string[] keys)
+    {
+        int qIdx = raw.IndexOf('?');
+        if (qIdx < 0) return null;
+        string query = raw[(qIdx + 1)..].Split('#', 2)[0];
+        foreach (string part in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            int eq = part.IndexOf('=');
+            if (eq <= 0) continue;
+            string k = Uri.UnescapeDataString(part[..eq]);
+            if (keys.Any(x => string.Equals(x, k, StringComparison.OrdinalIgnoreCase)))
+                return Uri.UnescapeDataString(part[(eq + 1)..].Replace('+', ' ')).Trim();
+        }
+        return null;
+    }
+
     static string UnwrapSubscriptionLink(string raw)
     {
         string s = raw.Trim().Trim('\uFEFF', '"', '\'');
         if (s.StartsWith("happ://add/", StringComparison.OrdinalIgnoreCase))
-            return s[11..].Trim();
+            return Uri.UnescapeDataString(s[11..].Trim());
+        if (s.StartsWith("v2raytun://import/", StringComparison.OrdinalIgnoreCase))
+            return Uri.UnescapeDataString(s[18..].Trim());
+        if (s.StartsWith("hiddify://import/", StringComparison.OrdinalIgnoreCase))
+            return Uri.UnescapeDataString(s[17..].Split('#', 2)[0].Trim());
+        if (s.StartsWith("streisand://import/", StringComparison.OrdinalIgnoreCase))
+            return Uri.UnescapeDataString(s[19..].Split('#', 2)[0].Trim());
+        if (s.StartsWith("shadowrocket://add/", StringComparison.OrdinalIgnoreCase))
+        {
+            string rest = Uri.UnescapeDataString(s[19..].Split('#', 2)[0].Trim());
+            if (rest.StartsWith("sub://", StringComparison.OrdinalIgnoreCase)) return UnwrapSubscriptionLink(rest);
+            return rest;
+        }
+        if (s.StartsWith("sing-box://", StringComparison.OrdinalIgnoreCase) ||
+            s.StartsWith("clash://", StringComparison.OrdinalIgnoreCase) ||
+            s.StartsWith("clashmeta://", StringComparison.OrdinalIgnoreCase) ||
+            s.StartsWith("v2rayng://", StringComparison.OrdinalIgnoreCase) ||
+            s.StartsWith("v2rayn://", StringComparison.OrdinalIgnoreCase) ||
+            s.StartsWith("nekobox://", StringComparison.OrdinalIgnoreCase) ||
+            s.StartsWith("klever://vpn/import", StringComparison.OrdinalIgnoreCase))
+        {
+            string? urlParam = ExtractQueryParam(s, "url", "sub", "link", "config");
+            if (!string.IsNullOrWhiteSpace(urlParam))
+                return UnwrapSubscriptionLink(urlParam);
+        }
         if (s.StartsWith("happ://crypt", StringComparison.OrdinalIgnoreCase) || s.StartsWith("happ://", StringComparison.OrdinalIgnoreCase))
             return s;
         if (s.StartsWith("sub://", StringComparison.OrdinalIgnoreCase))
@@ -890,6 +950,90 @@ sealed partial class Browser
             catch (FormatException) { }
         }
         return s;
+    }
+
+    async Task DownloadVpnCoreAsync(string core)
+    {
+        bool isXray = string.Equals(core, "xray", StringComparison.OrdinalIgnoreCase);
+        string exeName = isXray ? "xray.exe" : "sing-box.exe";
+        string zipName = isXray ? "xray-win-x64.zip" : "sing-box-win-x64.zip";
+        string[] candidateUrls = isXray
+            ? [
+                $"https://github.com/zlUnO/klever-browser/releases/latest/download/{zipName}",
+                "https://github.com/XTLS/Xray-core/releases/latest/download/Xray-windows-64.zip"
+              ]
+            : [
+                $"https://github.com/zlUnO/klever-browser/releases/latest/download/{zipName}"
+              ];
+
+        string coresDir = Path.Combine(AppContext.BaseDirectory, "cores");
+        string targetExe = Path.Combine(coresDir, exeName);
+        string tmpZip = Path.Combine(Path.GetTempPath(), $"klever-core-{Guid.NewGuid():N}.zip");
+        vpnLoading = true;
+        vpnError = "";
+        vpnStatusText = $"Скачивание {exeName}…";
+        PublishVpn();
+        try
+        {
+            Directory.CreateDirectory(coresDir);
+            bool downloaded = false;
+            using var dlHttp = new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
+            dlHttp.DefaultRequestHeaders.UserAgent.ParseAdd($"KleverBrowser/{CurrentAppVersion}");
+            foreach (string u in candidateUrls)
+            {
+                try
+                {
+                    using var resp = await dlHttp.GetAsync(u, HttpCompletionOption.ResponseHeadersRead);
+                    if (!resp.IsSuccessStatusCode) continue;
+                    await using var net = await resp.Content.ReadAsStreamAsync();
+                    await using var fs = File.Create(tmpZip);
+                    await net.CopyToAsync(fs);
+                    downloaded = true;
+                    break;
+                }
+                catch (Exception ex) { LogErr("vpn-core-dl", ex); }
+            }
+            if (!downloaded)
+            {
+                vpnError = $"Не удалось скачать {zipName}. Поместите {exeName} в папку cores\\ вручную.";
+                Notify(vpnError);
+                return;
+            }
+            using (var archive = System.IO.Compression.ZipFile.OpenRead(tmpZip))
+            {
+                var entry = archive.Entries.FirstOrDefault(e =>
+                    Path.GetFileName(e.FullName).Equals(exeName, StringComparison.OrdinalIgnoreCase)
+                    && e.Length > 0 && e.Length < 150 * 1024 * 1024);
+                if (entry == null)
+                {
+                    vpnError = $"В архиве {zipName} не найден {exeName}.";
+                    return;
+                }
+                string fullDst = Path.GetFullPath(targetExe);
+                string dirPrefix = Path.GetFullPath(coresDir) + Path.DirectorySeparatorChar;
+                if (!fullDst.StartsWith(dirPrefix, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Invalid extraction path.");
+                using var es = entry.Open();
+                using var outFs = File.Create(fullDst + ".tmp");
+                await es.CopyToAsync(outFs);
+                outFs.Close();
+                File.Move(fullDst + ".tmp", fullDst, true);
+            }
+            vpnStatusText = $"{exeName} установлен";
+            Notify($"Ядро {exeName} успешно скачано в cores\\.");
+        }
+        catch (Exception ex)
+        {
+            LogErr("vpn-core-install", ex);
+            vpnError = "Ошибка установки ядра: " + ex.Message;
+            Notify(vpnError);
+        }
+        finally
+        {
+            try { if (File.Exists(tmpZip)) File.Delete(tmpZip); } catch { }
+            vpnLoading = false;
+            PublishVpn();
+        }
     }
 
     static string DetectSafeFormatHint(string body)

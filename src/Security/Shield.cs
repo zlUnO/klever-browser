@@ -136,11 +136,39 @@ sealed partial class Browser
 
     static readonly (string name, string url)[] FilterListSources =
     [
+        ("Klever EasyList Mirror", "https://raw.githubusercontent.com/zlUnO/klever-browser/main/filters/easylist.txt"),
+        ("Klever RuAdList Mirror", "https://raw.githubusercontent.com/zlUnO/klever-browser/main/filters/ruadlist.txt"),
         ("EasyList", "https://easylist.to/easylist/easylist.txt"),
         ("EasyPrivacy", "https://easylist.to/easylist/easyprivacy.txt"),
         ("RU AdList", "https://easylist-downloads.adblockplus.org/ruadlist+easylist.txt"),
+        ("AdGuard Base", "https://filters.adtidy.org/extension/ublock/filters/2.txt"),
         ("Peter Lowe", "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=adblockplus&showintro=0")
     ];
+
+    void ScheduleAutoFilterUpdate()
+    {
+        if (test || incognitoMode || !prefs.blockAds) return;
+        try
+        {
+            string stamp = Path.Combine(ShieldFolder, "auto-update.utc");
+            if (File.Exists(stamp) && DateTime.TryParse(File.ReadAllText(stamp).Trim(), out var lastUtc)
+                && (DateTime.UtcNow - lastUtc).TotalHours < 48)
+                return;
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(12000);
+                if (exiting || IsDisposed) return;
+                try
+                {
+                    Directory.CreateDirectory(ShieldFolder);
+                    File.WriteAllText(stamp, DateTime.UtcNow.ToString("O"));
+                    await UpdateFilterListsAsync();
+                }
+                catch (Exception ex) { LogErr("shield-auto-update", ex); }
+            });
+        }
+        catch (Exception ex) { LogErr("shield-auto-update-sched", ex); }
+    }
 
     const string AntiDetectScript = """
 (() => {
