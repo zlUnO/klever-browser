@@ -224,77 +224,85 @@ sealed partial class Browser
 
     async void HandleFingerprint(JsonElement arg)
     {
-        string action = arg.TryGetProperty("action", out var a) ? a.GetString() ?? "" : "";
-        prefs.fingerprint ??= GenerateFingerprint("FI", false);
-
-        switch (action)
+        try
         {
-            case "get":
-                PublishFingerprintState();
-                return;
+            string action = arg.TryGetProperty("action", out var a) ? a.GetString() ?? "" : "";
+            prefs.fingerprint ??= GenerateFingerprint("FI", false);
 
-            case "generate":
+            switch (action)
             {
-                string country = arg.TryGetProperty("country", out var c) ? c.GetString() ?? prefs.fingerprint.country : prefs.fingerprint.country;
-                prefs.fingerprint = GenerateFingerprint(country, prefs.fingerprint.enabled);
-                Dirty();
-                PublishFingerprintState();
-                Notify($"Профиль сгенерирован: {prefs.fingerprint.country} ({prefs.fingerprint.timezone}).");
-                return;
-            }
-
-            case "matchVpn":
-            {
-                if (string.IsNullOrWhiteSpace(vpnExitCache.country))
-                    await FetchVpnExitIpAsync(true);
-                string detected = vpnExitCache.country;
-                if (string.IsNullOrWhiteSpace(detected))
-                {
-                    Notify("Не удалось определить страну выхода VPN — выберите вручную.");
+                case "get":
                     PublishFingerprintState();
                     return;
-                }
-                prefs.fingerprint = GenerateFingerprint(detected, prefs.fingerprint.enabled);
-                Dirty();
-                PublishFingerprintState();
-                Notify($"Профиль подобран под IP VPN: {prefs.fingerprint.country} · {prefs.fingerprint.timezone}.");
-                return;
-            }
 
-            case "toggle":
-            {
-                bool on = arg.TryGetProperty("enabled", out var e) ? e.GetBoolean() : !prefs.fingerprint.enabled;
-                prefs.fingerprint.enabled = on;
-                Dirty();
-                PublishFingerprintState();
-                if (selected?.View?.CoreWebView2 is { } page && Web(selected.Url))
-                    page.Reload();
-                Notify(on ? "Профиль отпечатка включён (перезагрузите вкладки)." : "Профиль отпечатка отключён.");
-                return;
-            }
-
-            case "copyJson":
-            {
-                string json = JsonSerializer.Serialize(prefs.fingerprint, new JsonSerializerOptions { WriteIndented = true });
-                Clipboard.SetText(json);
-                Notify("JSON профиля скопирован в буфер обмена.");
-                return;
-            }
-
-            case "exportJson":
-            {
-                using var dlg = new SaveFileDialog
+                case "generate":
                 {
-                    Title = "Сохранить профиль отпечатка",
-                    Filter = "JSON|*.json",
-                    FileName = $"klever-fingerprint-{prefs.fingerprint.country.ToLowerInvariant()}.json"
-                };
-                if (dlg.ShowDialog(this) != DialogResult.OK) return;
-                string json = JsonSerializer.Serialize(prefs.fingerprint, new JsonSerializerOptions { WriteIndented = true });
-                File.WriteAllText(dlg.FileName, json);
-                Notify("JSON профиля сохранён.");
-                return;
+                    string country = arg.TryGetProperty("country", out var c) ? c.GetString() ?? prefs.fingerprint.country : prefs.fingerprint.country;
+                    prefs.fingerprint = GenerateFingerprint(country, prefs.fingerprint.enabled);
+                    Dirty();
+                    PublishFingerprintState();
+                    Notify($"Профиль сгенерирован: {prefs.fingerprint.country} ({prefs.fingerprint.timezone}).");
+                    return;
+                }
+
+                case "matchVpn":
+                {
+                    if (string.IsNullOrWhiteSpace(vpnExitCache.country))
+                        await FetchVpnExitIpAsync(true);
+                    string detected = vpnExitCache.country;
+                    if (string.IsNullOrWhiteSpace(detected))
+                    {
+                        Notify("Не удалось определить страну выхода VPN — выберите вручную.");
+                        PublishFingerprintState();
+                        return;
+                    }
+                    prefs.fingerprint = GenerateFingerprint(detected, prefs.fingerprint.enabled);
+                    Dirty();
+                    PublishFingerprintState();
+                    Notify($"Профиль подобран под IP VPN: {prefs.fingerprint.country} · {prefs.fingerprint.timezone}.");
+                    return;
+                }
+
+                case "toggle":
+                {
+                    bool on = arg.TryGetProperty("enabled", out var e) ? e.GetBoolean() : !prefs.fingerprint.enabled;
+                    prefs.fingerprint.enabled = on;
+                    Dirty();
+                    PublishFingerprintState();
+                    if (selected?.View?.CoreWebView2 is { } page && Web(selected.Url))
+                        page.Reload();
+                    Notify(on ? "Профиль отпечатка включён (перезагрузите вкладки)." : "Профиль отпечатка отключён.");
+                    return;
+                }
+
+                case "copyJson":
+                {
+                    string json = JsonSerializer.Serialize(prefs.fingerprint, new JsonSerializerOptions { WriteIndented = true });
+                    Clipboard.SetText(json);
+                    Notify("JSON профиля скопирован в буфер обмена.");
+                    return;
+                }
+
+                case "exportJson":
+                {
+                    using var dlg = new SaveFileDialog
+                    {
+                        Title = "Сохранить профиль отпечатка",
+                        Filter = "JSON|*.json",
+                        FileName = $"klever-fingerprint-{prefs.fingerprint.country.ToLowerInvariant()}.json"
+                    };
+                    if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                    string json = JsonSerializer.Serialize(prefs.fingerprint, new JsonSerializerOptions { WriteIndented = true });
+                    File.WriteAllText(dlg.FileName, json);
+                    Notify("JSON профиля сохранён.");
+                    return;
+                }
             }
+        }
+        catch (Exception ex)
+        {
+            LogErr("fingerprint", ex);
+            Notify("Ошибка операции с профилем отпечатка: " + ex.Message);
         }
     }
 }
