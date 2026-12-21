@@ -236,40 +236,143 @@ sealed partial class Browser
         catch { return 0; }
     }
 
-    byte[] GetQuickKeyMask()
+    static readonly byte[] DpapiMagic = "KLVDPA1"u8.ToArray();
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    struct DATA_BLOB
+    {
+        public int cbData;
+        public IntPtr pbData;
+    }
+
+    [System.Runtime.InteropServices.DllImport("crypt32.dll", SetLastError = true, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern bool CryptProtectData(
+        ref DATA_BLOB pDataIn,
+        string? szDataDescr,
+        IntPtr pOptionalEntropy,
+        IntPtr pvReserved,
+        IntPtr pPromptStruct,
+        int dwFlags,
+        out DATA_BLOB pDataOut);
+
+    [System.Runtime.InteropServices.DllImport("crypt32.dll", SetLastError = true, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern bool CryptUnprotectData(
+        ref DATA_BLOB pDataIn,
+        IntPtr ppszDataDescr,
+        IntPtr pOptionalEntropy,
+        IntPtr pvReserved,
+        IntPtr pPromptStruct,
+        int dwFlags,
+        out DATA_BLOB pDataOut);
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    static extern IntPtr LocalFree(IntPtr hMem);
+
+    static byte[]? TryDpapiProtect(byte[] plain)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        var inHandle = System.Runtime.InteropServices.GCHandle.Alloc(plain, System.Runtime.InteropServices.GCHandleType.Pinned);
+        DATA_BLOB outBlob = default;
+        try
+        {
+            var inBlob = new DATA_BLOB { cbData = plain.Length, pbData = inHandle.AddrOfPinnedObject() };
+            if (!CryptProtectData(ref inBlob, "KleverVaultQuickKey", IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 1, out outBlob))
+                return null;
+            byte[] res = new byte[outBlob.cbData];
+            System.Runtime.InteropServices.Marshal.Copy(outBlob.pbData, res, 0, outBlob.cbData);
+            return res;
+        }
+        finally
+        {
+            if (outBlob.pbData != IntPtr.Zero) LocalFree(outBlob.pbData);
+            if (inHandle.IsAllocated) inHandle.Free();
+        }
+    }
+
+    static byte[]? TryDpapiUnprotect(byte[] protectedBytes)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        var inHandle = System.Runtime.InteropServices.GCHandle.Alloc(protectedBytes, System.Runtime.InteropServices.GCHandleType.Pinned);
+        DATA_BLOB outBlob = default;
+        try
+        {
+            var inBlob = new DATA_BLOB { cbData = protectedBytes.Length, pbData = inHandle.AddrOfPinnedObject() };
+            if (!CryptUnprotectData(ref inBlob, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 1, out outBlob))
+                return null;
+            byte[] res = new byte[outBlob.cbData];
+            System.Runtime.InteropServices.Marshal.Copy(outBlob.pbData, res, 0, outBlob.cbData);
+            return res;
+        }
+        finally
+        {
+            if (outBlob.pbData != IntPtr.Zero) LocalFree(outBlob.pbData);
+            if (inHandle.IsAllocated) inHandle.Free();
+        }
+    }
+
+    byte[] GetLegacyXorMask()
     {
         string seed = $"KleverVault|{Environment.MachineName}|{Environment.UserName}|{profile}";
         return SHA256.HashData(Encoding.UTF8.GetBytes(seed));
     }
 
+    void SaveQuickKeyProtected(byte[] rawKey)
+    {
+        byte[] payload;
+        byte[]? dpapi = TryDpapiProtect(rawKey);
+        if (dpapi != null)
+        {
+            payload = new byte[DpapiMagic.Length + dpapi.Length];
+            Buffer.BlockCopy(DpapiMagic, 0, payload, 0, DpapiMagic.Length);
+            Buffer.BlockCopy(dpapi, 0, payload, DpapiMagic.Length, dpapi.Length);
+        }
+        else
+        {
+            if (OperatingSystem.IsWindows())
+                LogErr("vault-dpapi-protect", new InvalidOperationException("DPAPI protect failed, falling back to legacy mask"));
+            byte[] mask = GetLegacyXorMask();
+            payload = new byte[32];
+            for (int i = 0; i < 32; i++) payload[i] = (byte)(rawKey[i] ^ mask[i]);
+        }
+        string tmp = VaultQuickKeyFile + ".tmp";
+        File.WriteAllBytes(tmp, payload);
+        File.Move(tmp, VaultQuickKeyFile, true);
+    }
+
     byte[] LoadOrCreateQuickKey()
     {
-        byte[] mask = GetQuickKeyMask();
         try
         {
             if (File.Exists(VaultQuickKeyFile))
             {
                 byte[] stored = File.ReadAllBytes(VaultQuickKeyFile);
-                if (stored.Length == 32)
+                if (stored.Length > DpapiMagic.Length && stored.AsSpan(0, DpapiMagic.Length).SequenceEqual(DpapiMagic))
                 {
+                    byte[]? unprot = TryDpapiUnprotect(stored.AsSpan(DpapiMagic.Length).ToArray());
+                    if (unprot != null && unprot.Length == 32)
+                        return unprot;
+                    throw new InvalidOperationException("DPAPI vault.key cannot be decrypted on this machine/account.");
+                }
+                else if (stored.Length == 32)
+                {
+                    // One-time migration from legacy XOR mask to Windows DPAPI
+                    byte[] mask = GetLegacyXorMask();
                     byte[] raw = new byte[32];
                     for (int i = 0; i < 32; i++) raw[i] = (byte)(stored[i] ^ mask[i]);
+                    try { SaveQuickKeyProtected(raw); } catch (Exception ex) { LogErr("vault-dpapi-migrate", ex); }
                     return raw;
                 }
             }
         }
-        catch { }
+        catch (InvalidOperationException ex)
+        {
+            LogErr("vault-quickkey-dpapi", ex);
+            throw;
+        }
+        catch (Exception ex) { LogErr("vault-quickkey-load", ex); }
 
         byte[] fresh = RandomNumberGenerator.GetBytes(32);
-        try
-        {
-            byte[] masked = new byte[32];
-            for (int i = 0; i < 32; i++) masked[i] = (byte)(fresh[i] ^ mask[i]);
-            string tmp = VaultQuickKeyFile + ".tmp";
-            File.WriteAllBytes(tmp, masked);
-            File.Move(tmp, VaultQuickKeyFile, true);
-        }
-        catch { }
+        try { SaveQuickKeyProtected(fresh); } catch (Exception ex) { LogErr("vault-quickkey-save", ex); }
         return fresh;
     }
 

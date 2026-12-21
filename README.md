@@ -6,7 +6,7 @@
 
 **Быстрый, приватный и по-настоящему кастомизируемый браузер для Windows на C# WinForms · `.NET 10` · `WebView2`**
 
-Актуальная версия: **<!-- KLEVER_VERSION -->v2.3.5<!-- /KLEVER_VERSION -->** · Обновлено: <!-- KLEVER_DATE -->2026-12-21<!-- /KLEVER_DATE -->
+Актуальная версия: **<!-- KLEVER_VERSION -->v2.3.6<!-- /KLEVER_VERSION -->** · Обновлено: <!-- KLEVER_DATE -->2026-12-21<!-- /KLEVER_DATE -->
 
 <p>
   <a href="https://github.com/zlUnO/klever-browser/releases/latest"><img src="https://img.shields.io/github/v/release/zlUnO/klever-browser?style=for-the-badge&color=4ade80&labelColor=131620&label=Релиз" alt="Последний релиз" /></a>
@@ -101,9 +101,9 @@ dotnet publish Klever.csproj -c Release -r win-x64 --self-contained true --no-re
 </details>
 
 <details>
-<summary><b>📦 Выпуск релиза через <code>realese.bat</code></b></summary>
+<summary><b>📦 Выпуск релиза через <code>release.bat</code></b></summary>
 
-Запустите `realese.bat` в корне проекта и введите строгую SemVer-версию (например `2.2.10`):
+Запустите `release.bat` в корне проекта и введите строгую SemVer-версию (например `2.2.10`):
 
 1. Автоматически обновляет `<Version>` в `Klever.csproj`, а также версию и дату в `README.md`.
 2. Анализирует `git diff --name-only <last-tag>..HEAD`:
@@ -139,3 +139,9 @@ dotnet publish Klever.csproj -c Release -r win-x64 --self-contained true --no-re
 - Лицензии сторонних компонентов: **[THIRD_PARTY.md](THIRD_PARTY.md)**
 
 Спасибо всем, кто тестирует Клевер, присылает баг-репорты и помогает развивать проект! 🍀
+
+## Безопасность, установка и self-hosted Sync
+- **Инсталлятор `KleverSetup-x64.exe`** собирается на минорных релизах (`X.Y.0`). На патч-релизах (`X.Y.Z`) публикуются `Klever-win-x64.exe`, дельта-патч и `SHA256SUMS.txt`.
+- **SmartScreen и проверка целостности:** бинарники пока без EV-подписи; сверяйте хэш по `SHA256SUMS.txt` (`Get-FileHash Klever-win-x64.exe -Algorithm SHA256`).
+- **HTTPS для `server/klever-sync-server.py`:** запускайте сервер за reverse-proxy с TLS (например, **Caddy**: `sync.example.com { reverse_proxy 127.0.0.1:8787 }` или **Nginx** с Let's Encrypt).
+- **Скрипт релиза:** `release.bat` (строгие теги без force-push).

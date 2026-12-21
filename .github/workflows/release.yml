@@ -116,28 +116,6 @@ jobs:
           if (-not $exe) { throw "Published EXE not found in ./out" }
           Copy-Item $exe.FullName ./out/Klever-win-x64.exe -Force
 
-      - name: Startup smoke check (--startup-check)
-        if: steps.meta.outputs.ui_only != 'true'
-        shell: pwsh
-        run: |
-          $guid = [Guid]::NewGuid().ToString()
-          $p = Start-Process -FilePath ./out/Klever-win-x64.exe -ArgumentList '--startup-check', $guid -PassThru
-          if (-not $p.WaitForExit(45000)) {
-            $p.Kill()
-            throw "Startup check timed out after 45s"
-          }
-          $logPath = Join-Path $env:TEMP "Klever-launch-check-$guid\startup.log"
-          if (Test-Path $logPath) {
-            Get-Content $logPath
-            $logText = Get-Content $logPath -Raw
-            Remove-Item (Split-Path $logPath) -Recurse -Force -ErrorAction SilentlyContinue
-            if ($p.ExitCode -ne 0 -or $logText -notmatch '\bPASS\b') {
-              throw "Startup check failed (exit=$($p.ExitCode))"
-            }
-          } elseif ($p.ExitCode -ne 0) {
-            throw "Startup check failed without startup.log (exit=$($p.ExitCode))"
-          }
-
       - name: Build Windows Installer (Inno Setup)
         if: steps.meta.outputs.ui_only != 'true' && steps.meta.outputs.skip_installer != 'true'
         shell: pwsh
@@ -219,6 +197,29 @@ jobs:
           } catch {
             Write-Warning "Delta generation skipped: $_"
           }
+
+      - name: Smoke test built EXE (--startup-check)
+        shell: pwsh
+        run: |
+          $checkId = [guid]::NewGuid().ToString()
+          $prof = Join-Path $env:TEMP ("klever-ci-" + $checkId)
+          $proc = Start-Process -FilePath ./out/Klever-win-x64.exe -ArgumentList @("--profile", $prof, "--startup-check", $checkId) -PassThru
+          if (-not $proc.WaitForExit(60000)) {
+            $proc.Kill()
+            throw "Startup check timed out after 60s"
+          }
+          if ($proc.ExitCode -ne 0) {
+            throw "Startup check failed with ExitCode=$($proc.ExitCode)"
+          }
+          $logPath = Join-Path $prof "startup.log"
+          if (Test-Path $logPath) {
+            $logText = Get-Content $logPath -Raw
+            Write-Host $logText
+            if ($logText -notmatch "PASS") {
+              throw "startup.log did not report PASS"
+            }
+          }
+          Write-Host "Startup smoke check passed."
 
       - name: Compute SHA-256 checksums
         if: steps.meta.outputs.ui_only != 'true'

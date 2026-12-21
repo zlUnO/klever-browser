@@ -55,9 +55,19 @@ def save_tokens_locked(tokens):
     os.replace(tmp, TOKENS_FILE)
 
 
+MAX_TOKENS_FILE_BYTES = 10 * 1024 * 1024
+_LAST_RL_PRUNE = 0.0
+
+
 def allow_register(ip: str) -> bool:
+    global _LAST_RL_PRUNE
     now = time.monotonic()
     with RATE_LOCK:
+        if now - _LAST_RL_PRUNE > REGISTER_WINDOW_SEC:
+            stale = [k for k, v in REGISTER_HITS.items() if not v or now - v[-1] > REGISTER_WINDOW_SEC]
+            for k in stale:
+                del REGISTER_HITS[k]
+            _LAST_RL_PRUNE = now
         dq = REGISTER_HITS[ip]
         while dq and now - dq[0] > REGISTER_WINDOW_SEC:
             dq.popleft()
@@ -133,7 +143,10 @@ class SyncHandler(BaseHTTPRequestHandler):
             if not allow_register(client_ip):
                 return self._send_json(429, {"error": "rate_limited"})
 
-            length = int(self.headers.get("Content-Length", "0"))
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                return self._send_json(400, {"error": "invalid_content_length"})
             raw = self.rfile.read(min(max(length, 0), 4096)) if length > 0 else b"{}"
             try:
                 body = json.loads(raw.decode("utf-8"))
@@ -154,6 +167,9 @@ class SyncHandler(BaseHTTPRequestHandler):
                 else:
                     tokens = {}
 
+                if os.path.exists(TOKENS_FILE) and os.path.getsize(TOKENS_FILE) > MAX_TOKENS_FILE_BYTES:
+                    return self._send_json(507, {"error": "token_store_full"})
+
                 if account in tokens.values():
                     # Prevent account takeover: only allow issuing a new token if caller proves ownership
                     if not supplied_hash or tokens.get(supplied_hash) != account:
@@ -173,7 +189,10 @@ class SyncHandler(BaseHTTPRequestHandler):
             account = self._auth_account()
             if not account:
                 return self._send_json(401, {"error": "unauthorized"})
-            length = int(self.headers.get("Content-Length", "0"))
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                return self._send_json(400, {"error": "invalid_content_length"})
             if length <= 0 or length > MAX_BYTES:
                 return self._send_json(413, {"error": "invalid_size"})
             p = blob_path(account)

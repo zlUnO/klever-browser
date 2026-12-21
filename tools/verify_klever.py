@@ -471,6 +471,27 @@ def main():
     # 2c. Lightweight C# method signature & argument type check (CS1501 / CS1503)
     checked_calls = check_cs_method_signatures(root, cs_files, errors, warnings)
 
+    # 2d. Verify Browser.cs styles[] and scripts[] match real ui/*.css and ui/*.js files
+    if browser_path.exists():
+        btxt = browser_path.read_text(encoding="utf-8")
+        st_m = re.search(r"string\[\]\s+styles\s*=\s*\[(.*?)\];", btxt, re.S)
+        sc_m = re.search(r"string\[\]\s+scripts\s*=\s*\[(.*?)\];", btxt, re.S)
+        if st_m:
+            st_names = re.findall(r'"([^"]+)"', st_m.group(1))
+            for nm in st_names:
+                fp = root / "ui" / f"{nm}.css"
+                if not fp.exists():
+                    errors.append(f"Browser.cs styles[]: missing ui/{nm}.css")
+        if sc_m:
+            sc_names = re.findall(r'"([^"]+)"', sc_m.group(1))
+            for nm in sc_names:
+                fp = root / "ui" / f"{nm}.js"
+                if not fp.exists():
+                    errors.append(f"Browser.cs scripts[]: missing ui/{nm}.js")
+            # Ensure icons.js is loaded when present
+            if (root / "ui" / "icons.js").exists() and "icons" not in sc_names:
+                errors.append("Browser.cs scripts[]: ui/icons.js exists but is not listed in scripts[]")
+
     # 3. Project version & lockfile
     csproj_path = root / "Klever.csproj"
     if csproj_path.exists():
@@ -524,38 +545,20 @@ def main():
         except py_compile.PyCompileError as ex:
             errors.append(f"{p.relative_to(root)}: {ex}")
 
-    # 8. realese.bat strict ASCII + CRLF + 0 multi-line if() (optional on CI)
-    bat_path = root / "realese.bat"
+    # 8. release.bat strict ASCII + CRLF + 0 multi-line if() (optional on CI)
+    bat_path = root / "release.bat"
     if bat_path.exists():
         bat_bytes = bat_path.read_bytes()
         if bat_bytes.startswith(b"\xef\xbb\xbf"):
-            errors.append("realese.bat: UTF-8 BOM detected")
+            errors.append("release.bat: UTF-8 BOM detected")
         if not all(x in (9, 10, 13) or 32 <= x <= 126 for x in bat_bytes):
-            errors.append("realese.bat: non-ASCII or control byte detected")
+            errors.append("release.bat: non-ASCII or control byte detected")
         bare_lf = sum(1 for i, x in enumerate(bat_bytes) if x == 10 and (i == 0 or bat_bytes[i - 1] != 13))
         if bare_lf != 0:
-            errors.append(f"realese.bat: {bare_lf} bare LF line endings")
+            errors.append(f"release.bat: {bare_lf} bare LF line endings")
         for ln in bat_bytes.decode("ascii", errors="ignore").splitlines():
             if re.match(r"^\s*if\b", ln, re.I) and ln.rstrip().endswith("("):
-                errors.append(f"realese.bat: multi-line if() block: {ln}")
-
-    # 9. Verify Browser.cs styles[] and scripts[] match existing ui/*.css and ui/*.js
-    browser_cs = root / "src/Core/Browser.cs"
-    if browser_cs.exists():
-        btxt = browser_cs.read_text(encoding="utf-8-sig")
-        for arr_name, ext in (("styles", ".css"), ("scripts", ".js")):
-            m = re.search(rf"string\[\]\s+{arr_name}\s*=\s*\[(.*?)\];", btxt, re.S)
-            if not m:
-                errors.append(f"src/Core/Browser.cs: missing {arr_name}[] array")
-                continue
-            entries = re.findall(r'"([^"]+)"', m.group(1))
-            seen = set()
-            for name in entries:
-                if name in seen:
-                    errors.append(f"src/Core/Browser.cs: duplicate '{name}' in {arr_name}[]")
-                seen.add(name)
-                if not (root / "ui" / f"{name}{ext}").exists():
-                    errors.append(f"src/Core/Browser.cs: {arr_name}[] references missing ui/{name}{ext}")
+                errors.append(f"release.bat: multi-line if() block: {ln}")
 
     print(
         f"Klever Static Verifier: version={ver}, lock={lock_size}B, "

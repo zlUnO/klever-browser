@@ -138,9 +138,20 @@ sealed partial class Browser
             int already = (int)raw.Length - (headerEnd + 4);
             using var bodyStream = new MemoryStream();
             if (already > 0) bodyStream.Write(raw.GetBuffer(), headerEnd + 4, Math.Min(already, contentLen));
+            using var readCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var linkedRead = CancellationTokenSource.CreateLinkedTokenSource(ct, readCts.Token);
             while (bodyStream.Length < contentLen)
             {
-                int n = await stream.ReadAsync(buf.AsMemory(0, Math.Min(buf.Length, contentLen - (int)bodyStream.Length)), ct);
+                int n;
+                try
+                {
+                    n = await stream.ReadAsync(buf.AsMemory(0, Math.Min(buf.Length, contentLen - (int)bodyStream.Length)), linkedRead.Token);
+                }
+                catch (OperationCanceledException) when (readCts.IsCancellationRequested && !ct.IsCancellationRequested)
+                {
+                    await WriteHttpJsonAsync(stream, 408, "Request Timeout", new { ok = false, error = "body_timeout" });
+                    return;
+                }
                 if (n <= 0) break;
                 bodyStream.Write(buf, 0, n);
             }

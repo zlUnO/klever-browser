@@ -66,6 +66,7 @@
 /server/*
 !/server/**
 !tools/
+!RELEASE_NOTES.md
 **/__pycache__/
 *.pyc
-!RELEASE_NOTES.md
+*.log

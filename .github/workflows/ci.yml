@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify-and-build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Static verifier (verify_klever.py)
+        run: python tools/verify_klever.py
+
+      - name: Restore (locked)
+        run: dotnet restore Klever.csproj -r win-x64 --locked-mode
+
+      - name: Publish Release EXE
+        run: dotnet publish Klever.csproj -c Release -r win-x64 --self-contained true --no-restore -o ./out
+
+      - name: Smoke test (--startup-check)
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem ./out/*.exe | Select-Object -First 1
+          $checkId = [guid]::NewGuid().ToString()
+          $prof = Join-Path $env:TEMP ("klever-ci-" + $checkId)
+          $proc = Start-Process -FilePath $exe.FullName -ArgumentList @("--profile", $prof, "--startup-check", $checkId) -PassThru
+          try {
+            if (-not $proc.WaitForExit(60000)) {
+              $proc.Kill()
+              throw "Startup check timed out"
+            }
+            $logPath = Join-Path $prof "startup.log"
+            $logText = ""
+            if (Test-Path $logPath) {
+              Get-Content $logPath
+              $logText = Get-Content $logPath -Raw
+            }
+            if ($proc.ExitCode -ne 0 -or $logText -notmatch '\bPASS\b') {
+              throw "Startup check failed: ExitCode=$($proc.ExitCode)"
+            }
+          } finally {
+            Remove-Item $prof -Recurse -Force -ErrorAction SilentlyContinue
+          }
