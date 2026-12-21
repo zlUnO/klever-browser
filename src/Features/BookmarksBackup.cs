@@ -162,7 +162,7 @@ sealed partial class Browser
             Save();
             if (File.Exists(dialog.FileName)) File.Delete(dialog.FileName);
             using var zip = ZipFile.Open(dialog.FileName, ZipArchiveMode.Create);
-            string[] allowFiles = ["browser.json", "vpn.json", "extensions.json", "wallpaper.jpg"];
+            string[] allowFiles = ["browser.json", "vpn.json", "extensions.json", "containers.json", "focus.json", "wallpaper.jpg"];
             foreach (string name in allowFiles)
             {
                 string full = Path.Combine(profile, name);
@@ -188,7 +188,7 @@ sealed partial class Browser
             return;
         try
         {
-            HashSet<string> allowed = new(StringComparer.OrdinalIgnoreCase) { "browser.json", "vpn.json", "extensions.json", "wallpaper.jpg" };
+            HashSet<string> allowed = new(StringComparer.OrdinalIgnoreCase) { "browser.json", "vpn.json", "extensions.json", "containers.json", "focus.json", "wallpaper.jpg" };
             using var zip = ZipFile.OpenRead(dialog.FileName);
             int restored = 0;
             foreach (var entry in zip.Entries)
