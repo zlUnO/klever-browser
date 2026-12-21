@@ -221,6 +221,35 @@ sealed partial class Browser
         if (method == "GET" && path == "/tabs")
             return await OnUiAsync<object>(() => new { ok = true, tabs = tabs.Select(t => new { id = t.Id, title = t.Title, url = t.Url, busy = t.Busy, active = t == selected }).ToList() });
 
+        if (method == "GET" && path == "/tabs/stats")
+        {
+            double wsMb = Math.Round(System.Diagnostics.Process.GetCurrentProcess().WorkingSet64 / 1048576.0, 1);
+            return await OnUiAsync<object>(() => new
+            {
+                ok = true,
+                workingSetMb = wsMb,
+                total = tabs.Count,
+                live = tabs.Count(t => t.View != null && !t.Asleep),
+                asleep = tabs.Count(t => t.Asleep),
+                parked = tabs.Count(t => t.Parked),
+                audio = tabs.Count(t => t.Audio),
+                pinned = tabs.Count(t => t.Pinned),
+                tabs = tabs.Select(t => new
+                {
+                    id = t.Id,
+                    title = t.Title,
+                    url = t.Url,
+                    active = t == selected,
+                    live = t.View != null,
+                    asleep = t.Asleep,
+                    parked = t.Parked,
+                    audio = t.Audio,
+                    pinned = t.Pinned,
+                    idleMinutes = Math.Round((DateTime.UtcNow - t.Inactive).TotalMinutes, 1)
+                }).ToList()
+            });
+        }
+
         if (method == "GET" && path == "/downloads")
             return await OnUiAsync<object>(() => new { ok = true, downloads = prefs.transfers.Select(d => new { d.id, name = Path.GetFileName(d.path), d.status, d.bytes, d.total }).ToList() });
 
@@ -246,6 +275,34 @@ sealed partial class Browser
             if (method == "POST" && sub == "close")
             {
                 bool ok = await OnUiAsync(() => { var t = tabs.Find(x => x.Id == tabId); if (t == null) return false; CloseTab(t); return true; });
+                return new { ok };
+            }
+            if (method == "POST" && sub == "reload")
+            {
+                bool ok = await OnUiAsync(() =>
+                {
+                    var t = tabs.Find(x => x.Id == tabId);
+                    if (t?.View?.CoreWebView2 is not { } p) return false;
+                    p.Reload();
+                    return true;
+                });
+                return new { ok };
+            }
+            if (method == "POST" && sub == "sleep")
+            {
+                bool ok = await OnUiAsync(async () =>
+                {
+                    var t = tabs.Find(x => x.Id == tabId);
+                    if (t == null || t == selected || t.Asleep || t.View?.CoreWebView2 is not { } p) return false;
+                    t.Asleep = await p.TrySuspendAsync();
+                    if (t.Asleep) Sync();
+                    return t.Asleep;
+                });
+                return new { ok };
+            }
+            if (method == "POST" && sub == "reset-visuals")
+            {
+                bool ok = await OnUiAsync(() => ResetTabVisualsAsync(tabs.Find(x => x.Id == tabId)));
                 return new { ok };
             }
             if (method == "POST" && sub == "navigate")
@@ -345,7 +402,7 @@ sealed partial class Browser
         int cliIdx = Array.FindIndex(args, a => a.Equals("--cli", StringComparison.OrdinalIgnoreCase));
         if (cliIdx < 0 || cliIdx + 1 >= args.Length)
         {
-            Console.WriteLine("Использование: Клевер.exe --cli <status|tabs|open|close|click|type|text|html|screenshot|downloads|vpn> [args]");
+            Console.WriteLine("Использование: Клевер.exe --cli <status|tabs|stats|open|close|reload|sleep|reset-visuals|click|type|text|html|screenshot|downloads|vpn> [args]");
             return 1;
         }
         string agentFile = Path.Combine(profileDir, "agent.json");
@@ -373,9 +430,13 @@ sealed partial class Browser
             {
                 "status" => http.GetAsync(baseUrl + "/status").GetAwaiter().GetResult(),
                 "tabs" => http.GetAsync(baseUrl + "/tabs").GetAwaiter().GetResult(),
+                "stats" => http.GetAsync(baseUrl + "/tabs/stats").GetAwaiter().GetResult(),
                 "downloads" => http.GetAsync(baseUrl + "/downloads").GetAwaiter().GetResult(),
                 "open" when cliIdx + 2 < args.Length => PostJson(http, baseUrl + "/tabs/new", new { url = args[cliIdx + 2] }),
                 "close" when cliIdx + 2 < args.Length => PostJson(http, baseUrl + $"/tabs/{args[cliIdx + 2]}/close", new { }),
+                "reload" when cliIdx + 2 < args.Length => PostJson(http, baseUrl + $"/tabs/{args[cliIdx + 2]}/reload", new { }),
+                "sleep" when cliIdx + 2 < args.Length => PostJson(http, baseUrl + $"/tabs/{args[cliIdx + 2]}/sleep", new { }),
+                "reset-visuals" when cliIdx + 2 < args.Length => PostJson(http, baseUrl + $"/tabs/{args[cliIdx + 2]}/reset-visuals", new { }),
                 "text" when cliIdx + 2 < args.Length => http.GetAsync(baseUrl + $"/tabs/{args[cliIdx + 2]}/text").GetAwaiter().GetResult(),
                 "html" when cliIdx + 2 < args.Length => http.GetAsync(baseUrl + $"/tabs/{args[cliIdx + 2]}/html").GetAwaiter().GetResult(),
                 "screenshot" when cliIdx + 2 < args.Length => http.GetAsync(baseUrl + $"/tabs/{args[cliIdx + 2]}/screenshot").GetAwaiter().GetResult(),

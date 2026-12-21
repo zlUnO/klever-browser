@@ -537,8 +537,8 @@ def main():
             except Exception as ex:
                 errors.append(f"{p.relative_to(root)}: YAML error: {ex}")
 
-    # 7. Python tools py_compile
-    py_files = sorted((root / "tools").glob("*.py"))
+    # 7. Python tools and server py_compile
+    py_files = sorted(list((root / "tools").glob("*.py")) + list((root / "server").glob("*.py")))
     for p in py_files:
         try:
             py_compile.compile(str(p), doraise=True)

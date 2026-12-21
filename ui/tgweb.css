@@ -982,18 +982,18 @@ body:is([data-theme="tgweb"],[data-theme="tgweb-light"]) .cmdItem.active{
 
 @media(prefers-reduced-motion:no-preference){
  body:is([data-theme="tgweb"],[data-theme="tgweb-light"]):not(.game):not(.eco):not(.still) #panel{
-  backdrop-filter:blur(20px) saturate(135%);
-  -webkit-backdrop-filter:blur(20px) saturate(135%);
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
  }
 
  body:is([data-theme="tgweb"],[data-theme="tgweb-light"]):not(.game):not(.eco):not(.still) #start #searchForm{
-  backdrop-filter:blur(17px) saturate(135%);
-  -webkit-backdrop-filter:blur(17px) saturate(135%);
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
  }
 
  body:is([data-theme="tgweb"],[data-theme="tgweb-light"]):not(.game):not(.eco):not(.still) #start #themeBtn{
-  backdrop-filter:blur(11px) saturate(125%);
-  -webkit-backdrop-filter:blur(11px) saturate(125%);
+  backdrop-filter:blur(6px);
+  -webkit-backdrop-filter:blur(6px);
  }
 }
 

@@ -220,7 +220,7 @@ sealed partial class Browser
             File.WriteAllText(tmp, JsonSerializer.Serialize(vaultMeta, VaultJsonOpts));
             File.Move(tmp, VaultMetaFile, true);
         }
-        catch { }
+        catch (Exception ex) { LogErr("vault-meta-save", ex); }
     }
 
     byte PeekVaultMode()
@@ -268,7 +268,7 @@ sealed partial class Browser
     [System.Runtime.InteropServices.DllImport("kernel32.dll")]
     static extern IntPtr LocalFree(IntPtr hMem);
 
-    static byte[]? TryDpapiProtect(byte[] plain)
+    internal static byte[]? TryDpapiProtect(byte[] plain)
     {
         if (!OperatingSystem.IsWindows()) return null;
         var inHandle = System.Runtime.InteropServices.GCHandle.Alloc(plain, System.Runtime.InteropServices.GCHandleType.Pinned);
@@ -289,7 +289,7 @@ sealed partial class Browser
         }
     }
 
-    static byte[]? TryDpapiUnprotect(byte[] protectedBytes)
+    internal static byte[]? TryDpapiUnprotect(byte[] protectedBytes)
     {
         if (!OperatingSystem.IsWindows()) return null;
         var inHandle = System.Runtime.InteropServices.GCHandle.Alloc(protectedBytes, System.Runtime.InteropServices.GCHandleType.Pinned);
@@ -358,9 +358,16 @@ sealed partial class Browser
                     // One-time migration from legacy XOR mask to Windows DPAPI
                     byte[] mask = GetLegacyXorMask();
                     byte[] raw = new byte[32];
-                    for (int i = 0; i < 32; i++) raw[i] = (byte)(stored[i] ^ mask[i]);
-                    try { SaveQuickKeyProtected(raw); } catch (Exception ex) { LogErr("vault-dpapi-migrate", ex); }
-                    return raw;
+                    try
+                    {
+                        for (int i = 0; i < 32; i++) raw[i] = (byte)(stored[i] ^ mask[i]);
+                        try { SaveQuickKeyProtected(raw); } catch (Exception ex) { LogErr("vault-dpapi-migrate", ex); }
+                        return raw;
+                    }
+                    finally
+                    {
+                        CryptographicOperations.ZeroMemory(mask);
+                    }
                 }
             }
         }
@@ -982,7 +989,7 @@ sealed partial class Browser
                 vaultKey = newKey;
                 vaultSalt = newSalt;
                 vaultMeta.hasMasterPassword = true;
-                try { if (File.Exists(VaultQuickKeyFile)) File.Delete(VaultQuickKeyFile); } catch { }
+                try { if (File.Exists(VaultQuickKeyFile)) File.Delete(VaultQuickKeyFile); } catch (Exception ex) { LogErr("vault-quickkey-delete", ex); }
                 SaveVaultEncrypted();
                 SyncVaultMetaFromData();
                 PublishVaultState(status: "Мастер-пароль установлен (PBKDF2-SHA256 + AES-256-GCM)");

@@ -6,6 +6,23 @@ namespace Klever;
 
 sealed partial class Browser
 {
+    static readonly Lazy<HashSet<string>> ExtraAdDomainSet = new(() => new HashSet<string>(ExtraAdDomains ?? [], StringComparer.OrdinalIgnoreCase));
+
+    static bool IsExtraAdDomain(string host)
+    {
+        if (string.IsNullOrEmpty(host)) return false;
+        var set = ExtraAdDomainSet.Value;
+        ReadOnlySpan<char> span = host.AsSpan().TrimEnd('.');
+        while (!span.IsEmpty)
+        {
+            if (set.Contains(span.ToString())) return true;
+            int dot = span.IndexOf('.');
+            if (dot < 0) break;
+            span = span[(dot + 1)..];
+        }
+        return false;
+    }
+
     static bool Web(string? value) =>
         Uri.TryCreate(value, UriKind.Absolute, out var u) && (u.Scheme is "http" or "https")
         && u.Host.Length > 0 && u.UserInfo.Length == 0 && u.Host != "ui.klever.invalid";
@@ -204,11 +221,11 @@ sealed partial class Browser
                 {
                     if (e.Response != null && e.Response.StatusCode == 0 && Uri.TryCreate(e.Request.Uri, UriKind.Absolute, out var u))
                     {
-                        if (ExtraAdDomains.Any(d => u.Host.EndsWith(d, StringComparison.OrdinalIgnoreCase)))
+                        if (IsExtraAdDomain(u.Host))
                             RecordBlockedAttempt(e.Request.Uri);
                     }
                 }
-                catch { }
+                catch (Exception ex) { LogErr("web-response-adcheck", ex); }
             };
             page.NewWindowRequested += (_, e) =>
             {
@@ -487,7 +504,7 @@ sealed partial class Browser
         if (query.Length == 0)
         {
             try { await page.ExecuteScriptAsync("window.getSelection()?.removeAllRanges()"); }
-            catch (Exception) { }
+            catch (Exception ex) { LogErr("find-clear", ex); }
             Send(new { findResult = new { found = false, cleared = true } });
             return;
         }
@@ -499,7 +516,7 @@ sealed partial class Browser
             bool found = raw.Trim() == "true";
             Send(new { findResult = new { found, cleared = false } });
         }
-        catch (Exception) { }
+        catch (Exception ex) { LogErr("find-in-page", ex); Send(new { findResult = new { found = false, cleared = false } }); }
     }
 
     void Ui(string action)

@@ -332,7 +332,7 @@ body[data-theme="winter"] #klvGift.show { display: block; }
  color: #eef7ff;
  font: 600 12px/1 Manrope, Segoe UI, sans-serif;
  cursor: pointer;
- backdrop-filter: blur(12px);
+ backdrop-filter: blur(6px);
  transition: transform 160ms ease, background-color 160ms ease;
 }
 #klvBlizzardBtn:hover { transform: translateY(-2px); background: rgba(24, 48, 82, 0.9); }
@@ -352,7 +352,7 @@ body[data-theme="winter"] #klvBlizzardBtn.show { display: inline-flex; }
  background: rgba(14, 28, 48, 0.72);
  border: 1px solid rgba(255, 216, 117, 0.36);
  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
- backdrop-filter: blur(10px);
+ backdrop-filter: blur(6px);
  pointer-events: none;
 }
 body[data-theme="winter"] #klvNyCountdown.show { display: inline-flex; align-items: center; gap: 6px; }

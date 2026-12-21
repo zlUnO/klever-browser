@@ -151,12 +151,17 @@ static class Program
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Klever", "Profile");
     }
 
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool AttachConsole(int dwProcessId);
+
     [STAThread]
     static void Main(string[] args)
     {
         // Single-EXE CLI mode talking to running Klever loopback agent API
         if (args.Contains("--cli"))
         {
+            if (OperatingSystem.IsWindows())
+                AttachConsole(-1); // ATTACH_PARENT_PROCESS so stdout/stderr appear in terminal
             string profileForCli = ResolveDefaultProfile(args);
             Environment.ExitCode = Browser.RunCli(args, profileForCli);
             return;

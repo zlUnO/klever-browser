@@ -461,7 +461,7 @@ sealed partial class Browser
                 using var fbCts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
                 if (await TryCheckViaRedirectAsync(repo, manual, fbCts.Token)) return;
             }
-            catch { }
+            catch (Exception fbEx) { LogErr("updater-redirect-fallback", fbEx); }
             // Strict silence on startup when offline/error
             if (manual)
             {
@@ -535,7 +535,7 @@ sealed partial class Browser
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { LogErr("updater-asset-probe", ex); }
 
             string notesText = "Найдена новая версия на GitHub Releases.";
             try
@@ -552,7 +552,7 @@ sealed partial class Browser
                     if (body.Length > 0) notesText = body;
                 }
             }
-            catch { }
+            catch (Exception ex) { LogErr("updater-release-notes", ex); }
 
             string htmlUrl = $"https://github.com/{repo}/releases/tag/{Uri.EscapeDataString(tag)}";
             string sumsUrl = $"{baseDl}/SHA256SUMS.txt";

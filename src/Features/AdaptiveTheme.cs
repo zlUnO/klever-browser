@@ -64,6 +64,11 @@ sealed partial class Browser
 
     void HandleAdaptiveTheme(JsonElement arg)
     {
+        if (arg.TryGetProperty("resetVisuals", out var rv) && rv.ValueKind == JsonValueKind.True)
+        {
+            _ = ResetTabVisualsAsync(selected);
+            return;
+        }
         if (arg.TryGetProperty("enabled", out var en) && en.ValueKind is JsonValueKind.True or JsonValueKind.False)
         {
             adaptiveThemeEnabled = en.GetBoolean();
@@ -77,6 +82,41 @@ sealed partial class Browser
             {
                 _ = ExtractAndSendAdaptivePaletteAsync(selected, true);
             }
+        }
+    }
+
+    async Task<bool> ResetTabVisualsAsync(Tab? tab)
+    {
+        if (tab?.View?.CoreWebView2 is not { } page) return false;
+        const string cleanupJs = """
+        (() => {
+          let removed = 0;
+          for (const id of ['__klvWinterSiteCss', '__klvSiteAnimCss', '__klvSelStyle', '__klvDarkStyle', '__klvCustomCss']) {
+            const el = document.getElementById(id);
+            if (el) { el.remove(); removed++; }
+          }
+          document.querySelectorAll('style[id^="__klv"], div[id^="__klv"], canvas[id^="__klv"]').forEach(el => {
+            el.remove(); removed++;
+          });
+          return removed;
+        })()
+        """;
+        try
+        {
+            winterTabAppliedSig.TryRemove(tab.Id, out _);
+            await page.ExecuteScriptAsync(cleanupJs);
+            if (tab == selected)
+            {
+                ApplyDwmCaptionTint(null);
+                Send(new { adaptiveTheme = new { reset = true } });
+                Notify("Визуальные эффекты сброшены для текущей вкладки.");
+            }
+            return true;
+        }
+        catch (Exception ex)
+        {
+            LogErr("reset-visuals", ex);
+            return false;
         }
     }
 

@@ -725,8 +725,8 @@ body.eco {
 
   background:#080b14c9;
 
-  backdrop-filter:blur(14px) saturate(115%);
-  -webkit-backdrop-filter:blur(14px) saturate(115%);
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
 }
 
 body[data-theme="tgweb-light"]:not(.game) #annotBackdrop {

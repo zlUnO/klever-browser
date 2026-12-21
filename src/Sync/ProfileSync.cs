@@ -35,6 +35,24 @@ sealed class ProfileSyncConfig
             var cfg = JsonSerializer.Deserialize<ProfileSyncConfig>(File.ReadAllText(path));
             if (cfg == null) return new();
             cfg.selection ??= new();
+            if (!string.IsNullOrEmpty(cfg.token) && cfg.token.StartsWith("dpapi:", StringComparison.Ordinal))
+            {
+                try
+                {
+                    byte[] enc = Convert.FromBase64String(cfg.token["dpapi:".Length..]);
+                    byte[]? dec = Browser.TryDpapiUnprotect(enc);
+                    if (dec != null)
+                    {
+                        cfg.token = Encoding.UTF8.GetString(dec);
+                        CryptographicOperations.ZeroMemory(dec);
+                    }
+                    else
+                    {
+                        cfg.token = "";
+                    }
+                }
+                catch { cfg.token = ""; }
+            }
             return cfg;
         }
         catch { return new(); }
@@ -43,8 +61,33 @@ sealed class ProfileSyncConfig
     public void Save(string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path) ?? ".");
+        string storedToken = token;
+        if (!string.IsNullOrEmpty(token) && !token.StartsWith("dpapi:", StringComparison.Ordinal))
+        {
+            byte[] raw = Encoding.UTF8.GetBytes(token);
+            try
+            {
+                byte[]? enc = Browser.TryDpapiProtect(raw);
+                if (enc != null)
+                    storedToken = "dpapi:" + Convert.ToBase64String(enc);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(raw);
+            }
+        }
+        var diskCopy = new ProfileSyncConfig
+        {
+            serverUrl = serverUrl,
+            account = account,
+            token = storedToken,
+            lastEtag = lastEtag,
+            lastSyncUtc = lastSyncUtc,
+            lastStatus = lastStatus,
+            selection = selection
+        };
         string tmp = path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+        File.WriteAllText(tmp, JsonSerializer.Serialize(diskCopy, new JsonSerializerOptions { WriteIndented = true }));
         File.Move(tmp, path, true);
     }
 }
