@@ -252,6 +252,7 @@ sealed partial class Browser : Form
         StopModule(DisposeParkedDownloadHosts);
         StopModule(StopAgentServer);
         StopModule(CleanupEphemeralContainers);
+        StopModule(DisposeNativePopups);
     }
 
     // Сборка интерфейса из встроенных ресурсов.

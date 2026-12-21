@@ -770,6 +770,8 @@ sealed partial class Browser
         return rules.ToArray();
     }
 
+    static readonly Regex AbpDomainRx = new(@"^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     // Live Adblock Plus syntax parser & compiler -> MV3 DNR rules + cosmetic CSS
     static (List<object> rules, List<string> selectors) CompileAbpLists(IEnumerable<string> rawLists, int maxRules = 15000, int maxSelectors = 2500)
     {
@@ -779,8 +781,6 @@ sealed partial class Browser
         var rules = new List<object>();
         var selectors = new List<string>();
         int nextId = 100001;
-
-        var domainRx = new Regex(@"^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         foreach (string content in rawLists)
         {
@@ -834,7 +834,7 @@ sealed partial class Browser
                 int caretIdx = s.IndexOf('^');
                 if (caretIdx >= 0) s = s[..caretIdx];
                 if (s.Contains('/') || s.Contains('*') || s.Contains('?')) continue;
-                if (!domainRx.IsMatch(s)) continue;
+                if (!AbpDomainRx.IsMatch(s)) continue;
 
                 string domain = s.ToLowerInvariant();
                 if (isAllow)

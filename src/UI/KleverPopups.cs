@@ -225,8 +225,21 @@ partial class Browser
     void PositionMediaPopup()
     {
         if (nativeMediaPopup == null || nativeMediaPopup.IsDisposed) return;
-        Point bottomLeft = shell.PointToScreen(new Point(64, Math.Max(80, shell.ClientSize.Height - nativeMediaPopup.Height - 16)));
+        Point bottomLeft = shell.PointToScreen(new Point(Px(64), Math.Max(Px(80), shell.ClientSize.Height - nativeMediaPopup.Height - Px(16))));
         nativeMediaPopup.Location = bottomLeft;
+    }
+
+    void DisposeNativePopups()
+    {
+        try { if (nativeTabPreview is { IsDisposed: false }) { nativeTabPreview.Hide(); nativeTabPreview.Dispose(); } }
+        catch (Exception ex) { LogErr("popups-dispose", ex); }
+        try { if (nativeMediaPopup is { IsDisposed: false }) { nativeMediaPopup.Hide(); nativeMediaPopup.Dispose(); } }
+        catch (Exception ex) { LogErr("popups-dispose", ex); }
+        try { if (nativeQuickMenu is { IsDisposed: false }) { nativeQuickMenu.Hide(); nativeQuickMenu.Dispose(); } }
+        catch (Exception ex) { LogErr("popups-dispose", ex); }
+        nativeTabPreview = null;
+        nativeMediaPopup = null;
+        nativeQuickMenu = null;
     }
 
     void HideMediaPopup()

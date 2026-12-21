@@ -357,8 +357,15 @@ sealed partial class Browser
                 }
                 break;
             case "doh":
-                prefs.dohMode = arg.TryGetProperty("mode", out var dm) ? dm.GetString() ?? "system" : "system";
-                prefs.dohCustom = arg.TryGetProperty("custom", out var dc) ? dc.GetString() ?? "" : "";
+                string newDohMode = arg.TryGetProperty("mode", out var dm) ? dm.GetString() ?? "system" : "system";
+                string newDohCustom = arg.TryGetProperty("custom", out var dc) ? (dc.GetString() ?? "").Trim() : "";
+                if (newDohMode == "custom" && (!Uri.TryCreate(newDohCustom, UriKind.Absolute, out var dohUri) || dohUri.Scheme != "https"))
+                {
+                    Notify("Укажите корректный HTTPS URL для пользовательского DoH (например, https://dns.example/dns-query).");
+                    break;
+                }
+                prefs.dohMode = newDohMode;
+                prefs.dohCustom = newDohCustom;
                 Dirty(); PublishPrivacyState();
                 Notify("DNS поверх HTTPS сохранён. Применится после перезапуска браузера.");
                 break;
