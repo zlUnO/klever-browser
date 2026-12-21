@@ -1,25 +1,25 @@
 /* Klever v3.0.1 — Obsidian v2 Design Layer (anti-ui-slop aligned)
- * Clear visual hierarchy, unified spacing/radius/border rhythm, 8 curated themes,
- * sandboxed Custom Widgets grid, sleek first-run Default Browser banner.
+ * Native Klever widget language: refined dark surfaces, 1px hairline borders,
+ * subtle top inner highlight, tabular Manrope numerals, zero generic box-slop.
  */
 
 :root {
   --k-bg: #0c0f16;
   --k-surface: #131823;
   --k-surface-2: #19202e;
-  --k-hover: rgba(255, 255, 255, 0.065);
-  --k-active: rgba(255, 255, 255, 0.11);
-  --k-border: rgba(255, 255, 255, 0.085);
-  --k-border-hi: rgba(255, 255, 255, 0.18);
+  --k-hover: rgba(255, 255, 255, 0.068);
+  --k-active: rgba(255, 255, 255, 0.12);
+  --k-border: rgba(255, 255, 255, 0.09);
+  --k-border-hi: rgba(255, 255, 255, 0.2);
   --k-text: #eef3fb;
   --k-muted: #8f9db5;
-  --k-accent: #7ce2ff;
+  --k-accent: var(--accent, #7ce2ff);
   --k-radius-s: 8px;
   --k-radius-m: 12px;
-  --k-radius-l: 16px;
+  --k-radius-l: 18px;
 }
 
-/* 8 Brand-New Curated Themes */
+/* 8 Curated Obsidian v2 Themes */
 body[data-ktheme="obsidian-noir"] { --bg: #07080b; --bar: #0c0e14; --panel: #0e1118; --accent: #94a3b8; --k-accent: #cbd5e1; --k-bg: #07080b; --k-surface: #10131a; }
 body[data-ktheme="nordic-mist"]   { --bg: #141a22; --bar: #19212c; --panel: #1b2430; --accent: #88c0d0; --k-accent: #88c0d0; --k-bg: #141a22; --k-surface: #1e2734; }
 body[data-ktheme="cyber-emerald"] { --bg: #081210; --bar: #0d1c18; --panel: #0e1f1b; --accent: #34d399; --k-accent: #34d399; --k-bg: #081210; --k-surface: #11241f; }
@@ -29,12 +29,12 @@ body[data-ktheme="sakura-velvet"] { --bg: #160e15; --bar: #1f141e; --panel: #221
 body[data-ktheme="ocean-abyss"]   { --bg: #06131c; --bar: #0a1c28; --panel: #0c202e; --accent: #22d3ee; --k-accent: #22d3ee; --k-bg: #06131c; --k-surface: #102636; }
 body[data-ktheme="solar-paper"]   { --bg: #1b1812; --bar: #242018; --panel: #28231b; --accent: #fbbf24; --k-accent: #fbbf24; --k-bg: #1b1812; --k-surface: #2f291f; }
 
-/* Consistent focus rings & crisp typography */
+/* Focus rings only for keyboard navigation (zero ugly mouse outlines) */
 #address:focus-visible,
 #search:focus-visible,
 button:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--k-accent) 70%, transparent);
-  outline-offset: 1px;
+  outline: 2px solid color-mix(in srgb, var(--k-accent) 65%, transparent);
+  outline-offset: 2px;
 }
 
 /* First-run Default Browser Banner (non-blocking bottom pill) */
@@ -46,13 +46,13 @@ button:focus-visible {
   z-index: 9850;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  max-width: min(560px, calc(100vw - 32px));
+  gap: 14px;
+  padding: 10px 14px 10px 16px;
+  max-width: min(540px, calc(100vw - 32px));
   border-radius: 14px;
-  background: rgba(16, 21, 32, 0.96);
+  background: linear-gradient(180deg, rgba(22, 29, 44, 0.96), rgba(13, 18, 28, 0.96));
   border: 1px solid var(--k-border-hi);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 16px 40px rgba(0, 0, 0, 0.5);
   color: var(--k-text);
   font-size: 13px;
 }
@@ -70,91 +70,223 @@ button:focus-visible {
 }
 #klvDefaultBanner button.primary {
   background: var(--k-accent);
-  color: #091018;
+  color: #08121a;
   border-color: transparent;
 }
 
-/* New-Tab Custom Widgets Grid */
-#klvWidgetsDock {
-  width: min(920px, calc(100% - 48px));
-  margin: 18px auto 28px;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 12px;
+/* ── Redesigned New-Tab Bento Widgets Dock ───────────────────────────────── */
+#klvWidgetsWrap {
+  width: min(860px, calc(100% - 48px));
+  margin: 22px auto 32px;
   position: relative;
   z-index: 6;
 }
-body.klv-site-active #klvWidgetsDock,
-body.hasPage #klvWidgetsDock { display: none !important; }
+body.klv-site-active #klvWidgetsWrap,
+body.hasPage #klvWidgetsWrap { display: none !important; }
+
+.klvDockBar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+#klvWidgetsWrap:hover .klvDockBar,
+#klvWidgetsWrap:focus-within .klvDockBar { opacity: 1; }
+
+.klvDockEditBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--k-border);
+  background: rgba(14, 19, 30, 0.72);
+  color: var(--k-muted);
+  font: 600 11.5px Manrope, "Segoe UI", sans-serif;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.klvDockEditBtn:hover {
+  color: var(--k-text);
+  border-color: var(--k-border-hi);
+  background: rgba(24, 32, 48, 0.88);
+}
+
+#klvWidgetsDock {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  align-items: stretch;
+}
 
 .klvWidgetCard {
-  background: rgba(15, 20, 30, 0.84);
-  border: 1px solid var(--k-border);
-  border-radius: 14px;
-  padding: 12px 14px;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(155deg, rgba(23, 30, 44, 0.78), rgba(11, 16, 26, 0.82));
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--k-radius-l);
+  padding: 15px 17px;
   color: var(--k-text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 26px rgba(0, 0, 0, 0.28);
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  min-height: 112px;
-  transition: border-color 0.16s ease, transform 0.16s ease;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 118px;
+  transition: border-color 0.18s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
+}
+.klvWidgetCard::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--k-accent) 45%, transparent), transparent);
+  opacity: 0.7;
+  pointer-events: none;
 }
 .klvWidgetCard:hover {
-  border-color: var(--k-border-hi);
-  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--k-accent) 36%, rgba(255, 255, 255, 0.14));
+  transform: translateY(-2px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 16px 34px rgba(0, 0, 0, 0.36);
 }
 .klvWidgetCard.wide { grid-column: span 2; }
+
 .klvWidgetHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 11.5px;
+  gap: 8px;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--k-muted);
+  color: color-mix(in srgb, var(--k-muted) 92%, var(--k-accent));
+}
+.klvWidgetDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--k-accent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--k-accent) 65%, transparent);
+  flex: none;
+}
+
+.klvWidgetClockRow {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
 }
 .klvWidgetClock {
-  font-size: 32px;
-  font-weight: 700;
+  font-family: Manrope, "Segoe UI", system-ui, sans-serif;
+  font-size: 36px;
+  font-weight: 750;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
-  line-height: 1.05;
+  line-height: 1;
+  color: #f8fbff;
+}
+.klvWidgetSec {
+  font-family: Manrope, "Segoe UI", sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--k-accent);
+  opacity: 0.85;
 }
 .klvWidgetSub {
   font-size: 12.5px;
+  font-weight: 500;
   color: var(--k-muted);
+  line-height: 1.3;
 }
+
+/* Stat pill inside memory/tabs widget */
+.klvStatPills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+.klvStatPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #d7e2f2;
+}
+
+/* Pomodoro ring */
+.klvPomoWrap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.klvPomoRing {
+  width: 54px;
+  height: 54px;
+  flex: none;
+  transform: rotate(-90deg);
+}
+.klvPomoRing circle { fill: none; stroke-width: 4.5; }
+.klvPomoTrack { stroke: rgba(255, 255, 255, 0.1); }
+.klvPomoProg {
+  stroke: var(--k-accent);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.35s ease;
+}
+
 .klvWidgetInput,
 .klvWidgetArea {
   width: 100%;
   background: rgba(255, 255, 255, 0.045);
-  border: 1px solid var(--k-border);
-  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  border-radius: 10px;
   color: var(--k-text);
-  padding: 7px 9px;
-  font: inherit;
-  font-size: 12.5px;
+  padding: 8px 10px;
+  font: 500 12.5px/1.4 Manrope, "Segoe UI", sans-serif;
   box-sizing: border-box;
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
-.klvWidgetArea { min-height: 76px; resize: vertical; }
+.klvWidgetInput:focus,
+.klvWidgetArea:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--k-accent) 55%, transparent);
+  background: rgba(255, 255, 255, 0.07);
+}
+.klvWidgetArea { min-height: 74px; resize: none; }
 .klvWidgetRow { display: flex; gap: 6px; align-items: center; }
 .klvWidgetBtn {
-  padding: 5px 10px;
-  border-radius: 8px;
+  padding: 6px 11px;
+  border-radius: 9px;
   border: 1px solid var(--k-border);
-  background: var(--k-hover);
+  background: rgba(255, 255, 255, 0.06);
   color: var(--k-text);
-  font-size: 12px;
-  font-weight: 600;
+  font: 600 12px Manrope, "Segoe UI", sans-serif;
   cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
 }
-.klvWidgetBtn:hover { background: var(--k-active); }
+.klvWidgetBtn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: var(--k-border-hi);
+}
+.klvWidgetBtn.primary {
+  background: var(--k-accent);
+  color: #08121a;
+  border-color: transparent;
+}
 .klvWidgetFrame {
   width: 100%;
-  height: 128px;
+  height: 126px;
   border: 0;
-  border-radius: 10px;
-  background: transparent;
+  border-radius: 12px;
+  background: rgba(6, 10, 18, 0.35);
 }
 
 /* Modal Studio for Widgets / Themes / Sounds */
@@ -164,43 +296,43 @@ body.hasPage #klvWidgetsDock { display: none !important; }
   z-index: 9920;
   display: grid;
   place-items: center;
-  background: rgba(5, 8, 14, 0.62);
+  background: rgba(5, 8, 14, 0.66);
 }
 #klvV301Modal[hidden] { display: none !important; }
 #klvV301Box {
   width: min(680px, calc(100vw - 32px));
   max-height: min(82vh, 720px);
   overflow: auto;
-  background: #101520;
+  background: linear-gradient(180deg, #151c2a, #0e131d);
   border: 1px solid var(--k-border-hi);
-  border-radius: 18px;
-  padding: 18px 20px;
+  border-radius: 20px;
+  padding: 20px 22px;
   color: var(--k-text);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 28px 72px rgba(0, 0, 0, 0.58);
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 .k301-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
   gap: 8px;
 }
 .k301-chip {
-  padding: 9px 10px;
-  border-radius: 11px;
+  padding: 10px 12px;
+  border-radius: 12px;
   border: 1px solid var(--k-border);
-  background: var(--k-surface);
+  background: rgba(255, 255, 255, 0.035);
   color: var(--k-text);
   cursor: pointer;
-  font-size: 12.5px;
-  font-weight: 600;
+  font: 600 12.5px Manrope, "Segoe UI", sans-serif;
   text-align: left;
+  transition: border-color 0.14s ease, background 0.14s ease;
 }
 .k301-chip:hover,
 .k301-chip.active {
   border-color: var(--k-accent);
-  background: rgba(124, 226, 255, 0.12);
+  background: color-mix(in srgb, var(--k-accent) 14%, transparent);
 }
 .k301-head {
   display: flex;
@@ -208,20 +340,20 @@ body.hasPage #klvWidgetsDock { display: none !important; }
   justify-content: space-between;
   gap: 8px;
 }
-.k301-head h3 { margin: 0; font-size: 16px; }
+.k301-head h3 { margin: 0; font-size: 16px; font-weight: 700; }
 .k301-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 10px;
-  border-radius: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
   border: 1px solid var(--k-border);
-  background: var(--k-surface);
-  font-size: 12.5px;
+  background: rgba(255, 255, 255, 0.035);
+  font-size: 13px;
 }
 
 @media (max-width: 720px) {
   .klvWidgetCard.wide { grid-column: span 1; }
-  #klvWidgetsDock { width: calc(100% - 24px); }
+  #klvWidgetsWrap { width: calc(100% - 24px); }
 }

@@ -16,6 +16,9 @@
 !/docs/images/
 /docs/images/*
 !/docs/images/*.jpg
+!/docs/assets/
+/docs/assets/*
+!/docs/assets/*.svg
 !/scripts/
 /scripts/*
 !/scripts/*.ps1

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="28" viewBox="0 0 144 28">
+  <rect width="144" height="28" rx="7" fill="#0d131d" stroke="#a78bfa" stroke-opacity="0.42"/>
+  <circle cx="17" cy="14" r="4" fill="#a78bfa"/>
+  <text x="29" y="18.2" fill="#e2e8f0" font-family="Segoe UI,system-ui,sans-serif" font-size="12" font-weight="600">0 Telemetry</text>
+</svg>

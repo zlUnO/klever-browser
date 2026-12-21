@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="176" height="28" viewBox="0 0 176 28">
+  <rect width="176" height="28" rx="7" fill="#0d131d" stroke="#22d3ee" stroke-opacity="0.38"/>
+  <path d="M16 9l5-1v6h-5V9zm6-1.2L29 6.5V14h-7V7.8zM16 15h5v5.2l-5-.8V15zm6 0h7v7.5l-7-1.1V15z" fill="#67e8f9" transform="translate(-3,0) scale(0.95)"/>
+  <text x="38" y="18.2" fill="#e2e8f0" font-family="Segoe UI,system-ui,sans-serif" font-size="12" font-weight="600">Windows 10/11 x64</text>
+</svg>

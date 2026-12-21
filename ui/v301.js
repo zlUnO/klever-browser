@@ -141,19 +141,31 @@
 
   window.kleverThemesV301 = { list: THEMES, apply: applyKTheme, current: () => localStorage.getItem(THEME_KEY) || "" };
 
-  // ── 3. Custom New-Tab Widgets Engine (Built-in + Sandboxed HTML/CSS/JS) ────
+  // ── 3. Custom New-Tab Bento Widgets Engine ─────────────────────────────────
   let widgets = [];
   let clockTimer = 0;
 
   function ensureWidgetsDock() {
-    let dock = document.getElementById("klvWidgetsDock");
-    if (!dock) {
-      dock = document.createElement("div");
+    let wrap = document.getElementById("klvWidgetsWrap");
+    if (!wrap) {
+      wrap = document.createElement("section");
+      wrap.id = "klvWidgetsWrap";
+      wrap.setAttribute("aria-label", "Виджеты главного экрана");
+      const bar = document.createElement("div");
+      bar.className = "klvDockBar";
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "klvDockEditBtn";
+      edit.textContent = "Настроить виджеты";
+      edit.onclick = () => openStudioModal("widgets");
+      bar.appendChild(edit);
+      const dock = document.createElement("div");
       dock.id = "klvWidgetsDock";
+      wrap.append(bar, dock);
       const center = document.getElementById("center") || document.body;
-      center.appendChild(dock);
+      center.appendChild(wrap);
     }
-    return dock;
+    return wrap.querySelector("#klvWidgetsDock");
   }
 
   function renderWidgets() {
@@ -167,52 +179,77 @@
       head.className = "klvWidgetHead";
       const ttl = document.createElement("span");
       ttl.textContent = w.title || "Виджет";
-      head.appendChild(ttl);
+      const dot = document.createElement("i");
+      dot.className = "klvWidgetDot";
+      head.append(ttl, dot);
       card.appendChild(head);
 
       if (w.kind === "clock") {
+        const row = document.createElement("div");
+        row.className = "klvWidgetClockRow";
         const clk = document.createElement("div");
         clk.className = "klvWidgetClock";
         clk.dataset.klvClock = "1";
+        const sec = document.createElement("span");
+        sec.className = "klvWidgetSec";
+        sec.dataset.klvSec = "1";
+        row.append(clk, sec);
         const dt = document.createElement("div");
         dt.className = "klvWidgetSub";
         dt.dataset.klvDate = "1";
         const upd = () => {
           const now = new Date();
           clk.textContent = now.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+          sec.textContent = ":" + String(now.getSeconds()).padStart(2, "0");
           dt.textContent = now.toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" });
         };
         upd();
-        card.append(clk, dt);
+        card.append(row, dt);
       } else if (w.kind === "stats") {
-        const cnt = (typeof tabs !== "undefined" && Array.isArray(tabs)) ? tabs.length : 1;
-        const sub = document.createElement("div");
-        sub.className = "klvWidgetClock";
-        sub.textContent = cnt;
-        const lbl = document.createElement("div");
-        lbl.className = "klvWidgetSub";
-        lbl.textContent = "открытых вкладок · нажмите для RAM";
+        const list = (typeof tabs !== "undefined" && Array.isArray(tabs)) ? tabs : [];
+        const cnt = list.length || 1;
+        const asleep = list.filter(t => t && t.asleep).length;
+        const num = document.createElement("div");
+        num.className = "klvWidgetClock";
+        num.textContent = cnt;
+        const pills = document.createElement("div");
+        pills.className = "klvStatPills";
+        pills.innerHTML = `<span class="klvStatPill">активных ${Math.max(1, cnt - asleep)}</span><span class="klvStatPill">спят ${asleep}</span>`;
         card.style.cursor = "pointer";
+        card.title = "Нажмите для отчёта RAM";
         card.onclick = () => sendSafe("power", { action: "memoryStats" });
-        card.append(sub, lbl);
+        card.append(num, pills);
       } else if (w.kind === "notes") {
         const ta = document.createElement("textarea");
         ta.className = "klvWidgetArea";
-        ta.placeholder = "Заметка…";
+        ta.placeholder = "Быстрая мысль или ссылка…";
         const nk = "klever.wnote." + w.id;
         try { ta.value = localStorage.getItem(nk) || ""; } catch {}
         ta.addEventListener("input", () => { try { localStorage.setItem(nk, ta.value); } catch {} });
         card.appendChild(ta);
       } else if (w.kind === "pomodoro") {
-        let left = 25 * 60, iv = 0;
+        const total = 25 * 60;
+        const circ = 2 * Math.PI * 22;
+        let left = total, iv = 0;
+        const wrap = document.createElement("div");
+        wrap.className = "klvPomoWrap";
+        wrap.innerHTML = `<svg class="klvPomoRing" viewBox="0 0 54 54"><circle class="klvPomoTrack" cx="27" cy="27" r="22"/><circle class="klvPomoProg" cx="27" cy="27" r="22" stroke-dasharray="${circ}" stroke-dashoffset="0"/></svg>`;
+        const prog = wrap.querySelector(".klvPomoProg");
+        const meta = document.createElement("div");
+        meta.style.cssText = "display:flex;flex-direction:column;gap:8px;min-width:0;flex:1";
         const t = document.createElement("div");
         t.className = "klvWidgetClock";
+        t.style.fontSize = "26px";
         const fmt = () => `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
-        t.textContent = fmt();
+        const paint = () => {
+          t.textContent = fmt();
+          prog.style.strokeDashoffset = String(circ * (1 - left / total));
+        };
+        paint();
         const row = document.createElement("div");
         row.className = "klvWidgetRow";
         const start = document.createElement("button");
-        start.className = "klvWidgetBtn";
+        start.className = "klvWidgetBtn primary";
         start.textContent = "Старт";
         start.onclick = () => {
           if (iv) { clearInterval(iv); iv = 0; start.textContent = "Старт"; return; }
@@ -220,21 +257,24 @@
           start.textContent = "Пауза";
           iv = setInterval(() => {
             if (left <= 0) { clearInterval(iv); iv = 0; playSound("focusBreak"); start.textContent = "Старт"; return; }
-            left--; t.textContent = fmt();
+            left--; paint();
           }, 1000);
         };
         const reset = document.createElement("button");
         reset.className = "klvWidgetBtn";
         reset.textContent = "Сброс";
-        reset.onclick = () => { clearInterval(iv); iv = 0; left = 25 * 60; t.textContent = fmt(); start.textContent = "Старт"; };
+        reset.onclick = () => { clearInterval(iv); iv = 0; left = total; paint(); start.textContent = "Старт"; };
         row.append(start, reset);
-        card.append(t, row);
+        meta.append(t, row);
+        wrap.appendChild(meta);
+        card.appendChild(wrap);
       } else if (w.kind === "calc") {
         const inp = document.createElement("input");
         inp.className = "klvWidgetInput";
         inp.placeholder = "2 + 2 * 5";
         const out = document.createElement("div");
-        out.className = "klvWidgetSub";
+        out.className = "klvWidgetClock";
+        out.style.fontSize = "24px";
         out.textContent = "= 0";
         inp.addEventListener("input", () => {
           const clean = inp.value.replace(/[^0-9+\-*/().\s]/g, "");
@@ -250,25 +290,25 @@
         let items = [];
         try { items = JSON.parse(localStorage.getItem(ck) || "[]"); } catch {}
         const list = document.createElement("div");
-        list.style.cssText = "display:flex;flex-direction:column;gap:4px;font-size:12.5px";
+        list.style.cssText = "display:flex;flex-direction:column;gap:5px;font-size:12.5px";
         const draw = () => {
           list.innerHTML = "";
           items.forEach((it, idx) => {
             const row = document.createElement("label");
-            row.style.cssText = "display:flex;align-items:center;gap:6px;cursor:pointer";
+            row.style.cssText = "display:flex;align-items:center;gap:7px;cursor:pointer";
             const cb = document.createElement("input");
             cb.type = "checkbox"; cb.checked = !!it.done;
             cb.onchange = () => { items[idx].done = cb.checked; localStorage.setItem(ck, JSON.stringify(items)); playSound("toggleOn"); draw(); };
             const sp = document.createElement("span");
             sp.textContent = it.text;
-            if (it.done) sp.style.textDecoration = "line-through";
+            if (it.done) sp.style.cssText = "text-decoration:line-through;opacity:.55";
             row.append(cb, sp);
             list.appendChild(row);
           });
         };
         const add = document.createElement("input");
         add.className = "klvWidgetInput";
-        add.placeholder = "Добавить задачу + Enter";
+        add.placeholder = "Задача + Enter";
         add.addEventListener("keydown", e => {
           if (e.key === "Enter" && add.value.trim()) {
             items.push({ text: add.value.trim(), done: false });
@@ -280,11 +320,10 @@
         draw();
         card.append(list, add);
       } else {
-        // Sandboxed custom HTML/CSS/JS widget
         const frame = document.createElement("iframe");
         frame.className = "klvWidgetFrame";
         frame.setAttribute("sandbox", "allow-scripts");
-        frame.srcdoc = `<!doctype html><meta charset="utf-8"><style>body{margin:0;color:#eef3fb;font:13px/1.4 system-ui,sans-serif;background:transparent}${w.css || ""}</style>${w.html || ""}<script>${w.js || ""}<\/script>`;
+        frame.srcdoc = `<!doctype html><meta charset="utf-8"><style>body{margin:0;color:#eef3fb;font:13px/1.4 Manrope,system-ui,sans-serif;background:transparent}${w.css || ""}</style>${w.html || ""}<script>${w.js || ""}<\/script>`;
         card.appendChild(frame);
       }
       dock.appendChild(card);
@@ -295,10 +334,11 @@
       clockTimer = setInterval(() => {
         if (document.hidden) return;
         const now = new Date();
-        document.querySelectorAll("[data-klv-clock]").forEach(el => {
-          el.textContent = now.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
-        });
-      }, 15000);
+        const hm = now.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+        const sc = ":" + String(now.getSeconds()).padStart(2, "0");
+        document.querySelectorAll("[data-klv-clock]").forEach(el => { el.textContent = hm; });
+        document.querySelectorAll("[data-klv-sec]").forEach(el => { el.textContent = sc; });
+      }, 1000);
     }
   }
 
@@ -326,7 +366,7 @@
         <button class="klvWidgetBtn" data-k301-tab="widgets">Виджеты</button>
         <button class="klvWidgetBtn" data-k301-tab="themes">Темы</button>
         <button class="klvWidgetBtn" data-k301-tab="sounds">Звуки</button>
-        <button class="klvWidgetBtn" data-k301-close="1">✕</button>
+        <button class="klvWidgetBtn" data-k301-close="1">Закрыть</button>
       </div>
     </div>`;
 
@@ -339,7 +379,7 @@
     } else if (mode === "sounds") {
       body = `
         <div class="klvWidgetRow">
-          <button class="klvWidgetBtn" data-k301-snd-toggle="1">${soundCfg.enabled ? "Звук: ВКЛ" : "Звук: ВЫКЛ"}</button>
+          <button class="klvWidgetBtn ${soundCfg.enabled ? "primary" : ""}" data-k301-snd-toggle="1">${soundCfg.enabled ? "Звук: ВКЛ" : "Звук: ВЫКЛ"}</button>
           <input type="range" min="0" max="1" step="0.05" value="${soundCfg.volume}" data-k301-snd-vol="1" style="flex:1">
         </div>
         <div class="k301-grid">${Object.keys(PACKS).map(p =>
@@ -352,18 +392,18 @@
             <span><b>${w.title}</b> <small style="opacity:.6">(${w.kind})</small></span>
             <div class="klvWidgetRow">
               <button class="klvWidgetBtn" data-k301-wtog="${w.id}">${w.enabled ? "Скрыть" : "Показать"}</button>
-              <button class="klvWidgetBtn" data-k301-wdel="${w.id}">✕</button>
+              <button class="klvWidgetBtn" data-k301-wdel="${w.id}">Удалить</button>
             </div>
           </div>`).join("")}
         </div>
-        <div style="border-top:1px solid var(--k-border);padding-top:10px;display:flex;flex-direction:column;gap:6px">
-          <b>Добавить свой виджет (HTML / CSS / JS, в песочнице)</b>
+        <div style="border-top:1px solid var(--k-border);padding-top:12px;display:flex;flex-direction:column;gap:7px">
+          <b>Добавить свой виджет (HTML / CSS / JS в песочнице)</b>
           <input id="k301Title" class="klvWidgetInput" placeholder="Название виджета">
-          <textarea id="k301Html" class="klvWidgetArea" placeholder="HTML: &lt;div id='x'&gt;Привет!&lt;/div&gt;"></textarea>
+          <textarea id="k301Html" class="klvWidgetArea" placeholder="HTML: &lt;div id='x'&gt;Привет&lt;/div&gt;"></textarea>
           <textarea id="k301Css" class="klvWidgetArea" placeholder="CSS: #x { color: #7ce2ff; font-weight: 700; }"></textarea>
-          <textarea id="k301Js" class="klvWidgetArea" placeholder="JS: document.getElementById('x').textContent += ' 🚀'"></textarea>
+          <textarea id="k301Js" class="klvWidgetArea" placeholder="JS: document.getElementById('x').textContent += '!'"></textarea>
           <div class="klvWidgetRow">
-            <button class="klvWidgetBtn" data-k301-wadd="1">Добавить виджет</button>
+            <button class="klvWidgetBtn primary" data-k301-wadd="1">Добавить виджет</button>
             <button class="klvWidgetBtn" data-k301-wexp="1">Экспорт JSON</button>
           </div>
         </div>`;
