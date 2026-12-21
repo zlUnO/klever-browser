@@ -431,13 +431,18 @@
         `<button class="k301-chip ${cur === id ? "active" : ""}" data-k301-theme="${id}">${label}</button>`
       ).join("")}</div>`;
     } else if (mode === "sounds") {
+      const packLabels = { soft: "Мягкий", mechanical: "Механика", cyber: "Кибер" };
       body = `
         <div class="klvWidgetRow">
-          <button class="klvWidgetBtn ${soundCfg.enabled ? "primary" : ""}" data-k301-snd-toggle="1">${soundCfg.enabled ? "Звук: ВКЛ" : "Звук: ВЫКЛ"}</button>
+          <label class="ksh-switch-label" style="flex:none">
+            <span>Звуки интерфейса</span>
+            <input type="checkbox" ${soundCfg.enabled ? "checked" : ""} data-k301-snd-toggle="1">
+          </label>
           <input type="range" min="0" max="1" step="0.05" value="${soundCfg.volume}" data-k301-snd-vol="1" style="flex:1">
+          <span class="ksh-val">${Math.round(soundCfg.volume * 100)}%</span>
         </div>
-        <div class="k301-grid">${Object.keys(PACKS).map(p =>
-          `<button class="k301-chip ${soundCfg.pack === p ? "active" : ""}" data-k301-snd-pack="${p}">${p}</button>`
+        <div class="k301-grid">${Object.keys(PACKS).map(pk =>
+          `<button type="button" class="k301-chip ${soundCfg.pack === pk ? "active" : ""}" data-k301-snd-pack="${pk}">${packLabels[pk] || pk}</button>`
         ).join("")}</div>`;
     } else {
       body = `
@@ -473,7 +478,7 @@
     box.querySelector("[data-k301-close]")?.addEventListener("click", () => { modal.hidden = true; });
     box.querySelectorAll("[data-k301-theme]").forEach(b => b.onclick = () => { applyKTheme(b.dataset.k301Theme); playSound("success"); openStudioModal("themes"); });
     box.querySelectorAll("[data-k301-snd-pack]").forEach(b => b.onclick = () => { window.kleverSounds.setPack(b.dataset.k301SndPack); openStudioModal("sounds"); });
-    box.querySelector("[data-k301-snd-toggle]")?.addEventListener("click", () => { window.kleverSounds.toggle(); openStudioModal("sounds"); });
+    box.querySelector("[data-k301-snd-toggle]")?.addEventListener("change", e => { if (!!e.target.checked !== !!soundCfg.enabled) window.kleverSounds.toggle(); });
     box.querySelector("[data-k301-snd-vol]")?.addEventListener("input", e => window.kleverSounds.setVolume(e.target.value));
     box.querySelectorAll("[data-k301-wtog]").forEach(b => b.onclick = () => sendSafe("v301Widgets", { action: "toggle", id: b.dataset.k301Wtog }));
     box.querySelectorAll("[data-k301-wdel]").forEach(b => b.onclick = () => sendSafe("v301Widgets", { action: "delete", id: b.dataset.k301Wdel }));
@@ -558,31 +563,120 @@
     });
   }
 
-  // Mount sleek compact entry points directly inside existing «Оформление» panel
+  const THEME_SWATCHES = {
+    "obsidian-noir": "#94a3b8",
+    "nordic-mist":   "#88c0d0",
+    "cyber-emerald": "#34d399",
+    "espresso-warm": "#f0b27a",
+    "slate-pro":     "#60a5fa",
+    "sakura-velvet": "#f472b6",
+    "ocean-abyss":   "#22d3ee",
+    "solar-paper":   "#fbbf24",
+    "":              "#67e8f9"
+  };
+
+  const SOUND_LABELS = { soft: "Мягкий", mechanical: "Механика", cyber: "Кибер" };
+
+  // Mount each feature directly inside its proper existing «Оформление» section
   function mountIntoAppearancePanel() {
     const panelEl = document.getElementById("panel");
     if (!panelEl || panelEl.hidden) return;
     const head = panelEl.querySelector("h2, .panelHead, header");
     const isAppearance = head && /Оформление/i.test(head.textContent || "");
     if (!isAppearance) return;
-    if (panelEl.querySelector("#klvAppearanceHook")) return;
     const body = panelEl.querySelector("#content") || panelEl;
-    const hook = document.createElement("div");
-    hook.id = "klvAppearanceHook";
-    hook.className = "klvPanelHook";
-    hook.innerHTML = `
-      <button type="button" class="klvPanelHookBtn" data-klv-open="widgets"><span>Кастомные виджеты (HTML/CSS/JS)</span><span>Открыть</span></button>
-      <button type="button" class="klvPanelHookBtn" data-klv-open="shaders"><span>Шейдеры фона (WebGL, 8 шт.)</span><span>Открыть</span></button>
-      <button type="button" class="klvPanelHookBtn" data-klv-open="themes"><span>Палитры Obsidian v2 (8 тем)</span><span>Выбрать</span></button>
-      <button type="button" class="klvPanelHookBtn" data-klv-open="tasks"><span>Диспетчер задач вкладок</span><span>Открыть</span></button>
-      <button type="button" class="klvPanelHookBtn" data-klv-open="sounds"><span>Пак звуков интерфейса</span><span>Настроить</span></button>`;
-    hook.querySelectorAll("[data-klv-open]").forEach(btn => {
-      btn.onclick = () => {
-        if (btn.dataset.klvOpen === "shaders") window.kleverShaders?.open();
-        else openStudioModal(btn.dataset.klvOpen);
+    const activeSecBtn = body.querySelector('[data-key="section"][aria-pressed="true"], .sections button[aria-pressed="true"]');
+    const secKey = activeSecBtn?.dataset?.value || "themes";
+
+    // Remove legacy loose bottom hook if ever present
+    body.querySelector("#klvAppearanceHook")?.remove();
+
+    // Remove stale inline section host if user switched sections
+    const existing = body.querySelector("#klvV301SectionMount");
+    if (existing && existing.dataset.sec === secKey) return;
+    if (existing) existing.remove();
+
+    const host = document.createElement("div");
+    host.id = "klvV301SectionMount";
+    host.dataset.sec = secKey;
+
+    if (secKey === "themes") {
+      const renderThemes = () => {
+        const cur = window.kleverThemesV301.current();
+        host.innerHTML = `
+          <h3>Палитры Obsidian v2</h3>
+          <div class="k301-inline-themes" role="group" aria-label="Палитры Obsidian v2">
+            ${THEMES.map(([id, label]) =>
+              `<button type="button" class="k301-swatch-btn ${cur === id ? "active" : ""}" data-k301-ith="${id}">
+                <span class="k301-swatch-dot" style="background:${THEME_SWATCHES[id] || "#67e8f9"}"></span>
+                <span>${label}</span>
+              </button>`
+            ).join("")}
+          </div>`;
+        host.querySelectorAll("[data-k301-ith]").forEach(btn => {
+          btn.onclick = () => {
+            applyKTheme(btn.dataset.k301Ith);
+            playSound("success");
+            renderThemes();
+          };
+        });
       };
-    });
-    body.appendChild(hook);
+      renderThemes();
+      body.appendChild(host);
+    } else if (secKey === "walls") {
+      const h = document.createElement("h3");
+      h.textContent = "Шейдеры фона (WebGL)";
+      const box = document.createElement("div");
+      host.append(h, box);
+      body.appendChild(host);
+      if (window.kleverShaders?.mountInline) window.kleverShaders.mountInline(box);
+    } else if (secKey === "clock") {
+      host.innerHTML = `
+        <h3>Кастомные виджеты</h3>
+        <button type="button" class="k301-inline-row" data-k301-open-cw="1">
+          <span>Редактор виджетов (HTML / CSS / JS)</span>
+          <span style="opacity:.65">Открыть</span>
+        </button>`;
+      host.querySelector("[data-k301-open-cw]")?.addEventListener("click", () => openStudioModal("widgets"));
+      body.appendChild(host);
+    } else if (secKey === "details") {
+      const renderSounds = () => {
+        host.innerHTML = `
+          <h3>Звуки интерфейса</h3>
+          <div class="k301-sound-box">
+            <label class="ksh-switch-label ksh-row-switch" for="k301SndOn">
+              <span>Звуковые отклики</span>
+              <input type="checkbox" id="k301SndOn" ${soundCfg.enabled ? "checked" : ""}>
+            </label>
+            <div class="ksh-row">
+              <label for="k301SndVol">Громкость</label>
+              <input type="range" id="k301SndVol" min="0" max="1" step="0.05" value="${soundCfg.volume}">
+              <span class="ksh-val" id="k301SndVolV">${Math.round(soundCfg.volume * 100)}%</span>
+            </div>
+            <div class="k301-sound-packs" role="group" aria-label="Пак звуков">
+              ${Object.keys(PACKS).map(pk =>
+                `<button type="button" class="ksh-btn ${soundCfg.pack === pk ? "active" : ""}" data-k301-isp="${pk}">${SOUND_LABELS[pk] || pk}</button>`
+              ).join("")}
+            </div>
+          </div>`;
+        host.querySelector("#k301SndOn")?.addEventListener("change", e => {
+          if (!!e.target.checked !== !!soundCfg.enabled) window.kleverSounds.toggle();
+        });
+        host.querySelector("#k301SndVol")?.addEventListener("input", e => {
+          window.kleverSounds.setVolume(e.target.value);
+          const v = host.querySelector("#k301SndVolV");
+          if (v) v.textContent = Math.round(Number(e.target.value) * 100) + "%";
+        });
+        host.querySelectorAll("[data-k301-isp]").forEach(btn => {
+          btn.onclick = () => {
+            window.kleverSounds.setPack(btn.dataset.k301Isp);
+            renderSounds();
+          };
+        });
+      };
+      renderSounds();
+      body.appendChild(host);
+    }
   }
 
   function boot() {

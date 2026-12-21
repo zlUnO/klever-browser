@@ -1,44 +1,98 @@
-// Klever v3.1.0 — Real-time WebGL Fragment Shaders Studio (8 interactive GPU shaders)
+// Klever v3.2.0 — Real-time WebGL Fragment Shaders Studio (8 interactive GPU shaders, per-shader settings)
 (function () {
   "use strict";
 
-  const KEY = "klever.shaders.v310";
-  const DEFAULTS = {
-    enabled: true,
-    preset: "aurora",
-    speed: 1.0,
-    opacity: 0.72,
-    scale: 1.0,
-    wind: 0.25,
-    interactive: true,
-    tint: "arctic"
-  };
+  const KEY = "klever.shaders.v320";
+  const LEGACY_KEY = "klever.shaders.v310";
 
   const TINTS = {
-    arctic:  [0.24, 0.84, 1.00],
-    emerald: [0.20, 0.90, 0.62],
-    violet:  [0.68, 0.50, 1.00],
-    gold:    [1.00, 0.76, 0.34],
-    rose:    [1.00, 0.48, 0.72]
+    arctic:  { rgb: [0.24, 0.84, 1.00], label: "Арктика",  hex: "#3dd6ff" },
+    emerald: { rgb: [0.20, 0.90, 0.62], label: "Изумруд",  hex: "#33e69e" },
+    violet:  { rgb: [0.68, 0.50, 1.00], label: "Аметист",  hex: "#ad80ff" },
+    gold:    { rgb: [1.00, 0.76, 0.34], label: "Золото",   hex: "#ffc257" },
+    rose:    { rgb: [1.00, 0.48, 0.72], label: "Роза",     hex: "#ff7ab8" }
   };
 
   const PRESETS = [
-    ["aurora", "Северное сияние"],
-    ["blizzard", "Метель"],
-    ["frost", "Морозные узоры"],
+    ["aurora",    "Северное сияние"],
+    ["blizzard",  "Метель"],
+    ["frost",     "Морозные узоры"],
     ["starlight", "Туманность"],
-    ["caustics", "Ледяные каустики"],
-    ["hearth", "Угли камина"],
-    ["moonmist", "Лунный туман"],
-    ["prism", "Арктик-призма"]
+    ["caustics",  "Ледяные каустики"],
+    ["hearth",    "Угли камина"],
+    ["moonmist",  "Лунный туман"],
+    ["prism",     "Арктик-призма"]
   ];
 
-  let cfg = Object.assign({}, DEFAULTS);
+  const PRESET_DEFAULTS = {
+    aurora:    { opacity: 0.72, speed: 1.00, scale: 1.00, wind: 0.25, interactive: true, tint: "arctic" },
+    blizzard:  { opacity: 0.68, speed: 1.05, scale: 1.05, wind: 0.45, interactive: true, tint: "arctic" },
+    frost:     { opacity: 0.62, speed: 0.85, scale: 1.10, wind: 0.20, interactive: true, tint: "arctic" },
+    starlight: { opacity: 0.78, speed: 0.90, scale: 1.00, wind: 0.15, interactive: true, tint: "violet" },
+    caustics:  { opacity: 0.64, speed: 1.00, scale: 1.00, wind: 0.30, interactive: true, tint: "emerald" },
+    hearth:    { opacity: 0.72, speed: 1.00, scale: 1.00, wind: 0.20, interactive: true, tint: "gold" },
+    moonmist:  { opacity: 0.66, speed: 0.80, scale: 1.00, wind: 0.25, interactive: true, tint: "violet" },
+    prism:     { opacity: 0.58, speed: 0.95, scale: 1.00, wind: 0.20, interactive: true, tint: "rose" }
+  };
+
+  function defaultFor(id) {
+    return Object.assign({}, PRESET_DEFAULTS[id] || PRESET_DEFAULTS.aurora);
+  }
+
+  function makeInitialCfg() {
+    const perShader = {};
+    for (const [id] of PRESETS) perShader[id] = defaultFor(id);
+    return { enabled: true, preset: "aurora", perShader };
+  }
+
+  function sanitizeShaderCfg(id, raw) {
+    const base = defaultFor(id);
+    if (!raw || typeof raw !== "object") return base;
+    const clamp = (v, lo, hi, fb) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fb;
+    };
+    return {
+      opacity: clamp(raw.opacity, 0, 1, base.opacity),
+      speed: clamp(raw.speed, 0.1, 2.5, base.speed),
+      scale: clamp(raw.scale, 0.5, 2.0, base.scale),
+      wind: clamp(raw.wind, -1, 1, base.wind),
+      interactive: typeof raw.interactive === "boolean" ? raw.interactive : base.interactive,
+      tint: TINTS[raw.tint] ? raw.tint : base.tint
+    };
+  }
+
+  let cfg = makeInitialCfg();
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || "null");
-    if (saved && typeof saved === "object") cfg = Object.assign(cfg, saved);
+    if (saved && typeof saved === "object") {
+      if (typeof saved.enabled === "boolean") cfg.enabled = saved.enabled;
+      if (typeof saved.preset === "string" && PRESET_DEFAULTS[saved.preset]) cfg.preset = saved.preset;
+      if (saved.perShader && typeof saved.perShader === "object") {
+        for (const [id] of PRESETS) {
+          cfg.perShader[id] = sanitizeShaderCfg(id, saved.perShader[id]);
+        }
+      }
+    } else {
+      const legacy = JSON.parse(localStorage.getItem(LEGACY_KEY) || "null");
+      if (legacy && typeof legacy === "object") {
+        if (typeof legacy.enabled === "boolean") cfg.enabled = legacy.enabled;
+        if (typeof legacy.preset === "string" && PRESET_DEFAULTS[legacy.preset]) {
+          cfg.preset = legacy.preset;
+          cfg.perShader[legacy.preset] = sanitizeShaderCfg(legacy.preset, legacy);
+        }
+      }
+    }
   } catch {}
-  function saveCfg() { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch {} }
+
+  function activeCfg() {
+    if (!cfg.perShader[cfg.preset]) cfg.perShader[cfg.preset] = defaultFor(cfg.preset);
+    return cfg.perShader[cfg.preset];
+  }
+
+  function saveCfg() {
+    try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch {}
+  }
 
   const VERT = `attribute vec2 aPos;void main(){gl_Position=vec4(aPos,0.0,1.0);}`;
 
@@ -56,7 +110,7 @@
     float noise(vec2 p){
       vec2 i=floor(p),f=fract(p);
       f=f*f*(3.0-2.0*f);
-      return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
+      return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x),mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x),f.y);
     }
     float fbm(vec2 p){
       float v=0.0,a=0.5;
@@ -83,7 +137,7 @@
       float band2=exp(-abs(uv.y-0.54-w2)*8.5);
       float stars=smoothstep(0.996,1.0,hash(floor(gl_FragCoord.xy/2.0)))*(0.5+0.5*sin(uTime*2.0+p.x*20.0));
       vec3 sky=mix(vec3(0.02,0.05,0.12),vec3(0.05,0.11,0.20),1.0-uv.y);
-      vec3 col=sky+uTint*band1*0.65+vec3(0.45,0.32,0.95)*band2*0.42+vec3(stars*0.85)+uTint*ripple(uv)*0.6;
+      vec3 col=sky+uTint*band1*0.68+vec3(0.45,0.32,0.95)*band2*0.44+vec3(stars*0.85)+uTint*ripple(uv)*0.6;
       gl_FragColor=vec4(col,1.0);
     }`,
     blizzard: COMMON + `void main(){
@@ -111,8 +165,8 @@
       float t=uTime*0.18;
       float n1=fbm(p+t*0.3);
       float n2=fbm(p*1.9-n1*1.4+vec2(uWind*t,-t*0.2));
-      float crystal=pow(1.0-abs(n2*2.0-1.0),3.0);
-      vec3 col=vec3(0.03,0.06,0.12)+uTint*crystal*0.58+vec3(0.85,0.95,1.0)*smoothstep(0.75,1.0,crystal)*0.45+uTint*ripple(uv)*0.5;
+      float crystal=pow(max(0.0,1.0-abs(n2*2.0-1.0)),3.0);
+      vec3 col=vec3(0.03,0.06,0.12)+uTint*crystal*0.62+vec3(0.85,0.95,1.0)*smoothstep(0.75,1.0,crystal)*0.45+uTint*ripple(uv)*0.5;
       gl_FragColor=vec4(col,1.0);
     }`,
     starlight: COMMON + `void main(){
@@ -122,7 +176,7 @@
       float neb=fbm(p+vec2(t*uWind,t));
       float neb2=fbm(p*1.8-neb*1.5-t*0.5);
       float s=smoothstep(0.994,1.0,hash(floor(gl_FragCoord.xy/1.5)))*(0.45+0.55*sin(uTime*1.8+neb*18.0));
-      vec3 col=vec3(0.02,0.03,0.09)+uTint*pow(neb,1.8)*0.42+vec3(0.65,0.38,0.95)*pow(neb2,2.2)*0.42+vec3(s)+uTint*ripple(uv)*0.5;
+      vec3 col=vec3(0.02,0.03,0.09)+uTint*pow(max(0.0,neb),1.8)*0.46+vec3(0.65,0.38,0.95)*pow(max(0.0,neb2),2.2)*0.44+vec3(s)+uTint*ripple(uv)*0.5;
       gl_FragColor=vec4(col,1.0);
     }`,
     caustics: COMMON + `void main(){
@@ -131,7 +185,7 @@
       float t=uTime*0.45;
       float c=sin(p.x+sin(p.y+t))+cos(p.y+cos(p.x-t*0.8+uWind*t));
       float k=pow(abs(sin(c*1.4)),5.0);
-      vec3 col=vec3(0.02,0.07,0.14)+uTint*k*0.62+uTint*ripple(uv)*0.5;
+      vec3 col=vec3(0.02,0.07,0.14)+uTint*k*0.66+uTint*ripple(uv)*0.5;
       gl_FragColor=vec4(col,1.0);
     }`,
     hearth: COMMON + `void main(){
@@ -140,7 +194,7 @@
       float t=uTime*0.55;
       float glow=exp(-length(p-vec2((uMouse.x-0.5)*0.6,0.12))*1.6);
       float n=fbm(vec2(p.x*1.8+sin(t+p.y)*0.25,p.y*1.4-t));
-      vec3 col=vec3(0.05,0.03,0.04)+vec3(1.0,0.44,0.12)*glow*0.65+vec3(1.0,0.72,0.28)*pow(n*glow,1.6)*0.75+uTint*ripple(uv)*0.35;
+      vec3 col=vec3(0.05,0.03,0.04)+mix(vec3(1.0,0.44,0.12),uTint,0.35)*glow*0.68+vec3(1.0,0.72,0.28)*pow(max(0.0,n*glow),1.6)*0.78+uTint*ripple(uv)*0.35;
       gl_FragColor=vec4(col,1.0);
     }`,
     moonmist: COMMON + `void main(){
@@ -149,7 +203,7 @@
       float t=uTime*0.2;
       float moon=exp(-length(uv-vec2(0.76,0.76)+(uMouse-0.5)*0.05)*6.5);
       float fog=fbm(vec2(p.x+t*uWind,p.y*1.3-t*0.1))*smoothstep(0.72,0.0,uv.y);
-      vec3 col=mix(vec3(0.03,0.05,0.11),vec3(0.06,0.11,0.19),1.0-uv.y)+vec3(0.85,0.93,1.0)*moon*0.7+uTint*fog*0.42+uTint*ripple(uv)*0.45;
+      vec3 col=mix(vec3(0.03,0.05,0.11),vec3(0.06,0.11,0.19),1.0-uv.y)+vec3(0.85,0.93,1.0)*moon*0.72+uTint*fog*0.48+uTint*ripple(uv)*0.45;
       gl_FragColor=vec4(col,1.0);
     }`,
     prism: COMMON + `void main(){
@@ -160,43 +214,63 @@
       float r=length(p);
       float wave=sin(r*9.0-t*2.0+a*2.0)*0.5+0.5;
       vec3 rainbow=0.5+0.5*cos(a+vec3(0.0,2.1,4.2)+r*2.5);
-      vec3 col=vec3(0.03,0.05,0.1)+mix(uTint,rainbow,0.55)*wave*exp(-r*1.1)*0.6+uTint*ripple(uv)*0.55;
+      vec3 col=vec3(0.03,0.05,0.1)+mix(uTint,rainbow,0.55)*wave*exp(-r*1.1)*0.65+uTint*ripple(uv)*0.55;
       gl_FragColor=vec4(col,1.0);
     }`
   };
 
-  let canvas = null, gl = null, prog = null, locs = {}, raf = 0;
+  let canvas = null, gl = null, prog = null, quadBuf = null, locs = {}, raf = 0;
+  let contextLost = false;
   let mouseX = 0.5, mouseY = 0.5, clickX = 0.5, clickY = 0.5, clickTime = -10;
   let startMs = performance.now();
 
-  function compile(type, src) {
+  function compile(type, src, label) {
     const sh = gl.createShader(type);
+    if (!sh) return null;
     gl.shaderSource(sh, src);
     gl.compileShader(sh);
     if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      console.warn("[Klever Shaders] compile failed (" + label + "):", gl.getShaderInfoLog(sh));
       gl.deleteShader(sh);
       return null;
     }
     return sh;
   }
 
+  function ensureQuadBuffer() {
+    if (!gl || quadBuf) return;
+    quadBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+  }
+
   function loadProgram(name) {
-    if (!gl) return;
-    const vs = compile(gl.VERTEX_SHADER, VERT);
-    const fs = compile(gl.FRAGMENT_SHADER, FRAGS[name] || FRAGS.aurora);
-    if (!vs || !fs) return;
+    if (!gl || contextLost) return false;
+    const key = FRAGS[name] ? name : "aurora";
+    const vs = compile(gl.VERTEX_SHADER, VERT, "vert");
+    const fs = compile(gl.FRAGMENT_SHADER, FRAGS[key], key);
+    if (!vs || !fs) {
+      if (vs) gl.deleteShader(vs);
+      if (fs) gl.deleteShader(fs);
+      return false;
+    }
     const p = gl.createProgram();
     gl.attachShader(p, vs);
     gl.attachShader(p, fs);
     gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return;
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      console.warn("[Klever Shaders] link failed (" + key + "):", gl.getProgramInfoLog(p));
+      gl.deleteProgram(p);
+      return false;
+    }
     if (prog) gl.deleteProgram(prog);
     prog = p;
     gl.useProgram(prog);
+    ensureQuadBuffer();
     const pos = gl.getAttribLocation(prog, "aPos");
-    const buf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
     gl.enableVertexAttribArray(pos);
     gl.vertexAttribPointer(pos, 2, gl.FLOAT, false, 0, 0);
     locs = {
@@ -209,60 +283,319 @@
       wind: gl.getUniformLocation(prog, "uWind"),
       tint: gl.getUniformLocation(prog, "uTint")
     };
+    return true;
+  }
+
+  function getHost() {
+    return document.querySelector("main") || document.body;
   }
 
   function resize() {
-    if (!canvas || !gl) return;
+    if (!canvas || !gl || contextLost) return;
+    const host = getHost();
+    const w = Math.max(1, host.clientWidth || window.innerWidth);
+    const h = Math.max(1, host.clientHeight || window.innerHeight);
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    canvas.width = Math.max(1, Math.floor(window.innerWidth * dpr));
-    canvas.height = Math.max(1, Math.floor(window.innerHeight * dpr));
+    const cw = Math.floor(w * dpr);
+    const ch = Math.floor(h * dpr);
+    if (canvas.width !== cw || canvas.height !== ch) {
+      canvas.width = cw;
+      canvas.height = ch;
+    }
     gl.viewport(0, 0, canvas.width, canvas.height);
   }
 
-  function initGl() {
-    if (canvas) return;
-    canvas = document.createElement("canvas");
-    canvas.id = "klvShaderCanvas";
-    canvas.setAttribute("aria-hidden", "true");
-    document.body.prepend(canvas);
-    gl = canvas.getContext("webgl", { antialias: false, alpha: true, powerPreference: "low-power" });
-    if (!gl) { canvas.remove(); canvas = null; return; }
-    resize();
-    loadProgram(cfg.preset);
-    let rRaf = 0;
-    window.addEventListener("resize", () => { if (!rRaf) rRaf = requestAnimationFrame(() => { rRaf = 0; resize(); }); }, { passive: true });
-    document.addEventListener("pointermove", e => {
-      if (!cfg.interactive) return;
-      mouseX = e.clientX / Math.max(1, window.innerWidth);
-      mouseY = 1.0 - e.clientY / Math.max(1, window.innerHeight);
-    }, { passive: true });
-    document.addEventListener("pointerdown", e => {
-      if (!cfg.interactive) return;
-      clickX = e.clientX / Math.max(1, window.innerWidth);
-      clickY = 1.0 - e.clientY / Math.max(1, window.innerHeight);
-      clickTime = ((performance.now() - startMs) / 1000) * cfg.speed;
-    }, { passive: true });
-    loop();
+  function isHiddenOrSite() {
+    return (
+      document.hidden ||
+      document.body.classList.contains("klv-site-active") ||
+      document.body.classList.contains("hasPage")
+    );
+  }
+
+  function shouldRender() {
+    return !!(cfg.enabled && !contextLost && !isHiddenOrSite());
+  }
+
+  function stopLoop() {
+    if (raf) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    }
+  }
+
+  function syncCanvasVisibility() {
+    if (!canvas) return;
+    if (!shouldRender()) {
+      canvas.style.opacity = "0";
+      canvas.style.visibility = "hidden";
+      stopLoop();
+      return;
+    }
+    const sc = activeCfg();
+    canvas.style.visibility = "visible";
+    canvas.style.opacity = String(sc.opacity);
+    ensureLoop();
+  }
+
+  function drawFrame() {
+    if (!canvas || !gl || !prog || !shouldRender()) {
+      syncCanvasVisibility();
+      return;
+    }
+    const sc = activeCfg();
+    canvas.style.visibility = "visible";
+    canvas.style.opacity = String(sc.opacity);
+    const t = ((performance.now() - startMs) / 1000) * sc.speed;
+    const tint = (TINTS[sc.tint] || TINTS.arctic).rgb;
+    if (locs.res) gl.uniform2f(locs.res, canvas.width, canvas.height);
+    if (locs.time) gl.uniform1f(locs.time, t);
+    if (locs.mouse) gl.uniform2f(locs.mouse, mouseX, mouseY);
+    if (locs.click) gl.uniform2f(locs.click, clickX, clickY);
+    if (locs.clickTime) gl.uniform1f(locs.clickTime, clickTime);
+    if (locs.scale) gl.uniform1f(locs.scale, sc.scale);
+    if (locs.wind) gl.uniform1f(locs.wind, sc.wind);
+    if (locs.tint) gl.uniform3f(locs.tint, tint[0], tint[1], tint[2]);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
   function loop() {
-    raf = requestAnimationFrame(loop);
-    if (!canvas || !gl || !prog || !cfg.enabled || document.hidden || document.body.classList.contains("klv-site-active")) {
-      if (canvas) canvas.style.opacity = "0";
+    raf = 0;
+    if (!shouldRender()) {
+      syncCanvasVisibility();
       return;
     }
-    canvas.style.opacity = String(cfg.opacity);
-    const t = ((performance.now() - startMs) / 1000) * cfg.speed;
-    const tint = TINTS[cfg.tint] || TINTS.arctic;
-    gl.uniform2f(locs.res, canvas.width, canvas.height);
-    gl.uniform1f(locs.time, t);
-    gl.uniform2f(locs.mouse, mouseX, mouseY);
-    gl.uniform2f(locs.click, clickX, clickY);
-    gl.uniform1f(locs.clickTime, clickTime);
-    gl.uniform1f(locs.scale, cfg.scale);
-    gl.uniform1f(locs.wind, cfg.wind);
-    gl.uniform3f(locs.tint, tint[0], tint[1], tint[2]);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    drawFrame();
+    raf = requestAnimationFrame(loop);
+  }
+
+  function ensureLoop() {
+    if (!raf && gl && prog && shouldRender()) {
+      resize();
+      raf = requestAnimationFrame(loop);
+    }
+  }
+
+  function mountCanvasInMain() {
+    const host = getHost();
+    if (!canvas) return;
+    if (canvas.parentElement !== host) {
+      const shade = host.querySelector("#shade");
+      if (shade && shade.nextSibling) host.insertBefore(canvas, shade.nextSibling);
+      else host.prepend(canvas);
+    }
+  }
+
+  function initGl() {
+    if (canvas) {
+      mountCanvasInMain();
+      syncCanvasVisibility();
+      return;
+    }
+    canvas = document.createElement("canvas");
+    canvas.id = "klvShaderCanvas";
+    canvas.setAttribute("aria-hidden", "true");
+    // Critical fix: mount INSIDE <main> (above #wall/#shade at z-index:-1, below content).
+    mountCanvasInMain();
+
+    const opts = { antialias: false, alpha: true, premultipliedAlpha: false, powerPreference: "low-power" };
+    gl = canvas.getContext("webgl2", opts) || canvas.getContext("webgl", opts) || canvas.getContext("experimental-webgl", opts);
+    if (!gl) {
+      console.warn("[Klever Shaders] WebGL context unavailable in this environment.");
+      canvas.remove();
+      canvas = null;
+      return;
+    }
+
+    canvas.addEventListener("webglcontextlost", e => {
+      e.preventDefault();
+      contextLost = true;
+      stopLoop();
+    }, false);
+    canvas.addEventListener("webglcontextrestored", () => {
+      contextLost = false;
+      quadBuf = null;
+      prog = null;
+      resize();
+      loadProgram(cfg.preset);
+      syncCanvasVisibility();
+    }, false);
+
+    resize();
+    loadProgram(cfg.preset);
+
+    let rRaf = 0;
+    window.addEventListener("resize", () => {
+      if (!rRaf) rRaf = requestAnimationFrame(() => { rRaf = 0; resize(); drawFrame(); });
+    }, { passive: true });
+
+    document.addEventListener("visibilitychange", () => syncCanvasVisibility());
+
+    if (typeof MutationObserver === "function" && document.body) {
+      new MutationObserver(() => syncCanvasVisibility()).observe(document.body, {
+        attributes: true,
+        attributeFilter: ["class"]
+      });
+    }
+
+    document.addEventListener("pointermove", e => {
+      if (!cfg.enabled || !activeCfg().interactive) return;
+      const host = getHost();
+      const rect = host.getBoundingClientRect();
+      mouseX = Math.min(1, Math.max(0, (e.clientX - rect.left) / Math.max(1, rect.width)));
+      mouseY = Math.min(1, Math.max(0, 1.0 - (e.clientY - rect.top) / Math.max(1, rect.height)));
+    }, { passive: true });
+
+    document.addEventListener("pointerdown", e => {
+      if (!cfg.enabled || !activeCfg().interactive) return;
+      const host = getHost();
+      const rect = host.getBoundingClientRect();
+      clickX = Math.min(1, Math.max(0, (e.clientX - rect.left) / Math.max(1, rect.width)));
+      clickY = Math.min(1, Math.max(0, 1.0 - (e.clientY - rect.top) / Math.max(1, rect.height)));
+      clickTime = ((performance.now() - startMs) / 1000) * activeCfg().speed;
+    }, { passive: true });
+
+    syncCanvasVisibility();
+  }
+
+  function buildControlsHtml(uid) {
+    const sc = activeCfg();
+    const curLabel = (PRESETS.find(([id]) => id === cfg.preset) || PRESETS[0])[1];
+    return `
+      <div class="ksh-head-row">
+        <span class="ksh-subtitle">${curLabel}</span>
+        <label class="ksh-switch-label" for="${uid}On">
+          <span>Включено</span>
+          <input type="checkbox" id="${uid}On" ${cfg.enabled ? "checked" : ""}>
+        </label>
+      </div>
+      <div class="ksh-grid" role="group" aria-label="Выбор шейдера">
+        ${PRESETS.map(([id, lbl]) =>
+          `<button type="button" class="ksh-btn ${cfg.preset === id ? "active" : ""}" data-ksh-p="${id}">${lbl}</button>`
+        ).join("")}
+      </div>
+      <div class="ksh-sliders">
+        <div class="ksh-row">
+          <label for="${uid}Op">Прозрачность</label>
+          <input type="range" id="${uid}Op" min="0" max="1" step="0.02" value="${sc.opacity}">
+          <span class="ksh-val" id="${uid}OpV">${Math.round(sc.opacity * 100)}%</span>
+        </div>
+        <div class="ksh-row">
+          <label for="${uid}Sp">Скорость</label>
+          <input type="range" id="${uid}Sp" min="0.1" max="2.5" step="0.05" value="${sc.speed}">
+          <span class="ksh-val" id="${uid}SpV">${sc.speed.toFixed(2)}x</span>
+        </div>
+        <div class="ksh-row">
+          <label for="${uid}Sc">Масштаб</label>
+          <input type="range" id="${uid}Sc" min="0.5" max="2.0" step="0.05" value="${sc.scale}">
+          <span class="ksh-val" id="${uid}ScV">${sc.scale.toFixed(2)}x</span>
+        </div>
+        <div class="ksh-row">
+          <label for="${uid}Wi">Ветер / дрейф</label>
+          <input type="range" id="${uid}Wi" min="-1" max="1" step="0.05" value="${sc.wind}">
+          <span class="ksh-val" id="${uid}WiV">${sc.wind.toFixed(2)}</span>
+        </div>
+      </div>
+      <label class="ksh-switch-label ksh-row-switch" for="${uid}Int">
+        <span>Реакция на мышь</span>
+        <input type="checkbox" id="${uid}Int" ${sc.interactive ? "checked" : ""}>
+      </label>
+      <div class="ksh-palettes" role="group" aria-label="Палитра шейдера">
+        ${Object.entries(TINTS).map(([k, info]) =>
+          `<button type="button" class="ksh-btn ksh-tint-btn ${sc.tint === k ? "active" : ""}" data-ksh-t="${k}">
+            <span class="ksh-dot" style="background:${info.hex}"></span>
+            <span>${info.label}</span>
+          </button>`
+        ).join("")}
+      </div>
+      <div class="ksh-actions">
+        <button type="button" class="ksh-btn ksh-reset-btn" id="${uid}Reset">Сбросить этот шейдер</button>
+      </div>
+    `;
+  }
+
+  function wireControls(root, uid, rerender) {
+    const on = root.querySelector("#" + uid + "On");
+    const inter = root.querySelector("#" + uid + "Int");
+    const op = root.querySelector("#" + uid + "Op");
+    const sp = root.querySelector("#" + uid + "Sp");
+    const sc = root.querySelector("#" + uid + "Sc");
+    const wi = root.querySelector("#" + uid + "Wi");
+    const rst = root.querySelector("#" + uid + "Reset");
+
+    if (on) on.onchange = e => {
+      cfg.enabled = e.target.checked;
+      saveCfg();
+      if (cfg.enabled) {
+        if (!canvas) initGl();
+        else if (!prog) loadProgram(cfg.preset);
+      }
+      syncCanvasVisibility();
+    };
+    if (inter) inter.onchange = e => {
+      activeCfg().interactive = e.target.checked;
+      saveCfg();
+    };
+    if (op) op.oninput = e => {
+      const c = activeCfg();
+      c.opacity = Number(e.target.value);
+      const v = root.querySelector("#" + uid + "OpV");
+      if (v) v.textContent = Math.round(c.opacity * 100) + "%";
+      if (canvas && shouldRender()) canvas.style.opacity = String(c.opacity);
+      saveCfg();
+    };
+    if (sp) sp.oninput = e => {
+      const c = activeCfg();
+      c.speed = Number(e.target.value);
+      const v = root.querySelector("#" + uid + "SpV");
+      if (v) v.textContent = c.speed.toFixed(2) + "x";
+      saveCfg();
+    };
+    if (sc) sc.oninput = e => {
+      const c = activeCfg();
+      c.scale = Number(e.target.value);
+      const v = root.querySelector("#" + uid + "ScV");
+      if (v) v.textContent = c.scale.toFixed(2) + "x";
+      saveCfg();
+    };
+    if (wi) wi.oninput = e => {
+      const c = activeCfg();
+      c.wind = Number(e.target.value);
+      const v = root.querySelector("#" + uid + "WiV");
+      if (v) v.textContent = c.wind.toFixed(2);
+      saveCfg();
+    };
+    if (rst) rst.onclick = () => {
+      cfg.perShader[cfg.preset] = defaultFor(cfg.preset);
+      saveCfg();
+      syncCanvasVisibility();
+      rerender();
+    };
+    root.querySelectorAll("[data-ksh-p]").forEach(b => {
+      b.onclick = () => {
+        cfg.preset = b.dataset.kshP;
+        saveCfg();
+        if (gl) loadProgram(cfg.preset);
+        syncCanvasVisibility();
+        rerender();
+      };
+    });
+    root.querySelectorAll("[data-ksh-t]").forEach(b => {
+      b.onclick = () => {
+        activeCfg().tint = b.dataset.kshT;
+        saveCfg();
+        rerender();
+      };
+    });
+  }
+
+  function mountInline(container) {
+    if (!container) return;
+    const render = () => {
+      container.innerHTML = `<div class="ksh-inline">${buildControlsHtml("kshI")}</div>`;
+      wireControls(container, "kshI", render);
+    };
+    render();
   }
 
   function openShaderStudio() {
@@ -270,42 +603,41 @@
     if (!modal) {
       modal = document.createElement("div");
       modal.id = "klvShaderModal";
-      modal.innerHTML = `<div id="klvShaderBox"></div>`;
+      modal.innerHTML = `<div id="klvShaderBox" class="klv-obs-modal"></div>`;
       modal.addEventListener("click", e => { if (e.target === modal) modal.hidden = true; });
       document.body.appendChild(modal);
     }
     const box = modal.firstElementChild;
     modal.hidden = false;
-    box.innerHTML = `
-      <div class="ksh-row">
-        <strong style="font-size:16px">Шейдеры фона (WebGL)</strong>
-        <div style="display:flex;gap:8px;align-items:center">
-          <label style="min-width:auto;display:flex;align-items:center;gap:6px;cursor:pointer">
-            <input type="checkbox" id="kshOn" ${cfg.enabled ? "checked" : ""}> Включено
-          </label>
-          <button class="ksh-btn" id="kshClose">Закрыть</button>
+    const render = () => {
+      box.innerHTML = `
+        <div class="klv-modal-head">
+          <h3>Шейдеры фона (WebGL)</h3>
+          <button type="button" class="ksh-btn" id="kshClose">Закрыть</button>
         </div>
-      </div>
-      <div class="ksh-grid">${PRESETS.map(([id, lbl]) => `<button class="ksh-btn ${cfg.preset === id ? "active" : ""}" data-ksh-p="${id}">${lbl}</button>`).join("")}</div>
-      <div class="ksh-row"><label>Прозрачность</label><input type="range" id="kshOp" min="0" max="1" step="0.02" value="${cfg.opacity}"><span class="ksh-val" id="kshOpV">${Math.round(cfg.opacity * 100)}%</span></div>
-      <div class="ksh-row"><label>Скорость</label><input type="range" id="kshSp" min="0.1" max="2.5" step="0.05" value="${cfg.speed}"><span class="ksh-val" id="kshSpV">${cfg.speed.toFixed(2)}x</span></div>
-      <div class="ksh-row"><label>Масштаб</label><input type="range" id="kshSc" min="0.5" max="2.0" step="0.05" value="${cfg.scale}"><span class="ksh-val" id="kshScV">${cfg.scale.toFixed(2)}x</span></div>
-      <div class="ksh-row"><label>Ветер / дрейф</label><input type="range" id="kshWi" min="-1" max="1" step="0.05" value="${cfg.wind}"><span class="ksh-val" id="kshWiV">${cfg.wind.toFixed(2)}</span></div>
-      <div class="ksh-row"><label>Реакция на мышь</label><input type="checkbox" id="kshInt" ${cfg.interactive ? "checked" : ""}></div>
-      <div class="ksh-grid">${Object.keys(TINTS).map(k => `<button class="ksh-btn ${cfg.tint === k ? "active" : ""}" data-ksh-t="${k}">${k}</button>`).join("")}</div>
-    `;
-    box.querySelector("#kshClose").onclick = () => { modal.hidden = true; };
-    box.querySelector("#kshOn").onchange = e => { cfg.enabled = e.target.checked; saveCfg(); };
-    box.querySelector("#kshInt").onchange = e => { cfg.interactive = e.target.checked; saveCfg(); };
-    box.querySelector("#kshOp").oninput = e => { cfg.opacity = Number(e.target.value); box.querySelector("#kshOpV").textContent = Math.round(cfg.opacity * 100) + "%"; saveCfg(); };
-    box.querySelector("#kshSp").oninput = e => { cfg.speed = Number(e.target.value); box.querySelector("#kshSpV").textContent = cfg.speed.toFixed(2) + "x"; saveCfg(); };
-    box.querySelector("#kshSc").oninput = e => { cfg.scale = Number(e.target.value); box.querySelector("#kshScV").textContent = cfg.scale.toFixed(2) + "x"; saveCfg(); };
-    box.querySelector("#kshWi").oninput = e => { cfg.wind = Number(e.target.value); box.querySelector("#kshWiV").textContent = cfg.wind.toFixed(2); saveCfg(); };
-    box.querySelectorAll("[data-ksh-p]").forEach(b => b.onclick = () => { cfg.preset = b.dataset.kshP; saveCfg(); loadProgram(cfg.preset); openShaderStudio(); });
-    box.querySelectorAll("[data-ksh-t]").forEach(b => b.onclick = () => { cfg.tint = b.dataset.kshT; saveCfg(); openShaderStudio(); });
+        ${buildControlsHtml("kshM")}
+      `;
+      box.querySelector("#kshClose").onclick = () => { modal.hidden = true; };
+      wireControls(box, "kshM", render);
+    };
+    render();
   }
 
-  window.kleverShaders = { open: openShaderStudio, setPreset(p) { if (FRAGS[p]) { cfg.preset = p; saveCfg(); loadProgram(p); } }, presets: PRESETS };
+  window.kleverShaders = {
+    open: openShaderStudio,
+    mountInline,
+    setPreset(p) {
+      if (FRAGS[p]) {
+        cfg.preset = p;
+        saveCfg();
+        if (gl) loadProgram(p);
+        syncCanvasVisibility();
+      }
+    },
+    getPresetConfig(id) { return Object.assign({}, cfg.perShader[id || cfg.preset] || defaultFor(id || cfg.preset)); },
+    presets: PRESETS,
+    tints: TINTS
+  };
 
   function boot() {
     initGl();
