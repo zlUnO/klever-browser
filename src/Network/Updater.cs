@@ -704,6 +704,8 @@ sealed partial class Browser
             Display();
     }
 
+    // requires: rel != null && (IsAllowedHttpsDownload(rel.assetUrl) || IsAllowedHttpsDownload(rel.uiPatchUrl))
+    // ensures: target dir write-checked, apply-update.ps1 uses UTF-8 BOM + -LiteralPath with rollback on error
     async Task DownloadAndInstallUpdateAsync(ReleaseInfo rel)
     {
         bool hasExeAsset = !string.IsNullOrEmpty(rel.assetUrl) && IsAllowedHttpsDownload(rel.assetUrl);

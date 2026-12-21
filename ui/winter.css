@@ -499,7 +499,7 @@ body[data-theme="winter"] .klv-bulb.ice { color: #8ae8ff; }
 /* Align Blizzard button pixel-for-pixel with #themeBtn («Настроить») in footer */
 body[data-theme="winter"] #klvBlizzardBtn {
  position: fixed !important;
- right: 158px !important;
+ right: 170px !important;
  bottom: 23px !important;
  height: 38px !important;
  padding: 0 15px !important;
@@ -524,10 +524,10 @@ body[data-theme="winter"] #klvHorizon {
 }
 body[data-theme="winter"] #klvSleigh {
  position: fixed !important;
- top: 118px !important;
+ top: 68px !important;
  width: 176px !important;
  height: 48px !important;
- z-index: 2 !important;
+ z-index: 3 !important;
  pointer-events: none !important;
 }
 body[data-theme="winter"] #klvSnowCanvas {
@@ -576,3 +576,20 @@ body:has(#panel:not([hidden])) #klvGarland .klv-orn {
  opacity: 0 !important;
  pointer-events: none !important;
 }
+
+/* v2.3.3 crisp themeBtn above horizon + GPU containment */
+body[data-theme="winter"] #themeBtn {
+ position: fixed !important;
+ right: 24px !important;
+ bottom: 23px !important;
+ height: 38px !important;
+ z-index: 32 !important;
+ opacity: 1 !important;
+ background: rgba(20, 38, 66, 0.90) !important;
+ color: #f2f7ff !important;
+ border: 1px solid rgba(124, 226, 255, 0.36) !important;
+ border-radius: 13px !important;
+}
+#klvHorizon, #klvSleigh, #klvSnowman, #klvGift { contain: layout style paint; }
+body.klv-tab-hidden #klvSleigh,
+body.klv-tab-hidden #klvHorizon .smoke { animation-play-state: paused !important; }

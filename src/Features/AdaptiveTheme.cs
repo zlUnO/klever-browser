@@ -701,8 +701,10 @@ sealed partial class Browser
                 }
                 .klv-site-sel-line {
                   position: fixed; top: 0; left: 0; pointer-events: none;
-                  border: 1.5px solid rgba(255,255,255,0.9);
-                  border-radius: 7px; background: transparent;
+                  border: 1.25px solid rgba(255,255,255,0.58);
+                  background: rgba(255,255,255,0.055);
+                  box-shadow: 0 0 10px rgba(200,230,255,0.16);
+                  border-radius: 6px; background: transparent;
                   box-shadow: 0 0 8px rgba(255,255,255,0.22);
                   transform: translate3d(0,0,0);
                   transition: transform 0.14s cubic-bezier(0.22,1,0.36,1), width 0.14s cubic-bezier(0.22,1,0.36,1), height 0.14s cubic-bezier(0.22,1,0.36,1);
@@ -723,7 +725,8 @@ sealed partial class Browser
                 .klv-site-sel-glyph {
                   position: fixed; margin: 0; padding: 0;
                   color: transparent !important;
-                  -webkit-text-stroke: 0.95px rgba(255,255,255,0.88);
+                  -webkit-text-stroke: 0.7px rgba(255,255,255,0.55);
+                  text-shadow: 0 0 6px rgba(220,240,255,0.35);
                   paint-order: stroke fill;
                   text-shadow: 0 0 6px rgba(255,255,255,0.34);
                   white-space: pre; pointer-events: none; user-select: none;
@@ -925,7 +928,7 @@ sealed partial class Browser
               const lines = mergeLineRects(rawRects);
               if (!lines.length) { hideSiteSel(); return; }
 
-              const padX = 6, padY = 1;
+              const padX = 5, padY = 1.5;
               for (let i = 0; i < lines.length; i++) {
                 const b = lines[i];
                 let el = selBox.children[i];

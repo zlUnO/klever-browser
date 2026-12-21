@@ -77,7 +77,7 @@ body.v230-xray * {
 /* New Tab Ambient Mute Checkbox Pill */
 #v230AmbientBar {
   position: fixed;
-  left: 72px;
+  left: 142px;
   bottom: 23px;
   z-index: 35;
   display: inline-flex;
@@ -231,3 +231,7 @@ body.v230-xray * {
   border: 0;
   background: #fff;
 }
+
+/* Hide Ambient toggle on regular websites — only show on New Tab */
+body.klv-site-active #v230AmbientBar { display: none !important; }
+body.klv-tab-hidden * { animation-play-state: paused !important; }

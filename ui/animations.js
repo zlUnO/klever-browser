@@ -419,7 +419,7 @@
   if (!lines.length) { hideSelLayers(); return; }
 
   ensureSelLayers();
-  const padX = 6, padY = 1;
+  const padX = 5, padY = 1.5;
   const boxNodes = _selBox.children;
   for (let i = 0; i < lines.length; i++) {
    const b = lines[i];
@@ -524,3 +524,17 @@
   setTimeout(onTabClick, 120);
  }
 })();
+
+/* v2.3.3: Pause animations when tab/window is hidden + 60 FPS search launch */
+document.addEventListener("visibilitychange", () => {
+ document.body.classList.toggle("klv-tab-hidden", document.hidden);
+});
+document.addEventListener("submit", (e) => {
+ const form = e.target;
+ if (form && form.id === "searchForm") {
+  form.classList.remove("klv-launching");
+  void form.offsetWidth;
+  form.classList.add("klv-launching");
+  setTimeout(() => form.classList.remove("klv-launching"), 380);
+ }
+}, true);

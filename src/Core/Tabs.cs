@@ -102,6 +102,8 @@ sealed partial class Browser
         if (ready) PublishPrivacyState();
     }
 
+    // requires: t != null
+    // ensures: tab removed cleanly and splitTabId reset if needed
     void CloseTab(Tab t)
     {
         int i = tabs.IndexOf(t);

@@ -134,8 +134,10 @@ body.klv-micro :is(#searchForm:focus-within, #addrWrap:focus-within) {
  top: 0;
  left: 0;
  pointer-events: none;
- border: 1.5px solid rgba(255, 255, 255, 0.9);
- border-radius: 7px;
+ border: 1.25px solid rgba(255, 255, 255, 0.58);
+ background: rgba(255, 255, 255, 0.055);
+ box-shadow: 0 0 10px rgba(200, 230, 255, 0.16);
+ border-radius: 6px;
  background: transparent;
  box-shadow: 0 0 8px rgba(255, 255, 255, 0.22);
  transform: translate3d(0, 0, 0);
@@ -166,10 +168,22 @@ html.klv-sel-fallback *::selection {
  margin: 0;
  padding: 0;
  color: transparent !important;
- -webkit-text-stroke: 0.95px rgba(255, 255, 255, 0.88);
+ -webkit-text-stroke: 0.7px rgba(255, 255, 255, 0.55);
+ text-shadow: 0 0 6px rgba(220, 240, 255, 0.35);
  paint-order: stroke fill;
  text-shadow: 0 0 6px rgba(255, 255, 255, 0.34);
  white-space: pre;
  pointer-events: none;
  user-select: none;
+}
+
+/* v2.3.3 60 FPS GPU New Tab search launch animation */
+@keyframes klvSearchLaunch {
+ 0% { transform: scale(1) translate3d(0, 0, 0); opacity: 1; }
+ 40% { transform: scale(1.02) translate3d(0, -4px, 0); opacity: 1; }
+ 100% { transform: scale(0.96) translate3d(0, -28px, 0); opacity: 0.25; }
+}
+#searchForm.klv-launching {
+ animation: klvSearchLaunch 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+ will-change: transform, opacity;
 }

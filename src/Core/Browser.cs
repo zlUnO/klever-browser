@@ -142,6 +142,7 @@ sealed partial class Browser : Form
         ShowGreeting(false);
 
         Resize += (_, _) => Place();
+        Deactivate += (_, _) => ResetShellOverlays();
 
         DpiChanged += (_, _) =>
         {
@@ -1628,10 +1629,18 @@ sealed partial class Browser : Form
 
     bool translatorDocked;
 
+    // requires: name.Length <= 160 && !exiting
+    // ensures: lightweight popups never raise opaque shell over website
     void SetShellOverlay(string name, bool open)
     {
         if (string.IsNullOrWhiteSpace(name) ||
             name.Length > 160 || exiting)
+        {
+            return;
+        }
+
+        // Never raise the full-window opaque shell over the website for lightweight popups/tooltips
+        if (name is "#tabHoverCard" or "#mediaMini" or "#smartDrop" or "#sbMenu")
         {
             return;
         }

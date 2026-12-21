@@ -3035,8 +3035,6 @@ if (typeof ResizeObserver !== "undefined") {
     "#translatePop",
     "#v31TransPop",
     "#smartDrop",
-    "#tabHoverCard",
-    "#mediaMini",
     "#sbMenu",
     "#studioModal",
     "#v31StudioOverlay",
