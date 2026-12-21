@@ -84,34 +84,64 @@ button:focus-visible {
 body.klv-site-active #klvWidgetsWrap,
 body.hasPage #klvWidgetsWrap { display: none !important; }
 
+/* Ensure bottom-right "Настроить" button is always crisp & readable */
+#themeBtn {
+  background: rgba(18, 25, 38, 0.88) !important;
+  color: #eef3fb !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  opacity: 1 !important;
+  z-index: 40 !important;
+}
+#themeBtn:hover {
+  background: rgba(28, 38, 56, 0.96) !important;
+  border-color: color-mix(in srgb, var(--k-accent) 55%, transparent) !important;
+}
+
 .klvDockBar {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  margin-bottom: 8px;
-  opacity: 0;
-  transition: opacity 0.18s ease;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  opacity: 1;
 }
-#klvWidgetsWrap:hover .klvDockBar,
-#klvWidgetsWrap:focus-within .klvDockBar { opacity: 1; }
 
 .klvDockEditBtn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
+  padding: 6px 13px;
   border-radius: 999px;
-  border: 1px solid var(--k-border);
-  background: rgba(14, 19, 30, 0.72);
-  color: var(--k-muted);
-  font: 600 11.5px Manrope, "Segoe UI", sans-serif;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(15, 21, 33, 0.84);
+  color: #dbe6f7;
+  font: 600 12px Manrope, "Segoe UI", sans-serif;
   cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease, transform 0.14s ease;
 }
 .klvDockEditBtn:hover {
-  color: var(--k-text);
-  border-color: var(--k-border-hi);
-  background: rgba(24, 32, 48, 0.88);
+  color: #fff;
+  border-color: color-mix(in srgb, var(--k-accent) 55%, transparent);
+  background: rgba(24, 34, 52, 0.94);
+  transform: translateY(-1px);
+}
+
+.klvWidgetHide {
+  background: transparent;
+  border: 0;
+  color: var(--k-muted);
+  font-size: 13px;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: 6px;
+  cursor: pointer;
+  opacity: 0.45;
+  transition: opacity 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+.klvWidgetCard:hover .klvWidgetHide { opacity: 1; }
+.klvWidgetHide:hover {
+  color: #fecaca;
+  background: rgba(239, 68, 68, 0.22);
 }
 
 #klvWidgetsDock {

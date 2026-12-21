@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/zlUnO/klever-browser/releases/latest"><strong>Скачать v3.0.1</strong></a>
+  <a href="https://github.com/zlUnO/klever-browser/releases/latest"><strong>Скачать v3.0.2</strong></a>
   &nbsp;&middot;&nbsp;
   <a href="https://zluno.github.io/klever-browser/">Сайт</a>
   &nbsp;&middot;&nbsp;
@@ -137,7 +137,7 @@
 
 Все файлы публикуются в [**GitHub Releases**](https://github.com/zlUnO/klever-browser/releases/latest) вместе с `SHA256SUMS.txt`.
 
-| Файл | Размер (v3.0.1) | Назначение |
+| Файл | Размер (v3.0.2) | Назначение |
 | :--- | :---: | :--- |
 | **`Klever-win-x64.exe`** | `117.15 МБ` | Self-contained portable-бинарник для Windows 10/11 x64 |
 | **`klever-delta-3.0.0-to-3.0.1.bin`** | `0.33 МБ` | Бинарный патч с предыдущей версии (`KLVDIFF1`) |

@@ -24,8 +24,8 @@ sealed partial class Browser
 
     static List<CustomWidgetItem> DefaultCustomWidgets() =>
     [
-        new() { id = "w-clock", title = "Часы и дата", kind = "clock", span = 1, enabled = true },
-        new() { id = "w-stats", title = "Память и вкладки", kind = "stats", span = 1, enabled = true },
+        new() { id = "w-stats", title = "Память и вкладки", kind = "stats", span = 1, enabled = false },
+        new() { id = "w-clock", title = "Часы и дата", kind = "clock", span = 1, enabled = false },
         new() { id = "w-notes", title = "Быстрая заметка", kind = "notes", span = 1, enabled = false },
         new() { id = "w-pomo", title = "Помодоро", kind = "pomodoro", span = 1, enabled = false },
         new() { id = "w-calc", title = "Калькулятор", kind = "calc", span = 1, enabled = false },

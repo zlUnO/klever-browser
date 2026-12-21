@@ -156,9 +156,20 @@
       const edit = document.createElement("button");
       edit.type = "button";
       edit.className = "klvDockEditBtn";
-      edit.textContent = "Настроить виджеты";
+      edit.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg><span>Виджеты</span>`;
+      edit.title = "Добавить, скрыть или написать свой HTML/CSS/JS-виджет (>виджеты)";
       edit.onclick = () => openStudioModal("widgets");
-      bar.appendChild(edit);
+      const themesBtn = document.createElement("button");
+      themesBtn.type = "button";
+      themesBtn.className = "klvDockEditBtn";
+      themesBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg><span>Темы</span>`;
+      themesBtn.onclick = () => openStudioModal("themes");
+      const sndBtn = document.createElement("button");
+      sndBtn.type = "button";
+      sndBtn.className = "klvDockEditBtn";
+      sndBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg><span>Звуки</span>`;
+      sndBtn.onclick = () => openStudioModal("sounds");
+      bar.append(edit, themesBtn, sndBtn);
       const dock = document.createElement("div");
       dock.id = "klvWidgetsDock";
       wrap.append(bar, dock);
@@ -179,9 +190,21 @@
       head.className = "klvWidgetHead";
       const ttl = document.createElement("span");
       ttl.textContent = w.title || "Виджет";
+      const right = document.createElement("span");
+      right.style.cssText = "display:inline-flex;align-items:center;gap:6px";
       const dot = document.createElement("i");
       dot.className = "klvWidgetDot";
-      head.append(ttl, dot);
+      const hideBtn = document.createElement("button");
+      hideBtn.type = "button";
+      hideBtn.className = "klvWidgetHide";
+      hideBtn.title = "Скрыть виджет";
+      hideBtn.textContent = "×";
+      hideBtn.onclick = e => {
+        e.stopPropagation();
+        sendSafe("v301Widgets", { action: "toggle", id: w.id });
+      };
+      right.append(dot, hideBtn);
+      head.append(ttl, right);
       card.appendChild(head);
 
       if (w.kind === "clock") {
