@@ -15,8 +15,27 @@ sealed class AiConfig
     {
         try
         {
-            if (File.Exists(path))
-                return JsonSerializer.Deserialize<AiConfig>(File.ReadAllText(path)) ?? new();
+            if (!File.Exists(path)) return new();
+            var cfg = JsonSerializer.Deserialize<AiConfig>(File.ReadAllText(path)) ?? new();
+            if (!string.IsNullOrEmpty(cfg.apiKey) && cfg.apiKey.StartsWith("dpapi:", StringComparison.Ordinal))
+            {
+                try
+                {
+                    byte[] enc = Convert.FromBase64String(cfg.apiKey["dpapi:".Length..]);
+                    byte[]? dec = Browser.TryDpapiUnprotect(enc);
+                    if (dec != null)
+                    {
+                        cfg.apiKey = Encoding.UTF8.GetString(dec);
+                        System.Security.Cryptography.CryptographicOperations.ZeroMemory(dec);
+                    }
+                    else
+                    {
+                        cfg.apiKey = "";
+                    }
+                }
+                catch { cfg.apiKey = ""; }
+            }
+            return cfg;
         }
         catch (JsonException)
         {
@@ -29,8 +48,30 @@ sealed class AiConfig
     public void Save(string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path) ?? ".");
+        string storedKey = apiKey;
+        if (!string.IsNullOrEmpty(apiKey) && !apiKey.StartsWith("dpapi:", StringComparison.Ordinal))
+        {
+            byte[] raw = Encoding.UTF8.GetBytes(apiKey);
+            try
+            {
+                byte[]? enc = Browser.TryDpapiProtect(raw);
+                if (enc != null)
+                    storedKey = "dpapi:" + Convert.ToBase64String(enc);
+            }
+            finally
+            {
+                System.Security.Cryptography.CryptographicOperations.ZeroMemory(raw);
+            }
+        }
+        var diskCopy = new AiConfig
+        {
+            provider = provider,
+            baseUrl = baseUrl,
+            model = model,
+            apiKey = storedKey
+        };
         string tmp = path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+        File.WriteAllText(tmp, JsonSerializer.Serialize(diskCopy, new JsonSerializerOptions { WriteIndented = true }));
         File.Move(tmp, path, true);
     }
 }
