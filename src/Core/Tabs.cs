@@ -266,7 +266,14 @@ sealed partial class Browser
                     if (stripped != target) { e.Cancel = true; page.Navigate(stripped); return; }
                 }
                 string sec = TryUpgradeHttps(target);
-                if (sec != target) { e.Cancel = true; page.Navigate(sec); return; }
+                if (sec != target)
+                {
+                    if (Uri.TryCreate(sec, UriKind.Absolute, out var upUri))
+                        autoUpgradedHttpsHosts.Add(upUri.Host);
+                    e.Cancel = true;
+                    page.Navigate(sec);
+                    return;
+                }
                 ApplyUserAgent(t, page, target);
                 InvalidateWinterTabCache(t.Id);
                 t.CanDrop = false;
@@ -298,15 +305,46 @@ sealed partial class Browser
                     InvalidateWinterTabCache(t.Id);
                     if (selected == t) { _ = ExtractAndSendAdaptivePaletteAsync(t, true); _ = ApplyWinterSiteThemeAsync(t); _ = ApplySiteAnimationsAsync(t); }
                 }
-                if (!e.IsSuccess && prefs.httpsUpgrade && t.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) &&
-                    Uri.TryCreate(t.Url, UriKind.Absolute, out var fu) && !httpsFallbackHosts.Contains(fu.Host) &&
-                    e.WebErrorStatus is CoreWebView2WebErrorStatus.CertificateCommonNameIsIncorrect or CoreWebView2WebErrorStatus.CertificateExpired or CoreWebView2WebErrorStatus.ConnectionReset or CoreWebView2WebErrorStatus.CannotConnect)
+                if (!e.IsSuccess && t.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) &&
+                    Uri.TryCreate(t.Url, UriKind.Absolute, out var fu))
                 {
-                    httpsFallbackHosts.Add(fu.Host);
-                    var httpUrl = new UriBuilder(fu) { Scheme = "http", Port = fu.IsDefaultPort ? -1 : fu.Port }.Uri.AbsoluteUri;
-                    page.Navigate(httpUrl);
-                    if (selected == t) Notify($"HTTPS недоступен для {fu.Host} — открыт по HTTP.");
-                    return;
+                    bool isCertError = e.WebErrorStatus is
+                        CoreWebView2WebErrorStatus.CertificateCommonNameIsIncorrect or
+                        CoreWebView2WebErrorStatus.CertificateExpired or
+                        CoreWebView2WebErrorStatus.ClientCertificateContainsErrors or
+                        CoreWebView2WebErrorStatus.CertificateRevoked or
+                        CoreWebView2WebErrorStatus.CertificateIsInvalid;
+                    bool isNetError = e.WebErrorStatus is
+                        CoreWebView2WebErrorStatus.ConnectionReset or
+                        CoreWebView2WebErrorStatus.CannotConnect;
+
+                    // Only fall back to HTTP if Klever ITSELF auto-upgraded this host from HTTP and it is NOT a certificate error.
+                    if (!isCertError && isNetError && autoUpgradedHttpsHosts.Contains(fu.Host) && !httpsFallbackHosts.Contains(fu.Host))
+                    {
+                        httpsFallbackHosts.Add(fu.Host);
+                        var httpUrl = new UriBuilder(fu) { Scheme = "http", Port = fu.IsDefaultPort ? -1 : fu.Port }.Uri.AbsoluteUri;
+                        page.Navigate(httpUrl);
+                        if (selected == t) Notify($"Авто-HTTPS недоступен для {fu.Host} — открыт исходный HTTP.");
+                        return;
+                    }
+
+                    if (isCertError)
+                    {
+                        string safeHost = System.Net.WebUtility.HtmlEncode(fu.Host);
+                        string safeErr = System.Net.WebUtility.HtmlEncode(e.WebErrorStatus.ToString());
+                        string tlsHtml = "<!doctype html><html lang='ru'><head><meta charset='utf-8'><title>Ошибка TLS</title>" +
+                            "<style>body{margin:0;background:#0c0f16;color:#eef3fb;font-family:Segoe UI,sans-serif;display:grid;place-items:center;min-height:100vh}" +
+                            ".card{max-width:460px;padding:28px;border-radius:16px;background:#141a26;border:1px solid rgba(255,255,255,.12);box-shadow:0 16px 48px rgba(0,0,0,.45)}" +
+                            "h1{margin:0 0 10px;font-size:20px;color:#fca5a5}p{margin:0 0 16px;color:#9aa7bd;line-height:1.5;font-size:14px}" +
+                            "code{color:#e2e8f0;background:rgba(255,255,255,.08);padding:2px 6px;border-radius:6px}" +
+                            "button{padding:10px 16px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:#1f293b;color:#fff;cursor:pointer;font-size:14px}" +
+                            "button:hover{background:#2c3a52}</style></head><body><div class='card'><h1>Небезопасное соединение (TLS)</h1>" +
+                            $"<p>Клевер заблокировал автоматический откат на HTTP для <b>{safeHost}</b>, чтобы защитить трафик.</p>" +
+                            $"<p>Код ошибки: <code>{safeErr}</code></p>" +
+                            "<button onclick='location.reload()'>Повторить HTTPS</button></div></body></html>";
+                        try { page.NavigateToString(tlsHtml); } catch (Exception ex) { LogErr("tls-page", ex); }
+                        return;
+                    }
                 }
                 if (e.IsSuccess)
                 {

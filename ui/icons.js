@@ -100,3 +100,21 @@
     setTimeout(applyKleverIcons, 60);
   }
 })();
+
+// Klever v2.3.4 — Quick "Спокойный режим" helper
+window.kleverCalm = {
+  isOn: () => document.body.classList.contains("klv-calm"),
+  set(on) {
+    document.body.classList.toggle("klv-calm", !!on);
+    try { localStorage.setItem("klever.calm", on ? "1" : "0"); } catch {}
+  },
+  toggle() {
+    this.set(!this.isOn());
+    return this.isOn();
+  }
+};
+try {
+  if (localStorage.getItem("klever.calm") === "1") {
+    document.addEventListener("DOMContentLoaded", () => document.body.classList.add("klv-calm"));
+  }
+} catch {}

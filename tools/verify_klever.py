@@ -119,6 +119,282 @@ def analyze_cs(code: str, path: Path):
     return "".join(clean), issues
 
 
+
+# === 2c. Lightweight C# method signature & argument type checker (CS1501 / CS1503) ===
+def _strip_comments_and_strings(text: str) -> str:
+    """Replace C# comments & string/char literals with spaces while preserving newlines."""
+    out = []
+    i, n = 0, len(text)
+    while i < n:
+        c = text[i]
+        nxt = text[i + 1] if i + 1 < n else ""
+        if c == "/" and nxt == "/":
+            while i < n and text[i] != "\n":
+                out.append(" "); i += 1
+        elif c == "/" and nxt == "*":
+            out.append("  "); i += 2
+            while i < n and not (text[i] == "*" and (i + 1 < n and text[i + 1] == "/")):
+                out.append("\n" if text[i] == "\n" else " "); i += 1
+            if i < n:
+                out.append("  "); i += 2
+        elif c == '"' and text[i:i+3] == '"""':
+            out.append("   "); i += 3
+            while i < n and text[i:i+3] != '"""':
+                out.append("\n" if text[i] == "\n" else " "); i += 1
+            if i < n:
+                out.append("   "); i += 3
+        elif c == "@" and nxt == '"':
+            out.append("  "); i += 2
+            while i < n:
+                if text[i] == '"' and (i + 1 < n and text[i + 1] == '"'):
+                    out.append("  "); i += 2
+                elif text[i] == '"':
+                    out.append(" "); i += 1; break
+                else:
+                    out.append("\n" if text[i] == "\n" else " "); i += 1
+        elif c == '"':
+            out.append(" "); i += 1
+            while i < n:
+                if text[i] == "\\":
+                    out.append("  "); i += 2
+                elif text[i] == '"':
+                    out.append(" "); i += 1; break
+                else:
+                    out.append("\n" if text[i] == "\n" else " "); i += 1
+        elif c == "'":
+            out.append(" "); i += 1
+            while i < n:
+                if text[i] == "\\":
+                    out.append("  "); i += 2
+                elif text[i] == "'":
+                    out.append(" "); i += 1; break
+                else:
+                    out.append("\n" if text[i] == "\n" else " "); i += 1
+        else:
+            out.append(c); i += 1
+    return "".join(out)
+
+
+def _norm_type(t: str) -> str:
+    t = t.strip()
+    t = re.sub(r"\b(ref|out|in|params|this|scoped)\s+", "", t)
+    t = t.rstrip("?").strip()
+    if t.startswith("Klever."):
+        t = t[7:]
+    if t in ("Int32", "System.Int32"):
+        return "int"
+    if t in ("String", "System.String"):
+        return "string"
+    if t in ("Boolean", "System.Boolean"):
+        return "bool"
+    if t in ("Double", "System.Double"):
+        return "double"
+    return t
+
+
+def _split_top_args(arg_str: str):
+    if not arg_str.strip():
+        return []
+    args, cur, depth = [], [], 0
+    in_str = None
+    i, n = 0, len(arg_str)
+    while i < n:
+        c = arg_str[i]
+        if in_str:
+            cur.append(c)
+            if c == "\\" and in_str == '"':
+                if i + 1 < n:
+                    cur.append(arg_str[i + 1]); i += 1
+            elif c == in_str:
+                in_str = None
+        else:
+            if c in ('"', "'"):
+                in_str = c; cur.append(c)
+            elif c in "([{<":
+                depth += 1; cur.append(c)
+            elif c in ")]}>":
+                depth -= 1; cur.append(c)
+            elif c == "," and depth == 0:
+                args.append("".join(cur).strip()); cur = []
+            else:
+                cur.append(c)
+        i += 1
+    if cur:
+        args.append("".join(cur).strip())
+    return args
+
+
+def check_cs_method_signatures(root: Path, cs_files, errors: list, warnings: list) -> int:
+    # Build signature table: name -> list of (min_args, max_args, [param_types], rel_def)
+    sig_table: dict[str, list[tuple[int, int, list[str], str]]] = {}
+    decl_re = re.compile(
+        r"(?:^|\n)[ \t]*(?:(?:public|private|protected|internal|static|async|virtual|override|new|sealed|partial)\s+)*"
+        r"([A-Za-z_][\w<>,\.\?\s\[\]]*?)\s+([A-Za-z_]\w*)\s*\(([^;{}()]*)\)\s*(?:\{|=>)",
+        re.M,
+    )
+    skip_names = {
+        "if", "for", "foreach", "while", "switch", "catch", "using", "lock",
+        "return", "throw", "new", "typeof", "nameof", "sizeof", "when",
+        "Browser", "KleverTabPreviewForm", "KleverMediaPopupForm", "KleverQuickMenuForm",
+    }
+
+    for p in cs_files:
+        raw = p.read_text(encoding="utf-8-sig")
+        clean = _strip_comments_and_strings(raw)
+        rel = p.relative_to(root).as_posix()
+        for m in decl_re.finditer(clean):
+            ret_t, mname, params_raw = m.group(1).strip(), m.group(2), m.group(3).strip()
+            if mname in skip_names or ret_t in ("return", "new", "else", "var"):
+                continue
+            params = _split_top_args(params_raw)
+            ptypes: list[str] = []
+            req = 0
+            for prm in params:
+                has_default = "=" in prm
+                p_no_def = prm.split("=", 1)[0].strip()
+                parts = p_no_def.split()
+                if len(parts) < 2:
+                    continue
+                pt = _norm_type(" ".join(parts[:-1]))
+                ptypes.append(pt)
+                if not has_default:
+                    req += 1
+            sig_table.setdefault(mname, []).append((req, len(ptypes), ptypes, rel))
+
+    # Focus strict CS1503/CS1501 checks on our core domain methods that take strongly-typed args
+    strict_types = {"Tab", "int", "string", "bool", "double"}
+    # Build per-file variable type map from simple declarations (best-effort)
+    var_decl_re = re.compile(
+        r"\b(Tab|int|string|bool|double|JsonElement)\??\s+([a-z_A-Z]\w*)\s*(?:=|;|,|\))"
+    )
+    var_tab_re = re.compile(
+        r"\bvar\s+([a-z_A-Z]\w*)\s*=\s*(?:tabs\.(?:FirstOrDefault|LastOrDefault|Find|First|Last)|selected\b)"
+    )
+    call_re = re.compile(r"(?<![\.\w])([A-Za-z_]\w*)\s*\(([^;{}]*)\)")
+
+    def infer_arg_type(arg: str, vmap: dict[str, str]) -> str | None:
+        a = arg.strip()
+        if not a:
+            return None
+        # Named arg: name: expr
+        if ":" in a and re.match(r"^[a-zA-Z_]\w*\s*:", a):
+            a = a.split(":", 1)[1].strip()
+        if a in ("true", "false"):
+            return "bool"
+        if re.match(r"^-?\d+$", a):
+            return "int"
+        if re.match(r"^-?\d+\.\d+$", a):
+            return "double"
+        if a.startswith('"') or a.startswith('@"') or a.startswith('$"'):
+            return "string"
+        if re.match(r"^[a-zA-Z_]\w*$", a):
+            return vmap.get(a)
+        if a == "selected":
+            return "Tab"
+        return None
+
+    def types_incompatible(expected: str, actual: str) -> bool:
+        if expected == actual:
+            return False
+        if expected == "object" or actual == "object":
+            return False
+        if expected == "double" and actual == "int":
+            return False
+        # High-signal incompatibilities
+        if expected == "Tab" and actual in ("int", "string", "bool", "double"):
+            return True
+        if actual == "Tab" and expected in ("int", "string", "bool", "double"):
+            return True
+        if expected == "int" and actual in ("string", "bool"):
+            return True
+        if expected == "string" and actual in ("int", "bool", "double"):
+            return True
+        if expected == "bool" and actual in ("int", "string", "double"):
+            return True
+        return False
+
+    # Only check methods that have unambiguous single-file/Browser-like names (avoid generic Make/Update/etc.)
+    checked_calls = 0
+    for p in cs_files:
+        raw = p.read_text(encoding="utf-8-sig")
+        rel = p.relative_to(root).as_posix()
+        # Collect var types across file (scoped safely only for unambiguous names like `id` / `tb` / `tab`)
+        clean = _strip_comments_and_strings(raw)
+        vmap: dict[str, str] = {"selected": "Tab"}
+        # Build per-line checking using a rolling local map inside KleverPopups.cs & all files
+        lines_raw = raw.splitlines()
+        lines_clean = clean.splitlines()
+        for ln_idx, line_c in enumerate(lines_clean, 1):
+            for vm in var_decl_re.finditer(line_c):
+                vmap[vm.group(2)] = vm.group(1)
+            for tm in var_tab_re.finditer(line_c):
+                vmap[tm.group(1)] = "Tab"
+            # Check explicit parameter declarations inside lambdas: (cmd, id) =>
+            if "Action<string, int>" in line_c:
+                pass
+            if "=> {" in line_c or re.search(r"\(\s*cmd\s*,\s*id\s*\)", line_c):
+                vmap["id"] = "int"
+                vmap["cmd"] = "string"
+
+            for cm in call_re.finditer(line_c):
+                mname = cm.group(1)
+                if mname not in sig_table or mname in skip_names:
+                    continue
+                # Skip method declarations themselves
+                prefix = line_c[:cm.start()].strip()
+                if re.search(r"\b(void|Task|bool|int|string|double|Tab|static|async|private|public|internal|override)\s*$", prefix):
+                    continue
+                # Focus on high-signal single-target Klever methods (e.g. CloseTab, ApplyEqPresetToTab, ShowTabPreview, etc.)
+                cands = sig_table[mname]
+                # Only run strict check when all overloads have same arg types or unique signature for domain verbs
+                if mname not in {
+                    "CloseTab", "ApplyEqPresetToTab", "InvalidateWinterTabCache",
+                    "ShowTabPreview", "ShowMediaPopup", "ShowQuickMenu",
+                    "HandleTabPreviewMessage", "HandleMediaPopupMessage", "HandleQuickMenuMessage",
+                }:
+                    continue
+                raw_args_line = lines_raw[ln_idx - 1]
+                # Extract matching paren args from original line
+                pos = raw_args_line.find(mname + "(")
+                if pos < 0:
+                    continue
+                start_a = pos + len(mname) + 1
+                depth = 1
+                j = start_a
+                while j < len(raw_args_line) and depth > 0:
+                    if raw_args_line[j] == "(":
+                        depth += 1
+                    elif raw_args_line[j] == ")":
+                        depth -= 1
+                    j += 1
+                if depth != 0:
+                    continue
+                args = _split_top_args(raw_args_line[start_a:j - 1])
+                checked_calls += 1
+
+                # Match against candidates
+                matched_count = [c for c in cands if c[0] <= len(args) <= c[1]]
+                if not matched_count:
+                    expected_desc = " or ".join(f"{c[0]}..{c[1]}" if c[0] != c[1] else f"{c[0]}" for c in cands)
+                    errors.append(
+                        f"{rel}:{ln_idx}: CS1501 '{mname}' expects {expected_desc} arg(s), got {len(args)}"
+                    )
+                    continue
+
+                # Check types against matching arity candidate(s)
+                if len(matched_count) == 1:
+                    _, _, ptypes, def_rel = matched_count[0]
+                    for idx, (exp_t, arg_expr) in enumerate(zip(ptypes, args)):
+                        if exp_t not in strict_types:
+                            continue
+                        act_t = infer_arg_type(arg_expr, vmap)
+                        if act_t and types_incompatible(exp_t, act_t):
+                            errors.append(
+                                f"{rel}:{ln_idx}: CS1503 '{mname}' arg {idx + 1} ('{arg_expr}') is '{act_t}', expected '{exp_t}' (defined in {def_rel})"
+                            )
+    return checked_calls
+
+
 def main():
     root = Path(__file__).resolve().parent.parent
     errors = []
@@ -192,6 +468,9 @@ def main():
     if req_count < 3 or ens_count < 3:
         errors.append(f"contracts: expected >=3 // requires: and // ensures: annotations, got {req_count}/{ens_count}")
 
+    # 2c. Lightweight C# method signature & argument type check (CS1501 / CS1503)
+    checked_calls = check_cs_method_signatures(root, cs_files, errors, warnings)
+
     # 3. Project version & lockfile
     csproj_path = root / "Klever.csproj"
     if csproj_path.exists():
@@ -263,7 +542,7 @@ def main():
     print(
         f"Klever Static Verifier: version={ver}, lock={lock_size}B, "
         f"cs={len(cs_files)} ({total_try} try), js={len(js_files)}, css={len(css_files)}, "
-        f"wf={len(wf_files)}, py={len(py_files)}, warnings={len(warnings)}, errors={len(errors)}"
+        f"wf={len(wf_files)}, py={len(py_files)}, sig_calls={checked_calls}, warnings={len(warnings)}, errors={len(errors)}"
     )
     for w in warnings:
         print("  [WARN]", w)

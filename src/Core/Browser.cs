@@ -32,6 +32,7 @@ sealed partial class Browser : Form
 
     Task pendingSave = Task.CompletedTask;
 
+    readonly HashSet<string> autoUpgradedHttpsHosts = new(StringComparer.OrdinalIgnoreCase);
     int next, top = 92, left = 56, right;
     double currentRightWidth;
     int startRightWidth, targetRightWidth;
@@ -262,6 +263,67 @@ sealed partial class Browser : Form
         byte[] js,
         byte[] tail)> shellBundle = new(BuildShellBundle);
 
+    static readonly object logErrLock = new();
+    internal void LogErr(string module, Exception ex)
+    {
+        try
+        {
+            string dir = profile;
+            if (string.IsNullOrWhiteSpace(dir)) return;
+            Directory.CreateDirectory(dir);
+            string logPath = Path.Combine(dir, "klever-errors.log");
+            lock (logErrLock)
+            {
+                if (File.Exists(logPath) && new FileInfo(logPath).Length > 512 * 1024)
+                {
+                    string prev = logPath + ".1";
+                    if (File.Exists(prev)) File.Delete(prev);
+                    File.Move(logPath, prev);
+                }
+                string line = $"{DateTime.UtcNow:O} [{module}] {ex.GetType().Name}: {ex.Message}{Environment.NewLine}";
+                File.AppendAllText(logPath, line);
+            }
+        }
+        catch { }
+    }
+
+    static string StripCssCommentsSafe(string css)
+    {
+        var sb = new System.Text.StringBuilder(css.Length);
+        char quote = '\0';
+        int i = 0, n = css.Length;
+        while (i < n)
+        {
+            char c = css[i];
+            if (quote != '\0')
+            {
+                sb.Append(c);
+                if (c == '\\' && i + 1 < n) { sb.Append(css[++i]); }
+                else if (c == quote) { quote = '\0'; }
+                i++;
+                continue;
+            }
+            if (c == '"' || c == '\'')
+            {
+                quote = c;
+                sb.Append(c);
+                i++;
+                continue;
+            }
+            if (c == '/' && i + 1 < n && css[i + 1] == '*')
+            {
+                i += 2;
+                while (i + 1 < n && !(css[i] == '*' && css[i + 1] == '/')) i++;
+                i += 2;
+                continue;
+            }
+            if (c == '\r') { i++; continue; }
+            sb.Append(c);
+            i++;
+        }
+        return sb.ToString();
+    }
+
     static (byte[], byte[], byte[], byte[], byte[]) BuildShellBundle()
     {
         string template = Program.Read("index.html");
@@ -295,9 +357,9 @@ sealed partial class Browser : Form
 
         foreach (string name in styles)
         {
-            using var part = Program.Resource(name + ".css");
-
-            part.CopyTo(css);
+            string rawCss = StripCssCommentsSafe(Program.Read(name + ".css"));
+            byte[] cssBytes = Encoding.UTF8.GetBytes(rawCss);
+            css.Write(cssBytes, 0, cssBytes.Length);
             css.WriteByte(10);
         }
 
@@ -452,7 +514,7 @@ sealed partial class Browser : Form
 
             var settings = ui.Settings;
 
-            settings.AreDevToolsEnabled = false;
+            settings.AreDevToolsEnabled = Program.DevShell;
             settings.AreDefaultContextMenusEnabled = false;
             settings.AreBrowserAcceleratorKeysEnabled = false;
             settings.AreHostObjectsAllowed = false;

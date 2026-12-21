@@ -10,7 +10,11 @@ Endpoints:
 import hashlib
 import json
 import os
+import re
 import secrets
+import threading
+import time
+from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 DATA_DIR = os.environ.get("KLEVER_SYNC_DATA", "./sync_data")
@@ -18,24 +22,49 @@ TOKENS_FILE = os.path.join(DATA_DIR, "tokens.json")
 MAX_BYTES = int(os.environ.get("KLEVER_SYNC_MAX_BYTES", str(32 * 1024 * 1024)))
 PORT = int(os.environ.get("PORT", "8787"))
 
+TOKENS_LOCK = threading.Lock()
+RATE_LOCK = threading.Lock()
+REGISTER_HITS = defaultdict(deque)  # ip -> deque[timestamp]
+REGISTER_LIMIT = int(os.environ.get("KLEVER_REGISTER_RATE_LIMIT", "20"))
+REGISTER_WINDOW_SEC = 60.0
+ACCOUNT_RE = re.compile(r"^[a-zA-Z0-9._-]{3,64}$")
+
 
 def ensure_storage():
     os.makedirs(DATA_DIR, exist_ok=True)
-    if not os.path.exists(TOKENS_FILE):
-        with open(TOKENS_FILE, "w", encoding="utf-8") as f:
-            json.dump({}, f)
+    with TOKENS_LOCK:
+        if not os.path.exists(TOKENS_FILE):
+            tmp = TOKENS_FILE + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump({}, f)
+            os.replace(tmp, TOKENS_FILE)
 
 
 def load_tokens():
-    with open(TOKENS_FILE, "r", encoding="utf-8") as f:
-        return json.load(f)
+    with TOKENS_LOCK:
+        if not os.path.exists(TOKENS_FILE):
+            return {}
+        with open(TOKENS_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
 
 
-def save_tokens(tokens):
-    tmp = TOKENS_FILE + ".tmp"
+def save_tokens_locked(tokens):
+    tmp = f"{TOKENS_FILE}.{os.getpid()}.{threading.get_ident()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(tokens, f, indent=2)
     os.replace(tmp, TOKENS_FILE)
+
+
+def allow_register(ip: str) -> bool:
+    now = time.monotonic()
+    with RATE_LOCK:
+        dq = REGISTER_HITS[ip]
+        while dq and now - dq[0] > REGISTER_WINDOW_SEC:
+            dq.popleft()
+        if len(dq) >= REGISTER_LIMIT:
+            return False
+        dq.append(now)
+        return True
 
 
 def blob_path(account_id: str) -> str:
@@ -56,11 +85,14 @@ class SyncHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _auth_account(self):
+    def _bearer_token(self) -> str:
         auth = self.headers.get("Authorization", "")
         if not auth.startswith("Bearer "):
-            return None
-        token = auth[7:].strip()
+            return ""
+        return auth[7:].strip()
+
+    def _auth_account(self):
+        token = self._bearer_token()
         if not token:
             return None
         token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
@@ -97,18 +129,41 @@ class SyncHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if self.path == "/v1/register":
+            client_ip = self.client_address[0] if self.client_address else "unknown"
+            if not allow_register(client_ip):
+                return self._send_json(429, {"error": "rate_limited"})
+
             length = int(self.headers.get("Content-Length", "0"))
-            raw = self.rfile.read(min(length, 4096)) if length > 0 else b"{}"
+            raw = self.rfile.read(min(max(length, 0), 4096)) if length > 0 else b"{}"
             try:
                 body = json.loads(raw.decode("utf-8"))
             except Exception:
-                body = {}
+                return self._send_json(400, {"error": "invalid_json"})
+
             account = str(body.get("account", "")).strip() or secrets.token_hex(6)
-            token = "klv_" + secrets.token_urlsafe(32)
-            token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
-            tokens = load_tokens()
-            tokens[token_hash] = account
-            save_tokens(tokens)
+            if not ACCOUNT_RE.match(account):
+                return self._send_json(400, {"error": "invalid_account_format"})
+
+            supplied_token = self._bearer_token()
+            supplied_hash = hashlib.sha256(supplied_token.encode("utf-8")).hexdigest() if supplied_token else ""
+
+            with TOKENS_LOCK:
+                if os.path.exists(TOKENS_FILE):
+                    with open(TOKENS_FILE, "r", encoding="utf-8") as f:
+                        tokens = json.load(f)
+                else:
+                    tokens = {}
+
+                if account in tokens.values():
+                    # Prevent account takeover: only allow issuing a new token if caller proves ownership
+                    if not supplied_hash or tokens.get(supplied_hash) != account:
+                        return self._send_json(409, {"error": "account_exists"})
+
+                token = "klv_" + secrets.token_urlsafe(32)
+                token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+                tokens[token_hash] = account
+                save_tokens_locked(tokens)
+
             return self._send_json(201, {"account": account, "token": token})
 
         return self._send_json(404, {"error": "unknown_route"})
@@ -129,7 +184,7 @@ class SyncHandler(BaseHTTPRequestHandler):
                 if if_match != cur_etag:
                     return self._send_json(412, {"error": "etag_mismatch", "etag": cur_etag})
             data = self.rfile.read(length)
-            tmp = p + ".tmp"
+            tmp = f"{p}.{os.getpid()}.{threading.get_ident()}.tmp"
             with open(tmp, "wb") as f:
                 f.write(data)
             os.replace(tmp, p)
@@ -145,12 +200,9 @@ class SyncHandler(BaseHTTPRequestHandler):
 
         return self._send_json(404, {"error": "unknown_route"})
 
-    def log_message(self, fmt, *args):
-        print(f"[klever-sync] {self.address_string()} - {fmt % args}")
-
 
 if __name__ == "__main__":
     ensure_storage()
     srv = ThreadingHTTPServer(("0.0.0.0", PORT), SyncHandler)
-    print(f"Klever E2E Sync Server listening on http://0.0.0.0:{PORT}")
+    print(f"Klever sync server listening on :{PORT}")
     srv.serve_forever()

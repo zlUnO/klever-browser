@@ -73,7 +73,8 @@ partial class Browser
                     }
                     else if (cmd == "close")
                     {
-                        CloseTab(id);
+                        var tb = tabs.FirstOrDefault(x => x.Id == id);
+                        if (tb != null) CloseTab(tb);
                     }
                     HideTabPreview();
                 });

@@ -13,7 +13,7 @@ sealed partial class Browser
     int agentBridgePort;
     CancellationTokenSource? agentBridgeCts;
 
-    string AgentInfoFile => Path.Combine(profile, "agent.json");
+    string AgentInfoFile => Path.Combine(profile, "agent-bridge.json");
 
     internal void StartAgentBridge(int preferredPort = 0)
     {
@@ -57,7 +57,7 @@ sealed partial class Browser
             agentBridge = null;
             if (File.Exists(AgentInfoFile)) File.Delete(AgentInfoFile);
         }
-        catch { }
+        catch (Exception ex) { LogErr("agent-bridge", ex); }
     }
 
     static int FindFreeLoopbackPort()
@@ -94,8 +94,16 @@ sealed partial class Browser
                 await WriteJsonAsync(res, 403, new { ok = false, error = "loopback_only" });
                 return;
             }
+            string reqHost = (req.Url?.Host ?? "").ToLowerInvariant();
+            if (reqHost != "127.0.0.1" && reqHost != "localhost" && reqHost != "::1")
+            {
+                await WriteJsonAsync(res, 403, new { ok = false, error = "invalid_host" });
+                return;
+            }
             string auth = req.Headers["Authorization"] ?? "";
-            string tok = auth.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? auth[7..].Trim() : (req.QueryString["token"] ?? "");
+            string tok = req.Headers["X-Klever-Token"] ?? "";
+            if (tok.Length == 0 && auth.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+                tok = auth[7..].Trim();
             if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(tok), Encoding.UTF8.GetBytes(agentBridgeToken)))
             {
                 await WriteJsonAsync(res, 401, new { ok = false, error = "invalid_token" });

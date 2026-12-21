@@ -131,9 +131,14 @@ sealed partial class Browser
             vaultMeta.hasMasterPassword = mode == 1;
             if (mode == 0)
             {
+                // Security notice: passwordless local storage without DPAPI cannot match a master password.
                 if (!TryUnlockVaultWithQuickKey())
                 {
                     vaultLocked = true;
+                }
+                else
+                {
+                    StartupLog("[vault] weak local mode (no master password set)");
                 }
             }
             else

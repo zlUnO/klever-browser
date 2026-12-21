@@ -922,20 +922,21 @@ sealed partial class Browser
                 }
             }
 
-            // Verify SHA-256 if provided
-            if (expectedHash.Length == 64)
+            // Verify SHA-256 (fail-closed: refuse install if expected hash is missing or malformed)
+            if (expectedHash.Length != 64)
             {
-                updaterStatus = "Проверка контрольной суммы SHA-256…";
-                PublishUpdaterState(openModal: true);
-                string actual = await Task.Run(() =>
-                {
-                    using var f = File.OpenRead(dlPath);
-                    return Convert.ToHexString(SHA256.HashData(f)).ToLowerInvariant();
-                }, ct);
-                if (!string.Equals(actual, expectedHash, StringComparison.OrdinalIgnoreCase))
-                {
-                    throw new InvalidDataException("Контрольная сумма SHA-256 не совпала. Обновление отменено.");
-                }
+                throw new InvalidDataException("Отсутствует валидная контрольная сумма SHA-256 (SHA256SUMS.txt). Установка отменена в целях безопасности.");
+            }
+            updaterStatus = "Проверка контрольной суммы SHA-256…";
+            PublishUpdaterState(openModal: true);
+            string actual = await Task.Run(() =>
+            {
+                using var f = File.OpenRead(dlPath);
+                return Convert.ToHexString(SHA256.HashData(f)).ToLowerInvariant();
+            }, ct);
+            if (!string.Equals(actual, expectedHash, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidDataException("Контрольная сумма SHA-256 не совпала. Обновление отменено.");
             }
 
             // Extract .exe if downloaded asset is a .zip

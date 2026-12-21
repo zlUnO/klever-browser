@@ -110,6 +110,17 @@ sealed partial class Browser
                 if (col > 0) headers[lines[i][..col].Trim()] = lines[i][(col + 1)..].Trim();
             }
 
+            // Strict Host header validation to block DNS rebinding
+            if (headers.TryGetValue("Host", out var hostHdr))
+            {
+                string hOnly = hostHdr.Split(':')[0].Trim().ToLowerInvariant();
+                if (hOnly != "127.0.0.1" && hOnly != "localhost" && hOnly != "[::1]")
+                {
+                    await WriteHttpJsonAsync(stream, 403, "Forbidden", new { ok = false, error = "invalid_host" });
+                    return;
+                }
+            }
+
             // Constant-time bearer token check
             string supplied = headers.TryGetValue("X-Klever-Token", out var xt) ? xt : "";
             if (supplied.Length == 0 && headers.TryGetValue("Authorization", out var auth) && auth.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))

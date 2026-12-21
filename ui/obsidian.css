@@ -337,3 +337,19 @@ body.klv-tab-hidden * {
     animation: none !important;
   }
 }
+
+/* === 7. Calm Mode ("Спокойный режим") === */
+body.klv-calm #klvWinterCanvas,
+body.klv-calm #klvGarland,
+body.klv-calm #klvSleigh,
+body.klv-calm #klvSnowman,
+body.klv-calm #klvHorizon,
+body.klv-calm #klvBlizzardBtn,
+body.klv-calm #v230AmbientBar {
+  display: none !important;
+}
+body.klv-calm *,
+body.klv-calm .klv-ico {
+  animation: none !important;
+  transition-duration: 0.08s !important;
+}

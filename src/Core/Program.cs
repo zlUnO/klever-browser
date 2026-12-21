@@ -11,6 +11,7 @@ static class Program
     internal static bool StartupVpnOff;
     internal static int StartupAgentPort;
     internal static string StartupAgentToken = "";
+    internal static bool DevShell;
 
     internal static string UiOverrideDir = "";
     internal static string UiOverrideVersion = "";
@@ -167,6 +168,7 @@ static class Program
         if (int.TryParse(ArgValue(args, "--agent-port"), out int ap) && ap is > 0 and < 65536)
             StartupAgentPort = ap;
         StartupAgentToken = ArgValue(args, "--agent-token") ?? "";
+        DevShell = args.Contains("--dev-shell");
 
         ApplicationConfiguration.Initialize();
         bool test = args.Contains("--smoke") || args.Contains("--bench") || args.Contains("--startup-check") || args.Contains("--frames");
