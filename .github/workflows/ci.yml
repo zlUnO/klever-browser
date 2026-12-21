@@ -37,8 +37,8 @@ jobs:
         run: |
           $exe = Get-ChildItem ./out/*.exe | Select-Object -First 1
           $checkId = [guid]::NewGuid().ToString()
-          $prof = Join-Path $env:TEMP ("klever-ci-" + $checkId)
-          $proc = Start-Process -FilePath $exe.FullName -ArgumentList @("--profile", $prof, "--startup-check", $checkId) -PassThru
+          $prof = Join-Path $env:TEMP ("Klever-launch-check-" + $checkId)
+          $proc = Start-Process -FilePath $exe.FullName -ArgumentList @("--startup-check", $checkId) -PassThru
           try {
             if (-not $proc.WaitForExit(60000)) {
               $proc.Kill()

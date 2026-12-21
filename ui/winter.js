@@ -483,13 +483,29 @@
 
 document.addEventListener('visibilitychange', () => { if (!document.hidden && window.kleverWinter) window.kleverWinter.refresh(); });
 
-// Klever v2.2.4: Hide New-Tab-only winter chrome layers when a website tab is active
+// Klever v2.2.4: Hide New-Tab-only winter chrome layers when a website tab is active (event-driven, zero idle polling)
 (function(){
+ let lastOnSite = null;
+ let pending = 0;
  function syncSiteState(){
-  const onSite = (typeof tab !== "undefined" && !!tab && !!tab.url) || document.body?.classList?.contains("hasPage");
-  document.body?.classList?.toggle("klv-site-active", !!onSite);
+  pending = 0;
+  const body = document.body;
+  if (!body) return;
+  const onSite = (typeof tab !== "undefined" && !!tab && !!tab.url) || body.classList.contains("hasPage");
+  if (onSite === lastOnSite) return;
+  lastOnSite = onSite;
+  body.classList.toggle("klv-site-active", onSite);
  }
- setInterval(syncSiteState, 250);
- document.addEventListener("pointerdown", () => setTimeout(syncSiteState, 60), { passive: true });
+ function scheduleSync(){
+  if (!pending) pending = requestAnimationFrame(syncSiteState);
+ }
+ if (document.body) {
+  new MutationObserver(scheduleSync).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+ }
+ if (window.chrome?.webview?.addEventListener) {
+  window.chrome.webview.addEventListener("message", scheduleSync);
+ }
+ document.addEventListener("visibilitychange", () => { if (!document.hidden) scheduleSync(); });
+ document.addEventListener("pointerdown", () => setTimeout(scheduleSync, 60), { passive: true });
  syncSiteState();
 })();

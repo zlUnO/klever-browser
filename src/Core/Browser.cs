@@ -257,11 +257,8 @@ sealed partial class Browser : Form
     // Сборка интерфейса из встроенных ресурсов.
 
     static readonly Lazy<(
-        byte[] head,
-        byte[] css,
-        byte[] mid,
-        byte[] js,
-        byte[] tail)> shellBundle = new(BuildShellBundle);
+        byte[] prefix,
+        byte[] suffix)> shellBundle = new(BuildShellBundle);
 
     static readonly object logErrLock = new();
     internal void LogErr(string module, Exception ex)
@@ -291,6 +288,7 @@ sealed partial class Browser : Form
     {
         var sb = new System.Text.StringBuilder(css.Length);
         char quote = '\0';
+        bool prevSpace = false;
         int i = 0, n = css.Length;
         while (i < n)
         {
@@ -298,6 +296,7 @@ sealed partial class Browser : Form
             if (quote != '\0')
             {
                 sb.Append(c);
+                prevSpace = false;
                 if (c == '\\' && i + 1 < n) { sb.Append(css[++i]); }
                 else if (c == quote) { quote = '\0'; }
                 i++;
@@ -307,6 +306,7 @@ sealed partial class Browser : Form
             {
                 quote = c;
                 sb.Append(c);
+                prevSpace = false;
                 i++;
                 continue;
             }
@@ -317,14 +317,24 @@ sealed partial class Browser : Form
                 i += 2;
                 continue;
             }
-            if (c == '\r') { i++; continue; }
+            if (c is '\r' or '\n' or '\t' or ' ')
+            {
+                if (!prevSpace && sb.Length > 0)
+                {
+                    sb.Append(' ');
+                    prevSpace = true;
+                }
+                i++;
+                continue;
+            }
+            prevSpace = false;
             sb.Append(c);
             i++;
         }
         return sb.ToString();
     }
 
-    static (byte[], byte[], byte[], byte[], byte[]) BuildShellBundle()
+    static (byte[], byte[]) BuildShellBundle()
     {
         string template = Program.Read("index.html");
 
@@ -419,37 +429,33 @@ sealed partial class Browser : Form
         })();
         """));
 
-        return (
-            Encoding.UTF8.GetBytes(template[..head]),
-            css.ToArray(),
-            Encoding.UTF8.GetBytes(
-                template[(head + styleMarker.Length)..body]),
-            js.ToArray(),
-            Encoding.UTF8.GetBytes(
-                template[(body + scriptMarker.Length)..])
-        );
+        using var prefix = new MemoryStream(css.Capacity + 32 * 1024);
+        byte[] headBytes = Encoding.UTF8.GetBytes(template[..head]);
+        prefix.Write(headBytes);
+        css.WriteTo(prefix);
+        byte[] midBytes = Encoding.UTF8.GetBytes(template[(head + styleMarker.Length)..body]);
+        prefix.Write(midBytes);
+        prefix.Write("<script nonce=\""u8);
+
+        using var suffix = new MemoryStream(js.Capacity + 32 * 1024);
+        suffix.Write("\">"u8);
+        js.WriteTo(suffix);
+        suffix.Write("</script>"u8);
+        byte[] tailBytes = Encoding.UTF8.GetBytes(template[(body + scriptMarker.Length)..]);
+        suffix.Write(tailBytes);
+
+        return (prefix.ToArray(), suffix.ToArray());
     }
 
     static MemoryStream ShellDocument(string nonce)
     {
         var b = shellBundle.Value;
+        byte[] nonceBytes = Encoding.UTF8.GetBytes(nonce);
 
-        var page = new MemoryStream(
-            b.head.Length + b.css.Length + b.mid.Length +
-            b.js.Length + b.tail.Length + 128
-        );
-
-        page.Write(b.head);
-        page.Write(b.css);
-        page.Write(b.mid);
-
-        page.Write(Encoding.UTF8.GetBytes(
-            $"<script nonce=\"{nonce}\">"));
-
-        page.Write(b.js);
-        page.Write("</script>"u8);
-        page.Write(b.tail);
-
+        var page = new MemoryStream(b.prefix.Length + nonceBytes.Length + b.suffix.Length);
+        page.Write(b.prefix);
+        page.Write(nonceBytes);
+        page.Write(b.suffix);
         page.Position = 0;
 
         return page;
@@ -465,6 +471,9 @@ sealed partial class Browser : Form
 
         try
         {
+            // Warm up embedded shell CSS/JS bundle in parallel with WebView2 engine startup
+            _ = Task.Run(() => { _ = shellBundle.Value; });
+
             if (checkingStartup)
                 _ = CheckStartup();
 
