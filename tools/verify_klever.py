@@ -539,6 +539,24 @@ def main():
             if re.match(r"^\s*if\b", ln, re.I) and ln.rstrip().endswith("("):
                 errors.append(f"realese.bat: multi-line if() block: {ln}")
 
+    # 9. Verify Browser.cs styles[] and scripts[] match existing ui/*.css and ui/*.js
+    browser_cs = root / "src/Core/Browser.cs"
+    if browser_cs.exists():
+        btxt = browser_cs.read_text(encoding="utf-8-sig")
+        for arr_name, ext in (("styles", ".css"), ("scripts", ".js")):
+            m = re.search(rf"string\[\]\s+{arr_name}\s*=\s*\[(.*?)\];", btxt, re.S)
+            if not m:
+                errors.append(f"src/Core/Browser.cs: missing {arr_name}[] array")
+                continue
+            entries = re.findall(r'"([^"]+)"', m.group(1))
+            seen = set()
+            for name in entries:
+                if name in seen:
+                    errors.append(f"src/Core/Browser.cs: duplicate '{name}' in {arr_name}[]")
+                seen.add(name)
+                if not (root / "ui" / f"{name}{ext}").exists():
+                    errors.append(f"src/Core/Browser.cs: {arr_name}[] references missing ui/{name}{ext}")
+
     print(
         f"Klever Static Verifier: version={ver}, lock={lock_size}B, "
         f"cs={len(cs_files)} ({total_try} try), js={len(js_files)}, css={len(css_files)}, "
