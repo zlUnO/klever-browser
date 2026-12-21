@@ -251,6 +251,7 @@ sealed partial class Browser : Form
         StopModule(ShutdownWebPanels);
         StopModule(DisposeParkedDownloadHosts);
         StopModule(StopAgentServer);
+        StopModule(CleanupEphemeralContainers);
     }
 
     // Сборка интерфейса из встроенных ресурсов.
@@ -462,6 +463,19 @@ sealed partial class Browser : Form
 
     // Запуск WebView2.
 
+    string BuildBrowserEnvironmentArgs() => string.Join(" ",
+        new[]
+        {
+            BuildVpnBrowserArgs(),
+            BuildDohArgs(),
+            BuildVideoBrowserArgs(),
+            prefs.webrtcProtect
+                ? "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"
+                : ""
+        }
+        .Where(s => !string.IsNullOrWhiteSpace(s))
+        .Select(s => s!.Trim()));
+
     async Task Start()
     {
         if (starting || exiting) return;
@@ -485,23 +499,10 @@ sealed partial class Browser : Form
                 Maximize();
             }
 
-            string arguments = string.Join(" ",
-                new[]
-                {
-                    BuildVpnBrowserArgs(),
-                    BuildDohArgs(),
-                    BuildVideoBrowserArgs(),
-                    prefs.webrtcProtect
-                        ? "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"
-                        : ""
-                }
-                .Where(s => !string.IsNullOrWhiteSpace(s))
-                .Select(s => s!.Trim()));
-
             var options = new CoreWebView2EnvironmentOptions
             {
                 AreBrowserExtensionsEnabled = true,
-                AdditionalBrowserArguments = arguments
+                AdditionalBrowserArguments = BuildBrowserEnvironmentArgs()
             };
 
             engine = await CoreWebView2Environment.CreateAsync(

@@ -40,7 +40,7 @@ sealed partial class Browser
                     containers = loaded;
             }
         }
-        catch { }
+        catch (Exception ex) { LogErr("containers-load", ex); }
 
         if (containers.Count == 0)
             containers = DefaultContainers();
@@ -57,7 +57,7 @@ sealed partial class Browser
             File.WriteAllText(tmp, JsonSerializer.Serialize(containers, new JsonSerializerOptions { WriteIndented = true }));
             File.Move(tmp, ContainersFile, true);
         }
-        catch { }
+        catch (Exception ex) { LogErr("containers-save", ex); }
     }
 
     TabContainer GetContainer(string? id)
@@ -86,7 +86,8 @@ sealed partial class Browser
         Directory.CreateDirectory(folder);
         var opts = new CoreWebView2EnvironmentOptions
         {
-            AreBrowserExtensionsEnabled = !c.ephemeral
+            AreBrowserExtensionsEnabled = !c.ephemeral,
+            AdditionalBrowserArguments = BuildBrowserEnvironmentArgs()
         };
         var env = await CoreWebView2Environment.CreateAsync(null, folder, opts);
         containerEnvs[c.id] = env;
@@ -97,7 +98,8 @@ sealed partial class Browser
     {
         foreach (var dir in ephemeralContainerDirs)
         {
-            try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch { }
+            try { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+            catch (Exception ex) { LogErr("containers-cleanup", ex); }
         }
         ephemeralContainerDirs.Clear();
     }
