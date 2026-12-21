@@ -33,6 +33,11 @@ sealed partial class Browser : Form
     Task pendingSave = Task.CompletedTask;
 
     int next, top = 92, left = 56, right;
+    double currentRightWidth;
+    int startRightWidth, targetRightWidth;
+    long rightAnimStartTicks;
+    const double RightAnimDurationMs = 180.0;
+    System.Windows.Forms.Timer? rightAnimTimer;
     int cornerMode;
 
     bool ready, exiting, full, importing, placing;
@@ -275,7 +280,7 @@ sealed partial class Browser : Form
         [
             "ui", "style", "chrome", "sites", "design", "widgets",
             "extensions", "vpn", "features", "v10", "polish2026",
-            "vault", "tgweb", "v27", "v30", "v31", "sync", "marketplace", "containers", "focus", "v37", "onboarding", "visuals", "animations", "winter", "v230"
+            "vault", "tgweb", "v27", "v30", "v31", "sync", "marketplace", "containers", "focus", "v37", "onboarding", "visuals", "animations", "winter", "v230", "icons", "obsidian"
         ];
 
         string[] scripts =
@@ -966,6 +971,9 @@ sealed partial class Browser : Form
             case "vpn": _ = HandleVpn(arg.Clone()); break;
             case "find": _ = FindInPage(arg.Clone()); break;
 
+            case "tabPreview": HandleTabPreviewMessage(arg.Clone()); break;
+            case "mediaPopup": HandleMediaPopupMessage(arg.Clone()); break;
+            case "quickMenu": HandleQuickMenuMessage(arg.Clone()); break;
             case "shell-overlay":
                 if (arg.ValueKind == JsonValueKind.Object &&
                     arg.TryGetProperty("id", out var overlayId) &&
@@ -1264,13 +1272,99 @@ sealed partial class Browser : Form
         t = Math.Clamp(t, 0, 1000);
         r = Math.Clamp(r, 0, 3000);
 
-        if ((left, top, right) == (l, t, r))
+        bool ltChanged = left != l || top != t;
+        left = l;
+        top = t;
+
+        if (r != targetRightWidth || (rightAnimTimer?.Enabled != true && right != r))
+        {
+            AnimateRightWidthTo(r);
+        }
+        else if (ltChanged)
+        {
+            if (placing) QueueBrowserPlace();
+            else Place();
+        }
+    }
+
+    void AnimateRightWidthTo(int newTarget)
+    {
+        if (exiting || IsDisposed) return;
+
+        if (rightAnimTimer == null)
+        {
+            rightAnimTimer = new System.Windows.Forms.Timer { Interval = 16 };
+            rightAnimTimer.Tick += (_, _) => StepRightWidthAnimation();
+        }
+
+        rightAnimTimer.Stop();
+        startRightWidth = right;
+        currentRightWidth = right;
+        targetRightWidth = newTarget;
+
+        if (Math.Abs(targetRightWidth - startRightWidth) < 4 || !IsHandleCreated || !Visible)
+        {
+            right = targetRightWidth;
+            currentRightWidth = targetRightWidth;
+            if (placing) QueueBrowserPlace();
+            else Place();
+            InvalidateHostAndShell();
             return;
+        }
 
-        (left, top, right) = (l, t, r);
+        rightAnimStartTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+        rightAnimTimer.Start();
+    }
 
-        if (placing) QueueBrowserPlace();
-        else Place();
+    void StepRightWidthAnimation()
+    {
+        if (exiting || IsDisposed)
+        {
+            rightAnimTimer?.Stop();
+            return;
+        }
+
+        double elapsedMs = (System.Diagnostics.Stopwatch.GetTimestamp() - rightAnimStartTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        double t = Math.Clamp(elapsedMs / RightAnimDurationMs, 0.0, 1.0);
+        // ease-out cubic: 1 - (1 - t)^3
+        double ease = 1.0 - Math.Pow(1.0 - t, 3.0);
+        double nextPxD = startRightWidth + (targetRightWidth - startRightWidth) * ease;
+        currentRightWidth = nextPxD;
+        int nextPx = (int)Math.Round(nextPxD);
+
+        if (right != nextPx)
+        {
+            right = nextPx;
+            Place();
+        }
+
+        if (t >= 1.0)
+        {
+            rightAnimTimer?.Stop();
+            right = targetRightWidth;
+            currentRightWidth = targetRightWidth;
+            Place();
+            InvalidateHostAndShell();
+        }
+    }
+
+    void InvalidateHostAndShell()
+    {
+        try
+        {
+            if (selected?.View is { IsDisposed: false } v)
+            {
+                v.Invalidate(true);
+                v.Update();
+            }
+            if (!shell.IsDisposed)
+            {
+                shell.Invalidate(true);
+                shell.Update();
+            }
+            Invalidate(true);
+        }
+        catch { }
     }
 
     // Пользовательские обои.
@@ -1681,6 +1775,7 @@ sealed partial class Browser : Form
     void ResetShellOverlays()
     {
         if (exiting || IsDisposed) return;
+        HideAllNativePopups();
         try
         {
             if (openShellOverlays.Count == 0 && !translatorDocked) return;

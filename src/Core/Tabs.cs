@@ -268,13 +268,14 @@ sealed partial class Browser
                 string sec = TryUpgradeHttps(target);
                 if (sec != target) { e.Cancel = true; page.Navigate(sec); return; }
                 ApplyUserAgent(t, page, target);
+                InvalidateWinterTabCache(t.Id);
                 t.CanDrop = false;
                 t.Busy = true; Sync();
             };
             page.SourceChanged += (_, _) =>
             {
                 var source = page.Source;
-                if (Web(source)) { t.Url = source; Sync(); Dirty(); }
+                if (Web(source)) { InvalidateWinterTabCache(t.Id); t.Url = source; Sync(); Dirty(); }
             };
             page.DocumentTitleChanged += (_, _) =>
             {
@@ -292,7 +293,11 @@ sealed partial class Browser
             page.NavigationCompleted += (_, e) =>
             {
                 t.Busy = false;
-                if (e.IsSuccess && selected == t) { _ = ExtractAndSendAdaptivePaletteAsync(t, true); _ = ApplyWinterSiteThemeAsync(t); _ = ApplySiteAnimationsAsync(t); }
+                if (e.IsSuccess)
+                {
+                    InvalidateWinterTabCache(t.Id);
+                    if (selected == t) { _ = ExtractAndSendAdaptivePaletteAsync(t, true); _ = ApplyWinterSiteThemeAsync(t); _ = ApplySiteAnimationsAsync(t); }
+                }
                 if (!e.IsSuccess && prefs.httpsUpgrade && t.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) &&
                     Uri.TryCreate(t.Url, UriKind.Absolute, out var fu) && !httpsFallbackHosts.Contains(fu.Host) &&
                     e.WebErrorStatus is CoreWebView2WebErrorStatus.CertificateCommonNameIsIncorrect or CoreWebView2WebErrorStatus.CertificateExpired or CoreWebView2WebErrorStatus.ConnectionReset or CoreWebView2WebErrorStatus.CannotConnect)

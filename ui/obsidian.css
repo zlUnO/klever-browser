@@ -1,0 +1,339 @@
+/* Klever v2.3.4 — Obsidian Design System (Arc / Linear / Raycast inspired)
+ * Loaded last in BuildShellBundle(): unifies tokens, spacing, hitboxes, SVG micro-animations
+ * without breaking any existing C# <-> JS IDs, handlers, or v2.3.3-v2.3.4 fixes.
+ */
+
+:root {
+  --bg-0: #0c0f16;
+  --bg-1: #121722;
+  --surface: rgba(255, 255, 255, 0.045);
+  --surface-hover: rgba(255, 255, 255, 0.085);
+  --surface-active: rgba(255, 255, 255, 0.13);
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --text-1: #eef3fb;
+  --text-2: #9aa7bd;
+  --text-3: #6c7a93;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --ease-obsidian: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* === 1. Top Tabs & Address Bar Harmony === */
+#tabs {
+  gap: 4px;
+  padding: 4px 8px 0 8px;
+  align-items: center;
+}
+
+#tabs .tab {
+  min-height: 34px;
+  border-radius: var(--radius-sm) var(--radius-sm) 6px 6px;
+  border: 1px solid transparent;
+  transition: background 0.16s var(--ease-obsidian), border-color 0.16s var(--ease-obsidian), transform 0.14s var(--ease-obsidian);
+}
+
+#tabs .tab:hover {
+  background: var(--surface-hover);
+}
+
+#tabs .tab.active {
+  background: var(--surface-active);
+  border-color: var(--border);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
+}
+
+#tabs .tab .close,
+#tabs .tab [data-close],
+.tabClose {
+  min-width: 24px;
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  transition: background 0.15s var(--ease-obsidian), color 0.15s var(--ease-obsidian), transform 0.14s var(--ease-obsidian);
+}
+
+#tabs .tab .close:hover,
+#tabs .tab [data-close]:hover,
+.tabClose:hover {
+  background: rgba(239, 68, 68, 0.22);
+  color: #fecaca;
+  transform: scale(1.06);
+}
+
+#bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+#bar button,
+#tools button {
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s var(--ease-obsidian), border-color 0.15s var(--ease-obsidian), transform 0.12s var(--ease-obsidian);
+}
+
+#bar button:hover,
+#tools button:hover {
+  background: var(--surface-hover);
+}
+
+#bar button:active,
+#tools button:active {
+  transform: scale(0.94);
+}
+
+#address {
+  min-height: 36px;
+  border-radius: var(--radius-md);
+  font-size: 13.5px;
+  letter-spacing: 0.01em;
+}
+
+/* === 2. Left Rail Zones & Alignment === */
+#rail {
+  padding: 8px 6px;
+  gap: 6px;
+  border-right: 1px solid var(--border);
+}
+
+#rail button {
+  min-width: 38px;
+  min-height: 38px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.16s var(--ease-obsidian), transform 0.14s var(--ease-obsidian), color 0.16s var(--ease-obsidian);
+}
+
+#rail button:hover {
+  background: var(--surface-hover);
+  transform: translateY(-1px);
+}
+
+#rail button:active {
+  transform: scale(0.93);
+}
+
+#rail button.active {
+  background: var(--surface-active);
+  box-shadow: inset 2px 0 0 var(--accent, #8ae8ff);
+}
+
+/* === 3. Right Panel Cards & Smooth 180ms Sync === */
+#panel {
+  background: rgba(16, 21, 32, 0.96);
+  border-left: 1px solid var(--border);
+  box-shadow: -8px 0 28px rgba(0, 0, 0, 0.34);
+  transition: transform 0.18s var(--ease-obsidian), opacity 0.18s var(--ease-obsidian) !important;
+  will-change: transform, opacity;
+  filter: none !important;
+}
+
+#panel[hidden],
+#transPopover[hidden] {
+  display: none !important;
+}
+
+#panel .panelHead,
+#panel header {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+
+#panel button {
+  min-height: 36px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background 0.15s var(--ease-obsidian), border-color 0.15s var(--ease-obsidian), transform 0.12s var(--ease-obsidian);
+}
+
+#panel button.primary,
+#panel .btnPrimary {
+  min-height: 40px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+#panel .card,
+#panel section,
+#panel .group {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+/* === 4. Generous Hitboxes: Sliders, Toggles, Checkboxes, Close === */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 30px;
+  padding: 0;
+  margin: 2px 0;
+  background: transparent;
+  cursor: pointer;
+  accent-color: var(--accent, #8ae8ff);
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border-radius: 50%;
+  background: #f4f8ff;
+  border: 2px solid var(--accent, #8ae8ff);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  transition: transform 0.14s var(--ease-obsidian), box-shadow 0.14s var(--ease-obsidian);
+}
+
+input[type="range"]:hover::-webkit-slider-thumb,
+input[type="range"]:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+  box-shadow: 0 0 0 5px rgba(138, 232, 255, 0.18), 0 2px 10px rgba(0, 0, 0, 0.4);
+}
+
+input[type="checkbox"] {
+  min-width: 18px;
+  min-height: 18px;
+  cursor: pointer;
+  accent-color: var(--accent, #8ae8ff);
+}
+
+label:has(> input[type="checkbox"]),
+label:has(> input[type="range"]) {
+  cursor: pointer;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+button[aria-label*="Закрыть"],
+button.close,
+.modalClose {
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: var(--radius-sm);
+}
+
+button[aria-label*="Закрыть"]:hover,
+.modalClose:hover {
+  background: rgba(239, 68, 68, 0.18);
+  color: #fecaca;
+}
+
+/* === 5. New Tab Spacing & Visual Calm === */
+#start .tile,
+#start .shortcut {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  transition: transform 0.16s var(--ease-obsidian), background 0.16s var(--ease-obsidian), border-color 0.16s var(--ease-obsidian);
+}
+
+#start .tile:hover,
+#start .shortcut:hover {
+  transform: translateY(-2px);
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
+/* Keep New Tab bottom controls cleanly separated */
+#v230AmbientBar {
+  left: 142px;
+  bottom: 23px;
+}
+body.klv-site-active #v230AmbientBar {
+  display: none !important;
+}
+#klvBlizzardBtn {
+  right: 170px !important;
+}
+#klvSleigh {
+  top: 68px !important;
+}
+#themeBtn {
+  z-index: 32 !important;
+}
+
+/* === 6. Animated Inline SVG Icons (60 FPS GPU transform/opacity) === */
+.klv-ico {
+  display: inline-block;
+  flex-shrink: 0;
+  transition: transform 0.22s var(--ease-obsidian), opacity 0.18s var(--ease-obsidian);
+  will-change: transform;
+}
+
+button:hover .klv-ico-gear {
+  transform: rotate(55deg);
+}
+
+button:hover .klv-ico-refresh {
+  transform: rotate(180deg);
+}
+
+button:hover .klv-ico-shield {
+  animation: klvShieldSway 0.42s var(--ease-obsidian);
+}
+
+button:hover .klv-ico-search {
+  transform: scale(1.1);
+}
+
+button:hover .klv-ico-theme {
+  transform: rotate(-16deg) scale(1.06);
+}
+
+button:hover .klv-ico-sparkle {
+  transform: scale(1.14) rotate(12deg);
+}
+
+@keyframes klvShieldSway {
+  0% { transform: rotate(0deg); }
+  30% { transform: rotate(-9deg) scale(1.06); }
+  65% { transform: rotate(6deg) scale(1.04); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+
+body.klv-tab-hidden .klv-ico,
+body.klv-tab-hidden * {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .klv-ico,
+  #tabs .tab,
+  #rail button,
+  #panel,
+  input[type="range"]::-webkit-slider-thumb {
+    transition: none !important;
+    animation: none !important;
+  }
+}

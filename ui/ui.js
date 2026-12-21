@@ -2841,6 +2841,15 @@ function uiReceiveMessage(m) {
     uiReceiveModule("Синхронизация", receiveSyncMessage, m);
   }
 
+  if (m.nativeQuickMenuPick && typeof activateSmartItem === "function" && typeof smartState === "object") {
+    const pick = m.nativeQuickMenuPick;
+    if (pick.kind === "smartDrop" && smartState.items && smartState.items[pick.index]) {
+      activateSmartItem(smartState.items[pick.index]);
+    }
+  }
+  if (m.nativeEq && typeof tabEqMap === "object") {
+    tabEqMap[m.nativeEq.tabId] = m.nativeEq.preset;
+  }
   if (m.sbMenuAction && typeof receiveSbMenuAction === "function") {
     uiReceiveModule("Меню панели", receiveSbMenuAction, m.sbMenuAction);
   }

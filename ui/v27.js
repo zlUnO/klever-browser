@@ -709,6 +709,9 @@ function syncMediaMiniPlayer() {
     v27MediaDismissed = false;
 
     if (mini) mini.hidden = true;
+    if (typeof send === "function") {
+      try { send("mediaPopup", { action: "hide" }); } catch {}
+    }
 
     return;
   }
@@ -720,6 +723,9 @@ function syncMediaMiniPlayer() {
     v27IsVisible("readerOverlay")
   ) {
     if (mini) mini.hidden = true;
+    if (typeof send === "function") {
+      try { send("mediaPopup", { action: "hide" }); } catch {}
+    }
     return;
   }
 
@@ -742,8 +748,21 @@ function syncMediaMiniPlayer() {
     document.body.append(mini);
   }
 
-  mini.hidden = false;
   mini.dataset.tabId = String(mediaTab.id);
+  if (document.body.classList.contains("klv-site-active") && typeof send === "function") {
+    mini.hidden = true;
+    const eqPreset = (typeof tabEqMap === "object" && tabEqMap && tabEqMap[mediaTab.id]) || "flat";
+    send("mediaPopup", {
+      action: "show",
+      tabId: mediaTab.id,
+      title: mediaTab.title || host(mediaTab.url || "") || "Медиа",
+      playing: !!mediaTab.audio,
+      muted: !!mediaTab.muted,
+      preset: eqPreset
+    });
+    return;
+  }
+  mini.hidden = false;
 
   const signature = JSON.stringify([
     mediaTab.id,
@@ -1797,6 +1816,9 @@ function v27HideHoverCard() {
   const card = $("#tabHoverCard");
 
   if (card) card.hidden = true;
+  if (typeof send === "function") {
+    try { send("tabPreview", { action: "hide" }); } catch {}
+  }
 }
 
 function v27ScheduleHoverClose() {
@@ -1842,6 +1864,26 @@ function showHoverCardForTab(el) {
   const hostname = t.url
     ? host(t.url) || "Страница"
     : "Новая вкладка";
+
+  if (document.body.classList.contains("klv-site-active") && typeof send === "function") {
+    const tr = el.getBoundingClientRect();
+    card.hidden = true;
+    send("tabPreview", {
+      action: "show",
+      tabId: t.id,
+      title: t.title || hostname,
+      host: hostname,
+      badge: workspace ? workspace.name : "",
+      pinned: !!t.pinned,
+      muted: !!t.muted,
+      audio: !!t.audio,
+      x: tr.left,
+      y: tr.top,
+      w: tr.width,
+      h: tr.height
+    });
+    return;
+  }
 
   card.innerHTML = `
     <div class="thTitle">${esc(t.title || hostname)}</div>

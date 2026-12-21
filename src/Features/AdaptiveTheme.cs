@@ -397,6 +397,11 @@ sealed partial class Browser
             _ = ApplyWinterSiteThemeAsync(selected);
     }
 
+    void InvalidateWinterTabCache(int tabId)
+    {
+        winterTabAppliedSig.TryRemove(tabId, out _);
+    }
+
     async Task ApplyWinterSiteThemeAsync(Tab? tab)
     {
         if (exiting || IsDisposed || tab == null || tab.View?.CoreWebView2 is not { } page) return;
@@ -407,6 +412,7 @@ sealed partial class Browser
         bool enable = winterThemeActive && prefs.winterSiteTheme && !excludedHost;
         if (!enable)
         {
+            winterTabAppliedSig.TryRemove(tab.Id, out _);
             const string removeJs = """
             (() => {
               try {
@@ -430,7 +436,16 @@ sealed partial class Browser
 
         string sig = $"{(prefs.winterSiteAccent ?? "cyan")}|{snowLevel}|{(showGarland ? 1 : 0)}|{(showSleigh ? 1 : 0)}";
         string tabKey = $"{host}|{sig}";
-        if (winterTabAppliedSig.TryGetValue(tab.Id, out var prevSig) && prevSig == tabKey) return;
+        if (winterTabAppliedSig.TryGetValue(tab.Id, out var prevSig) && prevSig == tabKey)
+        {
+            try
+            {
+                string marker = await page.ExecuteScriptAsync("Boolean(window.__klvWinterAppliedSig && document.getElementById('klv-winter-site'))");
+                if (marker == "true") return;
+            }
+            catch { }
+            winterTabAppliedSig.TryRemove(tab.Id, out _);
+        }
 
         if (!winterCssCache.TryGetValue(sig, out var cfgJson))
         {
@@ -704,18 +719,17 @@ sealed partial class Browser
                   border: 1.25px solid rgba(255,255,255,0.58);
                   background: rgba(255,255,255,0.055);
                   box-shadow: 0 0 10px rgba(200,230,255,0.16);
-                  border-radius: 6px; background: transparent;
-                  box-shadow: 0 0 8px rgba(255,255,255,0.22);
+                  border-radius: 6px;
                   transform: translate3d(0,0,0);
-                  transition: transform 0.14s cubic-bezier(0.22,1,0.36,1), width 0.14s cubic-bezier(0.22,1,0.36,1), height 0.14s cubic-bezier(0.22,1,0.36,1);
+                  transition: transform 0.1s cubic-bezier(0.22,1,0.36,1), width 0.1s cubic-bezier(0.22,1,0.36,1), height 0.1s cubic-bezier(0.22,1,0.36,1);
                   will-change: transform, width, height;
                 }
                 html.klv-sel-fallback ::selection,
                 html.klv-sel-fallback *::selection {
-                  background: transparent !important;
-                  background-color: transparent !important;
+                  background: rgba(255,255,255,0.16) !important;
+                  background-color: rgba(255,255,255,0.16) !important;
                   color: #ffffff !important;
-                  text-shadow: -0.7px 0 0 rgba(255,255,255,0.75), 0.7px 0 0 rgba(255,255,255,0.75), 0 -0.7px 0 rgba(255,255,255,0.75), 0 0.7px 0 rgba(255,255,255,0.75) !important;
+                  text-shadow: 0 0 6px rgba(220,240,255,0.28) !important;
                 }
                 #klv-site-sel-glyphs {
                   position: fixed; inset: 0; pointer-events: none;
@@ -728,7 +742,6 @@ sealed partial class Browser
                   -webkit-text-stroke: 0.7px rgba(255,255,255,0.55);
                   text-shadow: 0 0 6px rgba(220,240,255,0.35);
                   paint-order: stroke fill;
-                  text-shadow: 0 0 6px rgba(255,255,255,0.34);
                   white-space: pre; pointer-events: none; user-select: none;
                 }
               `;
@@ -852,19 +865,92 @@ sealed partial class Browser
             }
 
             const SITE_GLYPH_CAP = 750;
-            let selRaf = 0;
-            function hideSiteSel() {
+            const SITE_MAX_LINES = 24;
+            let selRaf = 0, selRO = null, selMO = null, selObserved = null;
+            function disconnectSelObservers() {
+              if (selRO) { try { selRO.disconnect(); } catch {} selRO = null; }
+              if (selMO) { try { selMO.disconnect(); } catch {} selMO = null; }
+              selObserved = null;
+            }
+            function hideSiteSel(keepFallback) {
+              disconnectSelObservers();
               selRects = [];
               selBox.style.opacity = '0';
               selBox.textContent = '';
               selGlyphs.style.opacity = '0';
               selGlyphs.textContent = '';
-              document.documentElement.classList.remove('klv-sel-fallback');
+              if (!keepFallback) document.documentElement.classList.remove('klv-sel-fallback');
+            }
+            function isClippedHidden(cs) {
+              const clip = cs.clip || '';
+              if (/rect\(\s*0(?:px)?\s*,\s*0(?:px)?\s*,\s*0(?:px)?\s*,\s*0(?:px)?\s*\)/.test(clip)) return true;
+              const cp = cs.clipPath || '';
+              if (/inset\(\s*(?:50|100)%/.test(cp)) return true;
+              return false;
+            }
+            function isElVisible(el) {
+              let cur = el, depth = 0;
+              while (cur && cur.nodeType === 1 && depth < 40) {
+                if (cur.getAttribute && cur.getAttribute('aria-hidden') === 'true') return false;
+                if (cur.tagName === 'DETAILS' && !cur.open && (!el.closest || !el.closest('summary'))) return false;
+                const cls = typeof cur.className === 'string' ? cur.className : '';
+                if (/\b(sr-only|visually-hidden|screen-reader-text)\b/.test(cls)) return false;
+                const cs = getComputedStyle(cur);
+                if (cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse') return false;
+                if (parseFloat(cs.opacity) <= 0.05) return false;
+                if (isClippedHidden(cs)) return false;
+                cur = cur.parentElement;
+                depth++;
+              }
+              return true;
+            }
+            function getClipBounds(el, vw, vh) {
+              let left = 0, top = 0, right = vw, bottom = vh;
+              let cur = el, depth = 0;
+              while (cur && cur.nodeType === 1 && cur !== document.documentElement && depth < 40) {
+                const cs = getComputedStyle(cur);
+                const ovx = cs.overflowX, ovy = cs.overflowY;
+                if (ovx === 'hidden' || ovx === 'clip' || ovx === 'auto' || ovx === 'scroll' ||
+                    ovy === 'hidden' || ovy === 'clip' || ovy === 'auto' || ovy === 'scroll') {
+                  const cr = cur.getBoundingClientRect();
+                  if (ovx === 'hidden' || ovx === 'clip' || ovx === 'auto' || ovx === 'scroll') {
+                    left = Math.max(left, cr.left);
+                    right = Math.min(right, cr.right);
+                  }
+                  if (ovy === 'hidden' || ovy === 'clip' || ovy === 'auto' || ovy === 'scroll') {
+                    top = Math.max(top, cr.top);
+                    bottom = Math.min(bottom, cr.bottom);
+                  }
+                  if (right <= left || bottom <= top) return null;
+                }
+                cur = cur.parentElement;
+                depth++;
+              }
+              return { left, top, right, bottom };
+            }
+            function clipRect(r, cb) {
+              if (!cb || (r.width <= 1 && r.height <= 1)) return null;
+              const left = Math.max(r.left, cb.left);
+              const top = Math.max(r.top, cb.top);
+              const right = Math.min(r.right, cb.right);
+              const bottom = Math.min(r.bottom, cb.bottom);
+              if (right - left <= 2 || bottom - top <= 2) return null;
+              return { left, top, right, bottom };
+            }
+            function observeHost(hostEl) {
+              if (!hostEl || hostEl === selObserved) return;
+              disconnectSelObservers();
+              selObserved = hostEl;
+              if (typeof ResizeObserver === 'function') {
+                try { selRO = new ResizeObserver(onSelectionChange); selRO.observe(hostEl); } catch {}
+              }
+              if (typeof MutationObserver === 'function') {
+                try { selMO = new MutationObserver(onSelectionChange); selMO.observe(hostEl, { childList: true, subtree: true, characterData: true }); } catch {}
+              }
             }
             function mergeLineRects(raw) {
               const sorted = raw
-                .filter(r => r.width > 2 && r.height > 2)
-                .map(r => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom }))
+                .filter(r => (r.right - r.left) > 2 && (r.bottom - r.top) > 2)
                 .sort((a, b) => Math.abs(a.top - b.top) < 6 ? a.left - b.left : a.top - b.top);
               const lines = [];
               for (const r of sorted) {
@@ -880,38 +966,49 @@ sealed partial class Browser
                     continue;
                   }
                 }
-                lines.push(r);
+                lines.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
               }
               return lines;
             }
             function renderSiteSel() {
               selRaf = 0;
               const cfg = window.__klvSiteAnimCfg;
-              if (!cfg || !cfg.master || !cfg.ice || document.hidden) { hideSiteSel(); return; }
+              if (!cfg || !cfg.master || !cfg.ice || document.hidden) { hideSiteSel(false); return; }
               const sel = window.getSelection();
-              if (!sel || sel.isCollapsed || !sel.rangeCount) { hideSiteSel(); return; }
+              if (!sel || sel.isCollapsed || !sel.rangeCount) { hideSiteSel(false); return; }
+              if (!sel.toString().trim()) { hideSiteSel(false); return; }
               const range = sel.getRangeAt(0);
               const node = range.commonAncestorContainer;
               const hostEl = node.nodeType === 1 ? node : node.parentElement;
               if (hostEl && hostEl.closest && hostEl.closest('pre, code, .monaco-editor, .cm-editor')) {
-                hideSiteSel(); return;
+                hideSiteSel(false); return;
               }
               const vw = window.innerWidth, vh = window.innerHeight;
               const rawRects = [];
               const textNodes = [];
               const walker = document.createTreeWalker(range.commonAncestorContainer, NodeFilter.SHOW_TEXT);
               let cur = range.commonAncestorContainer.nodeType === 3 ? range.commonAncestorContainer : walker.nextNode();
-              while (cur) {
+              let scanned = 0;
+              while (cur && scanned < 2000) {
+                scanned++;
                 if (range.intersectsNode(cur) && cur.textContent && cur.textContent.trim().length > 0) {
-                  textNodes.push(cur);
-                  try {
-                    const sr = document.createRange();
-                    sr.setStart(cur, (cur === range.startContainer) ? range.startOffset : 0);
-                    sr.setEnd(cur, (cur === range.endContainer) ? range.endOffset : cur.textContent.length);
-                    for (const r of sr.getClientRects()) {
-                      if (r.width > 2 && r.height > 2 && r.bottom >= -4 && r.top <= vh + 4) rawRects.push(r);
+                  const pEl = cur.parentElement;
+                  if (pEl && isElVisible(pEl)) {
+                    const cb = getClipBounds(pEl, vw, vh);
+                    if (cb) {
+                      let anyVis = false;
+                      try {
+                        const sr = document.createRange();
+                        sr.setStart(cur, (cur === range.startContainer) ? range.startOffset : 0);
+                        sr.setEnd(cur, (cur === range.endContainer) ? range.endOffset : cur.textContent.length);
+                        for (const r of sr.getClientRects()) {
+                          const cr = clipRect(r, cb);
+                          if (cr) { rawRects.push(cr); anyVis = true; }
+                        }
+                      } catch {}
+                      if (anyVis) textNodes.push({ tn: cur, cb });
                     }
-                  } catch {}
+                  }
                 }
                 if (cur === range.commonAncestorContainer) break;
                 cur = walker.nextNode();
@@ -919,15 +1016,23 @@ sealed partial class Browser
               try {
                 const imgs = hostEl && hostEl.querySelectorAll ? hostEl.querySelectorAll('img') : [];
                 for (const img of imgs) {
-                  if (range.intersectsNode(img)) {
-                    const ir = img.getBoundingClientRect();
-                    if (ir.width > 4 && ir.height > 4 && ir.bottom >= 0 && ir.top <= vh) rawRects.push(ir);
+                  if (range.intersectsNode(img) && isElVisible(img)) {
+                    const cb = getClipBounds(img, vw, vh);
+                    const cr = clipRect(img.getBoundingClientRect(), cb);
+                    if (cr && (cr.right - cr.left) > 4 && (cr.bottom - cr.top) > 4) rawRects.push(cr);
                   }
                 }
               } catch {}
               const lines = mergeLineRects(rawRects);
-              if (!lines.length) { hideSiteSel(); return; }
+              if (!lines.length) { hideSiteSel(false); return; }
 
+              if (lines.length > SITE_MAX_LINES) {
+                hideSiteSel(true);
+                document.documentElement.classList.add('klv-sel-fallback');
+                return;
+              }
+
+              observeHost(hostEl);
               const padX = 5, padY = 1.5;
               for (let i = 0; i < lines.length; i++) {
                 const b = lines[i];
@@ -946,8 +1051,9 @@ sealed partial class Browser
 
               const frag = document.createDocumentFragment();
               let rendered = 0, hitCap = false;
-              for (const tn of textNodes) {
+              for (const item of textNodes) {
                 if (hitCap) break;
+                const tn = item.tn, cb = item.cb;
                 const pEl = tn.parentElement;
                 const cs = pEl ? getComputedStyle(pEl) : null;
                 const start = (tn === range.startContainer) ? range.startOffset : 0;
@@ -961,7 +1067,7 @@ sealed partial class Browser
                     cr.setEnd(tn, i + 1);
                     const b = cr.getBoundingClientRect();
                     if (b.width <= 0.5 || b.height <= 0.5) continue;
-                    if (b.bottom < 0 || b.top > vh || b.right < 0 || b.left > vw) continue;
+                    if (b.bottom < cb.top || b.top > cb.bottom || b.right < cb.left || b.left > cb.right) continue;
                     if (rendered >= SITE_GLYPH_CAP) { hitCap = true; break; }
                     const sp = document.createElement('span');
                     sp.className = 'klv-site-sel-glyph';
@@ -983,8 +1089,8 @@ sealed partial class Browser
               }
               selGlyphs.textContent = '';
               if (hitCap) {
+                hideSiteSel(true);
                 document.documentElement.classList.add('klv-sel-fallback');
-                selGlyphs.style.opacity = '0';
               } else {
                 document.documentElement.classList.remove('klv-sel-fallback');
                 selGlyphs.appendChild(frag);
@@ -993,6 +1099,15 @@ sealed partial class Browser
             }
             function onSelectionChange() {
               if (!selRaf) selRaf = requestAnimationFrame(renderSiteSel);
+            }
+            function onSelHideEvent() {
+              hideSiteSel(false);
+            }
+            function onSelKey(e) {
+              if (e.key === 'Escape') hideSiteSel(false);
+            }
+            function onSelPointerReset() {
+              setTimeout(onSelectionChange, 0);
             }
 
             function onVis() {
@@ -1065,27 +1180,47 @@ sealed partial class Browser
             }
 
             window.addEventListener('resize', resize, { passive: true });
+            window.addEventListener('resize', onSelectionChange, { passive: true });
+            window.addEventListener('wheel', onSelectionChange, { passive: true, capture: true });
+            window.addEventListener('blur', onSelHideEvent, { passive: true });
+            window.addEventListener('pagehide', onSelHideEvent, { passive: true });
+            document.addEventListener('scroll', onSelectionChange, { passive: true, capture: true });
             document.addEventListener('input', onInput, { passive: true, capture: true });
             document.addEventListener('keydown', onKeyDown, { passive: true, capture: true });
+            document.addEventListener('keydown', onSelKey, { passive: true, capture: true });
+            document.addEventListener('mousedown', onSelPointerReset, { passive: true, capture: true });
             document.addEventListener('pointerdown', onPointerDown, { passive: true, capture: true });
+            document.addEventListener('pointerdown', onSelPointerReset, { passive: true, capture: true });
             document.addEventListener('selectionchange', onSelectionChange, { passive: true });
             document.addEventListener('visibilitychange', onVis, { passive: true });
+            document.addEventListener('visibilitychange', onSelHideEvent, { passive: true });
 
             window.__klvSiteAnimCleanup = () => {
               alive = false;
               if (raf) cancelAnimationFrame(raf);
               raf = 0;
+              disconnectSelObservers();
               window.removeEventListener('resize', resize);
+              window.removeEventListener('resize', onSelectionChange);
+              window.removeEventListener('wheel', onSelectionChange, { capture: true });
+              window.removeEventListener('blur', onSelHideEvent);
+              window.removeEventListener('pagehide', onSelHideEvent);
+              document.removeEventListener('scroll', onSelectionChange, { capture: true });
               document.removeEventListener('input', onInput, { capture: true });
               document.removeEventListener('keydown', onKeyDown, { capture: true });
+              document.removeEventListener('keydown', onSelKey, { capture: true });
+              document.removeEventListener('mousedown', onSelPointerReset, { capture: true });
               document.removeEventListener('pointerdown', onPointerDown, { capture: true });
+              document.removeEventListener('pointerdown', onSelPointerReset, { capture: true });
               document.removeEventListener('selectionchange', onSelectionChange);
               document.removeEventListener('visibilitychange', onVis);
+              document.removeEventListener('visibilitychange', onSelHideEvent);
               if (selRaf) cancelAnimationFrame(selRaf);
               selRaf = 0;
               document.getElementById('klv-site-sel-style')?.remove();
               document.getElementById('klv-site-sel-box')?.remove();
               document.getElementById('klv-site-sel-glyphs')?.remove();
+              document.documentElement.classList.remove('klv-sel-fallback');
               window.__klvSiteAnimReady = false;
             };
           } catch {}

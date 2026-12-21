@@ -267,12 +267,29 @@ function renderSmartDropdown(){
  const dd=ensureSmartDropdown();
  const inp=document.getElementById(smartState.target==="search"?"search":"address");
  if(!inp||document.activeElement!==inp||!smartState.items.length){
-  dd.hidden=true;return;
+  dd.hidden=true;
+  try { send("quickMenu", { action: "hide" }); } catch {}
+  return;
  }
  const r=inp.getBoundingClientRect();
  dd.style.left=Math.round(r.left)+"px";
  dd.style.top=Math.round(r.bottom+6)+"px";
- dd.style.width=Math.max(260,Math.round(r.width))+"px";
+ const ddW=Math.max(260,Math.round(r.width));
+ if(document.body.classList.contains("klv-site-active")){
+  dd.hidden=true;
+  try {
+   send("quickMenu", {
+    action: "show",
+    kind: "smartDrop",
+    x: r.left,
+    y: r.bottom + 6,
+    w: ddW,
+    items: smartState.items.slice(0, 10).map(it => ({ title: it.title || "", sub: it.sub || "" }))
+   });
+  } catch {}
+  return;
+ }
+ dd.style.width=ddW+"px";
  dd.innerHTML=smartState.items.map((it,i)=>{
   const act=i===smartState.activeIdx?" active":"";
   const ico=it.kind==="color"

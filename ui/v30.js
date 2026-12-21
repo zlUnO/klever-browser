@@ -1778,6 +1778,7 @@ function v30SelectEq(button){
 
  if(v30Send("eqPreset",{tabId,preset})){
   tabEqMap[tabId] = preset;
+  try { send("mediaPopup", { action: "eq", tabId, preset }); } catch {}
   v30SyncEq();
  }
 }
