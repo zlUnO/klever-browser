@@ -43,6 +43,7 @@
   background: var(--surface-hover);
 }
 
+#tabs .tab.selected,
 #tabs .tab.active {
   background: var(--surface-active);
   border-color: var(--border);
@@ -144,7 +145,6 @@
   border-left: 1px solid var(--border);
   box-shadow: -8px 0 28px rgba(0, 0, 0, 0.34);
   transition: transform 0.18s var(--ease-obsidian), opacity 0.18s var(--ease-obsidian) !important;
-  will-change: transform, opacity;
   filter: none !important;
 }
 

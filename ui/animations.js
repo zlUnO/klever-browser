@@ -39,7 +39,10 @@
   document.body.appendChild(canvas);
   ctx = canvas.getContext("2d");
   resize();
-  window.addEventListener("resize", resize);
+  let resizeRaf = 0;
+  window.addEventListener("resize", () => {
+   if (!resizeRaf) resizeRaf = requestAnimationFrame(() => { resizeRaf = 0; resize(); });
+  }, { passive: true });
  }
  function resize() {
   if (!canvas) return;
