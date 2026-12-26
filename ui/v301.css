@@ -23,11 +23,6 @@
   --k-radius-l: 20px;
 }
 
-/* 4 Stitch «Obsidian Minimal» Curated Themes */
-body[data-ktheme="soft-obsidian"] { --bg: #111317; --bar: #0c0e12; --panel: #1a1c20; --accent: #aaffd8; --k-accent: #aaffd8; --k-secondary: #ffb95f; --k-on-accent: #003827; --k-bg: #111317; --k-lowest: #0c0e12; --k-surface: #1a1c20; --k-surface-2: #1e2024; --k-border: rgba(61, 74, 67, 0.58); --k-text: #e2e2e8; --k-muted: #bccac1; }
-body[data-ktheme="warm-silk"]     { --bg: #141210; --bar: #0e0c0a; --panel: #1d1916; --accent: #ffb95f; --k-accent: #ffb95f; --k-secondary: #ffead5; --k-on-accent: #472a00; --k-bg: #141210; --k-lowest: #0e0c0a; --k-surface: #1d1916; --k-surface-2: #25201c; --k-border: rgba(94, 79, 62, 0.52); --k-text: #efe9e1; --k-muted: #c9beaf; }
-body[data-ktheme="nordic-glass"]  { --bg: #0e1318; --bar: #090d11; --panel: #151d24; --accent: #6ee7b7; --k-accent: #6ee7b7; --k-secondary: #88c0d0; --k-on-accent: #003827; --k-bg: #0e1318; --k-lowest: #090d11; --k-surface: #151d24; --k-surface-2: #1c2630; --k-border: rgba(68, 92, 100, 0.52); --k-text: #e4edf2; --k-muted: #adc2cd; }
-body[data-ktheme="obsidian-mint"] { --bg: #0c0e12; --bar: #090b0e; --panel: #14171d; --accent: #aaffd8; --k-accent: #aaffd8; --k-secondary: #6ee7b7; --k-on-accent: #003827; --k-bg: #0c0e12; --k-lowest: #090b0e; --k-surface: #14171d; --k-surface-2: #1b1f27; --k-border: rgba(61, 74, 67, 0.65); --k-text: #e8ecf0; --k-muted: #a6b9ae; }
 
 /* 8 Curated Obsidian v2 Themes (harmonized with Stitch surface hierarchy) */
 body[data-ktheme="obsidian-noir"] { --bg: #0b0d11; --bar: #07080b; --panel: #13161c; --accent: #cbd5e1; --k-accent: #cbd5e1; --k-secondary: #94a3b8; --k-on-accent: #0f172a; --k-bg: #0b0d11; --k-lowest: #07080b; --k-surface: #13161c; --k-surface-2: #1a1e26; --k-border: rgba(148, 163, 184, 0.18); }

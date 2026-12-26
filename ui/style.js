@@ -13,7 +13,11 @@ const themes = [
  ["Матовый (тёмный)", "tgweb", "#8774e1", "#b6a4ff", "#9c87f5", "#c084fc"],
  ["Матовый (светлый)", "tgweb-light", "#7b61ff", "#a78bfa", "#7c3aed", "#a855f7"],
  ["Адаптивная", "adaptive", "#8774e1", "#b6a4ff", "#9c87f5", "#c084fc"],
- ["Зимняя сказка", "winter", "#8ae8ff", "#ffd875", "#38bdf8", "#f4f9ff"]
+ ["Зимняя сказка", "winter", "#8ae8ff", "#ffd875", "#38bdf8", "#f4f9ff"],
+ ["Обсидиан Минимал", "obsidian-minimal", "#aaffd8", "#ffb95f", "#6ee7b7", "#ee9800"],
+ ["Тёплый шёлк", "warm-silk", "#ffb95f", "#ffead5", "#ee9800", "#d49b63"],
+ ["Северное стекло", "nordic-glass", "#6ee7b7", "#88c0d0", "#38bdf8", "#aaffd8"],
+ ["Мятный кибер", "mint-cyber", "#aaffd8", "#34d399", "#00ff9d", "#10b981"]
 ];
 
 let section = "themes";
@@ -240,7 +244,11 @@ function styleArtUrl(key) {
   key === "tgweb" ||
   key === "tgweb-light" ||
   key === "adaptive" ||
-  key === "winter"
+  key === "winter" ||
+  key === "obsidian-minimal" ||
+  key === "warm-silk" ||
+  key === "nordic-glass" ||
+  key === "mint-cyber"
  ) {
   return "";
  }
@@ -633,6 +641,22 @@ function styleThemePreview(file) {
 
  if (file === "winter") {
   return '<div class="sample winterSample"></div>';
+ }
+
+ if (file === "obsidian-minimal") {
+  return '<div class="sample obsidianMinimalSample"></div>';
+ }
+
+ if (file === "warm-silk") {
+  return '<div class="sample warmSilkSample"></div>';
+ }
+
+ if (file === "nordic-glass") {
+  return '<div class="sample nordicGlassSample"></div>';
+ }
+
+ if (file === "mint-cyber") {
+  return '<div class="sample mintCyberSample"></div>';
  }
 
  return `

@@ -536,11 +536,22 @@ body[data-theme="winter"] #klvSnowCanvas {
 
 /* Full-size crisp Snowman & Gift Box */
 body[data-theme="winter"] #klvSnowman {
- width: 88px !important;
- height: 112px !important;
- right: 32px !important;
- bottom: 76px !important;
- z-index: 18 !important;
+ width: 84px !important;
+ height: 108px !important;
+ left: auto !important;
+ right: 20px !important;
+ bottom: 68px !important;
+ z-index: 12 !important;
+}
+body[data-theme="winter"] #themeBtn {
+ position: relative !important;
+ z-index: 45 !important;
+ opacity: 1 !important;
+}
+body[data-theme="winter"] #klvBlizzardBtn {
+ right: 148px !important;
+ bottom: 18px !important;
+ z-index: 44 !important;
 }
 body[data-theme="winter"] #klvGift {
  width: 54px !important;

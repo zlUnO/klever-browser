@@ -122,10 +122,6 @@
   // ── 2. 8 Brand-New Curated Themes ──────────────────────────────────────────
   const THEME_KEY = "klever.theme.v301";
   const THEMES = [
-    ["soft-obsidian", "Мягкий Обсидиан"],
-    ["warm-silk", "Тёплый шёлк"],
-    ["nordic-glass", "Северное стекло"],
-    ["obsidian-mint", "Обсидиан Неон"],
     ["obsidian-noir", "Obsidian Noir"],
     ["nordic-mist", "Nordic Mist"],
     ["cyber-emerald", "Cyber Emerald"],
@@ -595,10 +591,6 @@
   }
 
   const THEME_SWATCHES = {
-    "soft-obsidian": "#aaffd8",
-    "warm-silk":     "#ffb95f",
-    "nordic-glass":  "#6ee7b7",
-    "obsidian-mint": "#8ef7c9",
     "obsidian-noir": "#94a3b8",
     "nordic-mist":   "#88c0d0",
     "cyber-emerald": "#34d399",
@@ -639,7 +631,7 @@
       const renderThemes = () => {
         const cur = window.kleverThemesV301.current();
         host.innerHTML = `
-          <h3>Палитры Obsidian Minimal</h3>
+          <h3>Дополнительные палитры</h3>
           <div class="k301-inline-themes" role="group" aria-label="Палитры Obsidian v2">
             ${THEMES.map(([id, label]) =>
               `<button type="button" class="k301-swatch-btn ${cur === id ? "active" : ""}" data-k301-ith="${id}">

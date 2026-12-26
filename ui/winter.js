@@ -225,13 +225,29 @@
   updateCountdown();
  }
 
+ function pluralDays(n) {
+  const m100 = n % 100, m10 = n % 10;
+  if (m100 >= 11 && m100 <= 14) return "дней";
+  if (m10 === 1) return "день";
+  if (m10 >= 2 && m10 <= 4) return "дня";
+  return "дней";
+ }
+
  function updateCountdown() {
   const ny = document.getElementById("klvNyCountdown");
   if (!ny) return;
   const now = new Date();
+  const month = now.getMonth(), date = now.getDate();
+  if (month === 0 && date >= 1 && date <= 7) {
+   ny.textContent = "🎄 С Новым годом!";
+   return;
+  }
+  const today = new Date(now.getFullYear(), month, date);
   const next = new Date(now.getFullYear() + 1, 0, 1);
-  const days = Math.max(0, Math.ceil((next - now) / 86400000));
-  ny.textContent = days === 0 ? "🎄 С Новым годом!" : `🎄 До Нового года: ${days} дн.`;
+  const days = Math.max(0, Math.round((next - today) / 86400000));
+  if (days === 0) ny.textContent = "🎄 С Новым годом!";
+  else if (days === 1) ny.textContent = "🎄 До Нового года: завтра!";
+  else ny.textContent = `🎄 До Нового года: ${days} ${pluralDays(days)}`;
  }
 
  function resize() {
