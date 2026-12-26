@@ -780,3 +780,490 @@ html.klv-ui-stitch #panel button[data-go="checkUpdate"] svg {
   z-index: 45 !important;
   opacity: 1 !important;
 }
+
+/* ── 12. Prominent Top UI Switcher Card (Оформление & Настройки) ──────────── */
+.klv-ui-mode-top {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  margin: 0 0 14px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--u-accent) 26%, var(--u-border));
+  background: color-mix(in srgb, var(--u-surface-2) 94%, transparent);
+}
+.klv-ui-mode-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.klv-ui-mode-head span {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--u-text);
+}
+.klv-ui-mode-head small {
+  font-size: 11px;
+  color: var(--u-accent);
+  font-weight: 500;
+}
+
+/* ── 13. All-8-Shaders Expandable Cards (Оформление → Темы) ───────────────── */
+.ksh-all-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+.ksh-master-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--u-accent) 24%, var(--u-border));
+  background: color-mix(in srgb, var(--u-surface-2) 92%, transparent);
+}
+.ksh-master-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ksh-master-info strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--u-text);
+}
+.ksh-master-info span {
+  font-size: 11px;
+  color: var(--u-muted);
+}
+
+.ksh-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ksh-card {
+  border-radius: 12px;
+  border: 1px solid var(--u-border);
+  background: color-mix(in srgb, var(--u-surface-2) 86%, transparent);
+  overflow: hidden;
+  transition: border-color var(--u-fast), background var(--u-fast);
+}
+.ksh-card.is-active,
+.ksh-card[open] {
+  border-color: color-mix(in srgb, var(--u-accent) 36%, var(--u-border));
+}
+.ksh-card-head {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+  user-select: none;
+}
+.ksh-card-head::-webkit-details-marker {
+  display: none;
+}
+.ksh-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 8px;
+  background: rgba(255, 255, 255, 0.22);
+}
+.ksh-status-dot.on {
+  background: var(--u-accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--u-accent) 65%, transparent);
+}
+.ksh-card-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--u-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ksh-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(0, 0, 0, 0.14);
+}
+
+/* ── 14. 2-Pane Tabbed Workspace Studio (Settings & Appearance) ───────────── */
+#panel.klv-wide-panel {
+  width: min(860px, calc(100vw - 84px)) !important;
+  max-width: min(860px, calc(100vw - 84px)) !important;
+}
+
+.klv-ws-topbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 12px;
+  align-items: stretch;
+  margin-bottom: 14px;
+}
+.klv-ws-topbar .klv-ui-mode-top {
+  margin: 0 !important;
+}
+.klv-ws-search-wrap {
+  display: flex;
+  align-items: center;
+}
+.klv-ws-search {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px !important;
+  border: 1px solid var(--u-border) !important;
+  background: var(--u-lowest) !important;
+  color: var(--u-text) !important;
+  font: 500 13px Ubuntu, Manrope, "Segoe UI", sans-serif;
+  outline: none;
+  transition: border-color var(--u-fast), box-shadow var(--u-fast);
+}
+.klv-ws-search:focus {
+  border-color: color-mix(in srgb, var(--u-accent) 55%, transparent) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--u-accent) 18%, transparent);
+}
+
+.klv-ws-shell {
+  display: grid;
+  grid-template-columns: 188px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.klv-ws-nav {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid var(--u-border);
+  background: color-mix(in srgb, var(--u-lowest) 70%, transparent);
+}
+.klv-ws-nav button {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px !important;
+  padding: 8px 11px !important;
+  border: 1px solid transparent !important;
+  border-radius: 10px !important;
+  background: transparent !important;
+  color: var(--u-muted) !important;
+  font: 500 12.5px Ubuntu, Manrope, "Segoe UI", sans-serif !important;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--u-fast), color var(--u-fast), border-color var(--u-fast);
+}
+.klv-ws-nav button:hover {
+  background: var(--u-hover) !important;
+  color: var(--u-text) !important;
+}
+.klv-ws-nav button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--u-accent) 14%, transparent) !important;
+  border-color: color-mix(in srgb, var(--u-accent) 34%, transparent) !important;
+  color: var(--u-text) !important;
+}
+.klv-ws-nav button small {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.65;
+}
+
+.klv-ws-main {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.klv-ws-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--u-border);
+  background: color-mix(in srgb, var(--u-surface-2) 92%, transparent);
+  min-width: 0;
+}
+.klv-ws-card[hidden] {
+  display: none !important;
+}
+.klv-ws-card > h3 {
+  margin: 0 0 2px !important;
+}
+
+/* Compact 2-column Shader Studio (Оформление → Шейдеры) */
+.ksh-studio-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+.ksh-studio-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.ksh-st-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--u-border);
+  background: color-mix(in srgb, var(--u-surface-2) 90%, transparent);
+  cursor: pointer;
+  transition: border-color var(--u-fast), background var(--u-fast);
+}
+.ksh-st-card:hover {
+  border-color: var(--u-border-hi);
+  background: var(--u-hover);
+}
+.ksh-st-card.is-active {
+  border-color: var(--u-accent);
+  background: color-mix(in srgb, var(--u-accent) 10%, var(--u-surface-2));
+}
+.ksh-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--u-border);
+  background: color-mix(in srgb, var(--u-surface-2) 92%, transparent);
+}
+
+/* Make Appearance sections wrap cleanly across wider panel */
+#panel.klv-wide-panel .sections {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+}
+#panel.klv-wide-panel .catalog {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)) !important;
+}
+
+@media (max-width: 780px) {
+  #panel.klv-wide-panel {
+    width: calc(100vw - 56px) !important;
+    max-width: calc(100vw - 56px) !important;
+  }
+  .klv-ws-topbar,
+  .klv-ws-shell,
+  .klv-ws-main,
+  .ksh-studio-grid {
+    grid-template-columns: 1fr;
+  }
+  .klv-ws-nav {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .klv-ws-nav button {
+    width: auto;
+  }
+}
+
+/* ── 15. Full-Browser Obsidian Minimal UI (html.klv-ui-stitch) ────────────── */
+/* Window controls (min / max / close) */
+html.klv-ui-stitch #windowKeys {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 4px;
+}
+html.klv-ui-stitch #windowKeys .sys {
+  width: 34px !important;
+  height: 30px !important;
+  border-radius: 9px !important;
+  color: var(--u-muted) !important;
+  background: transparent !important;
+  transition: background var(--u-fast), color var(--u-fast) !important;
+}
+html.klv-ui-stitch #windowKeys .sys:hover {
+  background: var(--u-hover) !important;
+  color: var(--u-text) !important;
+}
+html.klv-ui-stitch #windowKeys [data-go="quit"]:hover {
+  background: rgba(239, 68, 68, 0.85) !important;
+  color: #fff !important;
+}
+
+/* Uniform 34x34px toolbar cluster & right utility buttons */
+html.klv-ui-stitch #tools {
+  display: flex;
+  align-items: center;
+  gap: 4px !important;
+}
+html.klv-ui-stitch #tools > button,
+html.klv-ui-stitch #tools #quickTools {
+  width: 34px !important;
+  min-width: 34px !important;
+  height: 34px !important;
+  border-radius: 10px !important;
+  border: 1px solid transparent !important;
+  color: var(--u-muted) !important;
+  background: transparent !important;
+  transition: background var(--u-fast), border-color var(--u-fast), color var(--u-fast), transform var(--u-fast) !important;
+}
+html.klv-ui-stitch #tools > button:not(:disabled):hover,
+html.klv-ui-stitch #tools #quickTools:hover {
+  background: var(--u-surface-2) !important;
+  border-color: var(--u-border) !important;
+  color: var(--u-accent) !important;
+}
+html.klv-ui-stitch #tools > button.active,
+html.klv-ui-stitch #tools #quickTools.active,
+html.klv-ui-stitch #tools [data-go="bookmark"].saved {
+  background: color-mix(in srgb, var(--u-accent) 14%, transparent) !important;
+  border-color: color-mix(in srgb, var(--u-accent) 32%, transparent) !important;
+  color: var(--u-accent) !important;
+}
+
+/* Left Side Rail dock */
+html.klv-ui-stitch #rail {
+  border-right: 1px solid var(--u-border) !important;
+  padding: 6px 0 !important;
+}
+html.klv-ui-stitch #rail button {
+  border-radius: 11px !important;
+  color: var(--u-muted) !important;
+  transition: background var(--u-fast), color var(--u-fast), transform var(--u-fast) !important;
+}
+html.klv-ui-stitch #rail button:hover:not(:disabled) {
+  background: var(--u-surface-2) !important;
+  color: var(--u-text) !important;
+}
+html.klv-ui-stitch #rail .active,
+html.klv-ui-stitch #rail button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--u-accent) 14%, transparent) !important;
+  color: var(--u-accent) !important;
+}
+html.klv-ui-stitch #rail .active::before {
+  background: var(--u-accent) !important;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--u-accent) 65%, transparent) !important;
+}
+
+/* ALL Menus, Drawers, Items (Downloads, History, Bookmarks, Extensions, Vault, VPN, Shield, Tasks, Notes, QR) */
+html.klv-ui-stitch #panel .menuitem,
+html.klv-ui-stitch .menuitem {
+  border-radius: 10px !important;
+  border: 1px solid transparent !important;
+  padding: 9px 12px !important;
+  color: var(--u-text) !important;
+  transition: background var(--u-fast), border-color var(--u-fast), color var(--u-fast) !important;
+}
+html.klv-ui-stitch #panel .menuitem:hover,
+html.klv-ui-stitch .menuitem:hover {
+  background: var(--u-hover) !important;
+  border-color: var(--u-border) !important;
+  color: #fff !important;
+}
+html.klv-ui-stitch #panel .menuitem small,
+html.klv-ui-stitch .menuitem small {
+  color: var(--u-muted) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+html.klv-ui-stitch #panel .panelHead,
+html.klv-ui-stitch #panel header {
+  border-bottom: 1px solid var(--u-border) !important;
+}
+
+html.klv-ui-stitch #panel .card,
+html.klv-ui-stitch #panel .tile,
+html.klv-ui-stitch #panel .k301-item,
+html.klv-ui-stitch #panel .k301-task {
+  background: color-mix(in srgb, var(--u-surface-2) 92%, transparent) !important;
+  border: 1px solid var(--u-border) !important;
+  border-radius: 12px !important;
+}
+
+/* Unified Find Bar */
+html.klv-ui-stitch #findBar {
+  background: color-mix(in srgb, var(--u-surface-2) 96%, transparent) !important;
+  border: 1px solid var(--u-border-hi) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45) !important;
+  backdrop-filter: blur(16px) !important;
+}
+html.klv-ui-stitch #findBar:focus-within {
+  border-color: var(--u-accent) !important;
+}
+html.klv-ui-stitch #findBar input {
+  background: var(--u-lowest) !important;
+  border: 1px solid var(--u-border) !important;
+  border-radius: 9px !important;
+  color: var(--u-text) !important;
+}
+html.klv-ui-stitch #findBar button {
+  border-radius: 9px !important;
+  color: var(--u-text) !important;
+}
+html.klv-ui-stitch #findBar button:hover {
+  background: var(--u-hover) !important;
+}
+
+/* Unified Toast Notifications */
+html.klv-ui-stitch #toast {
+  background: color-mix(in srgb, var(--u-surface-2) 96%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--u-accent) 34%, var(--u-border)) !important;
+  border-radius: 12px !important;
+  color: var(--u-text) !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5) !important;
+  backdrop-filter: blur(14px) !important;
+}
+
+/* Ambient & Countdown pills match Obsidian Minimal */
+html.klv-ui-stitch #klvNyCountdown,
+html.klv-ui-stitch #v230AmbientBar,
+html.klv-ui-stitch #klvBlizzardBtn {
+  background: color-mix(in srgb, var(--u-surface) 92%, transparent) !important;
+  border: 1px solid var(--u-border) !important;
+  border-radius: var(--u-radius-full) !important;
+  color: var(--u-text) !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28) !important;
+}
+html.klv-ui-stitch #klvBlizzardBtn:hover {
+  border-color: var(--u-accent) !important;
+}
+
+/* Modal backdrops & subtle scrollbar polish across the whole shell */
+html.klv-ui-stitch #klvShaderModal,
+html.klv-ui-stitch #klvV301Modal {
+  background: rgba(8, 10, 14, 0.66) !important;
+  backdrop-filter: blur(10px) !important;
+}
+html.klv-ui-stitch ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+html.klv-ui-stitch ::-webkit-scrollbar-track {
+  background: transparent;
+}
+html.klv-ui-stitch ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+}
+html.klv-ui-stitch ::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--u-accent) 45%, rgba(255, 255, 255, 0.22));
+}

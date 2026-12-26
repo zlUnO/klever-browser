@@ -604,118 +604,378 @@
 
   const SOUND_LABELS = { soft: "Мягкий", mechanical: "Механика", cyber: "Кибер" };
 
-  // Mount each feature directly inside its proper existing «Оформление» section
+  const SETTINGS_CATS = [
+    { key: "general", label: "Общие", rx: /общ|поиск|загрузк|заклад|импорт|язык|перевод|стартов|запуск/i },
+    { key: "appearance", label: "Внешний вид", rx: /оформлен|тем|палитр|внешн|стиль|интерфейс|обои|шрифт|анимац/i },
+    { key: "tabs", label: "Вкладки и окно", rx: /вкладк|окн|боков|панел|горяч|клавиш|быстр|ссылк|экспресс/i },
+    { key: "privacy", label: "Приватность и защита", rx: /щит|защит|приват|парол|буфер|сниппет|webrtc|dns|безопас|хранилищ/i },
+    { key: "network", label: "Сеть и VPN", rx: /сет|vpn|прокси|proxy|синхрониз|sync|туннел/i },
+    { key: "system", label: "Обновления и система", rx: /обновл|верси|лиценз|сброс|диагност|профил|систем|ai|cli|агент/i }
+  ];
+
+  let activeSettingsCat = "general";
+  let activeAppearanceExtra = ""; // "", "shaders", "fx"
+  let wsOrganizing = false;
+
+  function buildUiModeCard(idAttr, labelText) {
+    const curMode = getUiMode();
+    const wrap = document.createElement("div");
+    wrap.id = idAttr;
+    wrap.className = "klv-ui-mode-top";
+    wrap.innerHTML = `
+      <div class="klv-ui-mode-head">
+        <span>${labelText}</span>
+        <small>${curMode === "stitch" ? "Obsidian Minimal" : "Классика Клевера"}</small>
+      </div>
+      <div class="klv-ui-seg" data-mode="${curMode}" role="group" aria-label="Стиль интерфейса">
+        <span class="klv-ui-seg-thumb" aria-hidden="true"></span>
+        <button type="button" data-ui-mode="classic" aria-pressed="${curMode === "classic"}">Классический</button>
+        <button type="button" data-ui-mode="stitch" aria-pressed="${curMode === "stitch"}">Новый</button>
+      </div>`;
+    wrap.querySelectorAll(".klv-ui-seg button[data-ui-mode]").forEach(btn => {
+      btn.onclick = () => {
+        const next = setUiMode(btn.dataset.uiMode);
+        playSound(next === "stitch" ? "toggleOn" : "toggleOff");
+        document.querySelectorAll(".klv-ui-mode-top small").forEach(sm => {
+          sm.textContent = next === "stitch" ? "Obsidian Minimal" : "Классика Клевера";
+        });
+      };
+    });
+    return wrap;
+  }
+
+  function classifySettingHeading(title) {
+    for (const c of SETTINGS_CATS) {
+      if (c.rx.test(title)) return c.key;
+    }
+    return "general";
+  }
+
+  function organizeSettingsWorkspace(panelEl, body) {
+    if (body.querySelector(".klv-ws-shell")) return;
+    wsOrganizing = true;
+    try {
+      const children = Array.from(body.childNodes).filter(n => n.nodeType === 1);
+      if (!children.length) return;
+
+      // Group real DOM nodes under each H3 without cloning or detaching listeners
+      const buckets = {};
+      for (const c of SETTINGS_CATS) buckets[c.key] = [];
+      let curCard = null;
+      let curCat = "general";
+
+      const flush = () => {
+        if (curCard && curCard.childNodes.length) {
+          buckets[curCat].push(curCard);
+        }
+        curCard = null;
+      };
+
+      for (const el of children) {
+        if (el.id === "klvUiModeSettings" || el.classList?.contains("klv-ws-topbar")) continue;
+        if (el.tagName === "H3") {
+          flush();
+          curCat = classifySettingHeading(el.textContent || "");
+          curCard = document.createElement("section");
+          curCard.className = "klv-ws-card";
+          curCard.dataset.wsTitle = (el.textContent || "").toLowerCase();
+          curCard.dataset.wsCat = curCat;
+          curCard.appendChild(el);
+        } else {
+          if (!curCard) {
+            curCard = document.createElement("section");
+            curCard.className = "klv-ws-card";
+            curCard.dataset.wsTitle = "";
+            curCard.dataset.wsCat = curCat;
+          }
+          curCard.appendChild(el);
+        }
+      }
+      flush();
+
+      // Build compact top bar: Search + Классический / Новый switcher
+      const topbar = document.createElement("div");
+      topbar.className = "klv-ws-topbar";
+      const searchWrap = document.createElement("div");
+      searchWrap.className = "klv-ws-search-wrap";
+      const searchInput = document.createElement("input");
+      searchInput.type = "search";
+      searchInput.className = "klv-ws-search";
+      searchInput.placeholder = "Поиск по настройкам...";
+      searchInput.setAttribute("aria-label", "Поиск по настройкам");
+      searchWrap.appendChild(searchInput);
+      const modeCard = buildUiModeCard("klvUiModeSettings", "Стиль интерфейса");
+      topbar.append(searchWrap, modeCard);
+
+      // Build 2-pane shell: Left pill navigation + Right Bento 2-column grid
+      const shell = document.createElement("div");
+      shell.className = "klv-ws-shell";
+
+      const nav = document.createElement("nav");
+      nav.className = "klv-ws-nav";
+      nav.setAttribute("aria-label", "Категории настроек");
+
+      const main = document.createElement("div");
+      main.className = "klv-ws-main";
+
+      const availableCats = SETTINGS_CATS.filter(c => buckets[c.key].length > 0);
+      if (!availableCats.some(c => c.key === activeSettingsCat)) {
+        activeSettingsCat = availableCats[0]?.key || "general";
+      }
+
+      const applyFilter = () => {
+        const q = searchInput.value.trim().toLowerCase();
+        main.querySelectorAll(".klv-ws-card").forEach(card => {
+          if (q) {
+            const text = (card.textContent || "").toLowerCase();
+            card.hidden = !text.includes(q);
+          } else {
+            card.hidden = card.dataset.wsCat !== activeSettingsCat;
+          }
+        });
+        nav.querySelectorAll("button[data-ws-cat]").forEach(btn => {
+          btn.setAttribute("aria-pressed", String(!q && btn.dataset.wsCat === activeSettingsCat));
+        });
+      };
+
+      for (const c of availableCats) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.dataset.wsCat = c.key;
+        btn.innerHTML = `<span>${c.label}</span><small>${buckets[c.key].length}</small>`;
+        btn.onclick = () => {
+          activeSettingsCat = c.key;
+          searchInput.value = "";
+          applyFilter();
+        };
+        nav.appendChild(btn);
+        for (const card of buckets[c.key]) main.appendChild(card);
+      }
+
+      searchInput.addEventListener("input", applyFilter);
+      shell.append(nav, main);
+      body.append(topbar, shell);
+      applyFilter();
+    } finally {
+      wsOrganizing = false;
+    }
+  }
+
+  function renderEffectsBox(container) {
+    const calmOn = !!(window.kleverCalm?.isOn?.());
+    const winterSitesOn = localStorage.getItem("klever.winterSites") !== "0";
+    container.innerHTML = `
+      <div class="k301-sound-box">
+        <label class="ksh-switch-label ksh-row-switch" for="k301FxCalm">
+          <span>Спокойный режим</span>
+          <input type="checkbox" id="k301FxCalm" ${calmOn ? "checked" : ""}>
+        </label>
+        <label class="ksh-switch-label ksh-row-switch" for="k301FxWinSites">
+          <span>Зимние эффекты на сайтах</span>
+          <input type="checkbox" id="k301FxWinSites" ${winterSitesOn ? "checked" : ""}>
+        </label>
+        <label class="ksh-switch-label ksh-row-switch" for="k301FxSnd">
+          <span>Звуки интерфейса</span>
+          <input type="checkbox" id="k301FxSnd" ${soundCfg.enabled ? "checked" : ""}>
+        </label>
+        <div class="ksh-row">
+          <label for="k301FxVol">Громкость</label>
+          <input type="range" id="k301FxVol" min="0" max="1" step="0.05" value="${soundCfg.volume}">
+          <span class="ksh-val" id="k301FxVolV">${Math.round(soundCfg.volume * 100)}%</span>
+        </div>
+        <div class="k301-sound-packs" role="group" aria-label="Пак звуков">
+          ${Object.keys(PACKS).map(pk =>
+            `<button type="button" class="ksh-btn ${soundCfg.pack === pk ? "active" : ""}" data-k301-fxp="${pk}">${SOUND_LABELS[pk] || pk}</button>`
+          ).join("")}
+        </div>
+        <div class="ksh-actions">
+          <button type="button" class="ksh-btn ksh-reset-btn" id="k301FxReset">Сбросить визуальные эффекты</button>
+        </div>
+      </div>`;
+
+    container.querySelector("#k301FxCalm")?.addEventListener("change", e => {
+      if (window.kleverCalm?.set) window.kleverCalm.set(e.target.checked);
+      else document.body.classList.toggle("klv-calm", e.target.checked);
+    });
+    container.querySelector("#k301FxWinSites")?.addEventListener("change", e => {
+      try { localStorage.setItem("klever.winterSites", e.target.checked ? "1" : "0"); } catch {}
+      const isWinter = document.body?.dataset?.theme === "winter";
+      sendSafe("winterSiteTheme", { active: isWinter, enabled: e.target.checked });
+    });
+    container.querySelector("#k301FxSnd")?.addEventListener("change", e => {
+      if (!!e.target.checked !== !!soundCfg.enabled) window.kleverSounds.toggle();
+    });
+    container.querySelector("#k301FxVol")?.addEventListener("input", e => {
+      window.kleverSounds.setVolume(e.target.value);
+      const v = container.querySelector("#k301FxVolV");
+      if (v) v.textContent = Math.round(Number(e.target.value) * 100) + "%";
+    });
+    container.querySelectorAll("[data-k301-fxp]").forEach(btn => {
+      btn.onclick = () => {
+        window.kleverSounds.setPack(btn.dataset.k301Fxp);
+        renderEffectsBox(container);
+      };
+    });
+    container.querySelector("#k301FxReset")?.addEventListener("click", () => {
+      if (window.kleverCalm?.set) window.kleverCalm.set(false);
+      else document.body.classList.remove("klv-calm");
+      if (window.kleverShaders?.resetAll) window.kleverShaders.resetAll();
+      soundCfg.enabled = true;
+      soundCfg.pack = "soft";
+      soundCfg.volume = 0.35;
+      saveSoundCfg();
+      playSound("success");
+      renderEffectsBox(container);
+    });
+  }
+
   function mountIntoAppearancePanel() {
+    if (wsOrganizing) return;
     const panelEl = document.getElementById("panel");
     if (!panelEl || panelEl.hidden) return;
     const head = panelEl.querySelector("h2, .panelHead, header");
-    const isAppearance = head && /Оформление/i.test(head.textContent || "");
-    if (!isAppearance) return;
+    const headText = head ? (head.textContent || "") : "";
+    const isAppearance = /Оформление/i.test(headText);
+    const isSettings = /Настройки/i.test(headText);
     const body = panelEl.querySelector("#content") || panelEl;
-    const activeSecBtn = body.querySelector('[data-key="section"][aria-pressed="true"], .sections button[aria-pressed="true"]');
-    const secKey = activeSecBtn?.dataset?.value || "themes";
 
-    // Remove legacy loose bottom hook if ever present
-    body.querySelector("#klvAppearanceHook")?.remove();
+    panelEl.classList.toggle("klv-wide-panel", isAppearance || isSettings);
 
-    // Remove stale inline section host if user switched sections
-    const existing = body.querySelector("#klvV301SectionMount");
-    if (existing && existing.dataset.sec === secKey) return;
-    if (existing) existing.remove();
+    // 1. Settings: non-destructive 2-pane tabbed Bento workspace + search + top UI mode switcher
+    if (isSettings) {
+      activeAppearanceExtra = "";
+      organizeSettingsWorkspace(panelEl, body);
+      return;
+    }
 
-    const host = document.createElement("div");
-    host.id = "klvV301SectionMount";
-    host.dataset.sec = secKey;
+    if (!isAppearance) return;
 
-    if (secKey === "themes") {
-      const renderThemes = () => {
-        const cur = window.kleverThemesV301.current();
-        host.innerHTML = `
-          <h3>Дополнительные палитры</h3>
-          <div class="k301-inline-themes" role="group" aria-label="Палитры Obsidian v2">
-            ${THEMES.map(([id, label]) =>
-              `<button type="button" class="k301-swatch-btn ${cur === id ? "active" : ""}" data-k301-ith="${id}">
-                <span class="k301-swatch-dot" style="background:${THEME_SWATCHES[id] || "#67e8f9"}"></span>
-                <span>${label}</span>
-              </button>`
-            ).join("")}
-          </div>`;
-        host.querySelectorAll("[data-k301-ith]").forEach(btn => {
-          btn.onclick = () => {
-            applyKTheme(btn.dataset.k301Ith);
-            playSound("success");
-            renderThemes();
+    wsOrganizing = true;
+    try {
+      // 2. Appearance Studio: top UI mode switcher right above the section tabs
+      if (!body.querySelector("#klvUiModeAppearance")) {
+        body.prepend(buildUiModeCard("klvUiModeAppearance", "Стиль интерфейса"));
+      }
+
+      const secBar = body.querySelector(".sections");
+      if (secBar && !secBar.querySelector('[data-klv-extra="shaders"]')) {
+        const mkTab = (key, lbl) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.dataset.klvExtra = key;
+          b.textContent = lbl;
+          b.setAttribute("aria-pressed", String(activeAppearanceExtra === key));
+          b.onclick = e => {
+            e.stopPropagation();
+            activeAppearanceExtra = key;
+            mountIntoAppearancePanel();
           };
+          return b;
+        };
+        secBar.append(mkTab("shaders", "Шейдеры"), mkTab("fx", "Эффекты и звук"));
+        secBar.querySelectorAll('[data-key="section"]').forEach(nb => {
+          nb.addEventListener("click", () => { activeAppearanceExtra = ""; });
         });
-      };
-      renderThemes();
-      body.appendChild(host);
-    } else if (secKey === "walls") {
-      const h = document.createElement("h3");
-      h.textContent = "Шейдеры фона (WebGL)";
-      const box = document.createElement("div");
-      host.append(h, box);
-      body.appendChild(host);
-      if (window.kleverShaders?.mountInline) window.kleverShaders.mountInline(box);
-    } else if (secKey === "clock") {
-      host.innerHTML = `
-        <h3>Кастомные виджеты</h3>
-        <button type="button" class="k301-inline-row" data-k301-open-cw="1">
-          <span>Редактор виджетов (HTML / CSS / JS)</span>
-          <span style="opacity:.65">Открыть</span>
-        </button>`;
-      host.querySelector("[data-k301-open-cw]")?.addEventListener("click", () => openStudioModal("widgets"));
-      body.appendChild(host);
-    } else if (secKey === "details") {
-      const renderDetails = () => {
-        const curMode = getUiMode();
-        host.innerHTML = `
-          <h3>Стиль интерфейса</h3>
-          <div class="klv-ui-seg" data-mode="${curMode}" role="group" aria-label="Стиль интерфейса">
-            <span class="klv-ui-seg-thumb" aria-hidden="true"></span>
-            <button type="button" data-ui-mode="classic" aria-pressed="${curMode === "classic"}">Классический</button>
-            <button type="button" data-ui-mode="stitch" aria-pressed="${curMode === "stitch"}">Новый</button>
-          </div>
-          <h3>Звуки интерфейса</h3>
-          <div class="k301-sound-box">
-            <label class="ksh-switch-label ksh-row-switch" for="k301SndOn">
-              <span>Звуковые отклики</span>
-              <input type="checkbox" id="k301SndOn" ${soundCfg.enabled ? "checked" : ""}>
-            </label>
-            <div class="ksh-row">
-              <label for="k301SndVol">Громкость</label>
-              <input type="range" id="k301SndVol" min="0" max="1" step="0.05" value="${soundCfg.volume}">
-              <span class="ksh-val" id="k301SndVolV">${Math.round(soundCfg.volume * 100)}%</span>
-            </div>
-            <div class="k301-sound-packs" role="group" aria-label="Пак звуков">
-              ${Object.keys(PACKS).map(pk =>
-                `<button type="button" class="ksh-btn ${soundCfg.pack === pk ? "active" : ""}" data-k301-isp="${pk}">${SOUND_LABELS[pk] || pk}</button>`
+      }
+
+      if (secBar) {
+        secBar.querySelectorAll("[data-klv-extra]").forEach(b => {
+          b.setAttribute("aria-pressed", String(activeAppearanceExtra === b.dataset.klvExtra));
+        });
+        if (activeAppearanceExtra) {
+          secBar.querySelectorAll('[data-key="section"]').forEach(nb => nb.setAttribute("aria-pressed", "false"));
+        }
+      }
+
+      const extraHostId = "klvV301ExtraView";
+      let extraHost = body.querySelector("#" + extraHostId);
+
+      // Hide/show native section nodes cleanly when viewing Шейдеры or Эффекты и звук
+      const hideNative = !!activeAppearanceExtra;
+      for (const ch of Array.from(body.children)) {
+        if (ch.id === "klvUiModeAppearance" || ch.classList?.contains("sections") || ch.classList?.contains("switcher") || ch.id === extraHostId) continue;
+        if (hideNative) {
+          if (!ch.dataset.klvOrigDisplay) ch.dataset.klvOrigDisplay = ch.style.display || "__empty__";
+          ch.style.display = "none";
+        } else if (ch.dataset.klvOrigDisplay) {
+          ch.style.display = ch.dataset.klvOrigDisplay === "__empty__" ? "" : ch.dataset.klvOrigDisplay;
+          delete ch.dataset.klvOrigDisplay;
+        }
+      }
+
+      if (activeAppearanceExtra) {
+        body.querySelector("#klvV301SectionMount")?.remove();
+        if (!extraHost) {
+          extraHost = document.createElement("div");
+          extraHost.id = extraHostId;
+          body.appendChild(extraHost);
+        }
+        if (extraHost.dataset.extra !== activeAppearanceExtra) {
+          extraHost.dataset.extra = activeAppearanceExtra;
+          if (activeAppearanceExtra === "shaders" && window.kleverShaders?.mountStudioInline) {
+            window.kleverShaders.mountStudioInline(extraHost);
+          } else if (activeAppearanceExtra === "fx") {
+            renderEffectsBox(extraHost);
+          }
+        }
+        return;
+      }
+
+      if (extraHost) extraHost.remove();
+
+      const activeSecBtn = body.querySelector('[data-key="section"][aria-pressed="true"], .sections button[aria-pressed="true"]');
+      const secKey = activeSecBtn?.dataset?.value || "themes";
+      const existing = body.querySelector("#klvV301SectionMount");
+      if (existing && existing.dataset.sec === secKey) return;
+      if (existing) existing.remove();
+
+      const host = document.createElement("div");
+      host.id = "klvV301SectionMount";
+      host.dataset.sec = secKey;
+
+      if (secKey === "themes") {
+        // Keep Темы clean & scannable: global themes grid + compact secondary palettes ONLY
+        const renderPalettes = () => {
+          const cur = window.kleverThemesV301.current();
+          host.innerHTML = `
+            <h3>Дополнительные палитры</h3>
+            <div class="k301-inline-themes" role="group" aria-label="Дополнительные палитры">
+              ${THEMES.map(([id, label]) =>
+                `<button type="button" class="k301-swatch-btn ${cur === id ? "active" : ""}" data-k301-ith="${id}">
+                  <span class="k301-swatch-dot" style="background:${THEME_SWATCHES[id] || "#aaffd8"}"></span>
+                  <span>${label}</span>
+                </button>`
               ).join("")}
-            </div>
-          </div>`;
-        host.querySelector("#k301SndOn")?.addEventListener("change", e => {
-          if (!!e.target.checked !== !!soundCfg.enabled) window.kleverSounds.toggle();
-        });
-        host.querySelector("#k301SndVol")?.addEventListener("input", e => {
-          window.kleverSounds.setVolume(e.target.value);
-          const v = host.querySelector("#k301SndVolV");
-          if (v) v.textContent = Math.round(Number(e.target.value) * 100) + "%";
-        });
-        host.querySelectorAll(".klv-ui-seg button[data-ui-mode]").forEach(btn => {
-          btn.onclick = () => {
-            const next = setUiMode(btn.dataset.uiMode);
-            playSound(next === "stitch" ? "toggleOn" : "toggleOff");
-          };
-        });
-        host.querySelectorAll("[data-k301-isp]").forEach(btn => {
-          btn.onclick = () => {
-            window.kleverSounds.setPack(btn.dataset.k301Isp);
-            renderDetails();
-          };
-        });
-      };
-      renderDetails();
-      body.appendChild(host);
+            </div>`;
+          host.querySelectorAll("[data-k301-ith]").forEach(btn => {
+            btn.onclick = () => {
+              applyKTheme(btn.dataset.k301Ith);
+              playSound("success");
+              renderPalettes();
+            };
+          });
+        };
+        renderPalettes();
+        body.appendChild(host);
+      } else if (secKey === "walls") {
+        const h = document.createElement("h3");
+        h.textContent = "Быстрый выбор шейдера";
+        const box = document.createElement("div");
+        host.append(h, box);
+        body.appendChild(host);
+        if (window.kleverShaders?.mountInline) window.kleverShaders.mountInline(box);
+      } else if (secKey === "clock") {
+        host.innerHTML = `
+          <h3>Кастомные виджеты</h3>
+          <button type="button" class="k301-inline-row" data-k301-open-cw="1">
+            <span>Редактор виджетов (HTML / CSS / JS)</span>
+            <span style="opacity:.65">Открыть</span>
+          </button>`;
+        host.querySelector("[data-k301-open-cw]")?.addEventListener("click", () => openStudioModal("widgets"));
+        body.appendChild(host);
+      }
+    } finally {
+      wsOrganizing = false;
     }
   }
 

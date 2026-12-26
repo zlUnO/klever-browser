@@ -36,7 +36,7 @@
   };
 
   function defaultFor(id) {
-    return Object.assign({}, PRESET_DEFAULTS[id] || PRESET_DEFAULTS.aurora);
+    return Object.assign({ enabled: true }, PRESET_DEFAULTS[id] || PRESET_DEFAULTS.aurora);
   }
 
   function makeInitialCfg() {
@@ -53,6 +53,7 @@
       return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fb;
     };
     return {
+      enabled: typeof raw.enabled === "boolean" ? raw.enabled : true,
       opacity: clamp(raw.opacity, 0, 1, base.opacity),
       speed: clamp(raw.speed, 0.1, 2.5, base.speed),
       scale: clamp(raw.scale, 0.5, 2.0, base.scale),
@@ -314,7 +315,7 @@
   }
 
   function shouldRender() {
-    return !!(cfg.enabled && !contextLost && !isHiddenOrSite());
+    return !!(cfg.enabled && activeCfg().enabled !== false && !contextLost && !isHiddenOrSite());
   }
 
   function stopLoop() {
@@ -623,9 +624,337 @@
     render();
   }
 
+  function mountAllInline(container) {
+    if (!container) return;
+    const render = () => {
+      container.innerHTML = `
+        <div class="ksh-all-wrap">
+          <div class="ksh-master-row">
+            <div class="ksh-master-info">
+              <strong>Шейдеры фона (WebGL)</strong>
+              <span>8 интерактивных GPU-шейдеров с раздельными настройками</span>
+            </div>
+            <input type="checkbox" id="kshMasterOn" ${cfg.enabled ? "checked" : ""} aria-label="Включить WebGL-шейдеры">
+          </div>
+          <div class="ksh-card-list">
+            ${PRESETS.map(([id, lbl]) => {
+              const sc = cfg.perShader[id] || defaultFor(id);
+              const isAct = cfg.preset === id;
+              const isOn = cfg.enabled && isAct && sc.enabled !== false;
+              const uid = "kshA_" + id;
+              return `
+                <details class="ksh-card ${isAct ? "is-active" : ""}" data-ksh-card="${id}" ${isAct ? "open" : ""}>
+                  <summary class="ksh-card-head">
+                    <span class="ksh-status-dot ${isOn ? "on" : ""}" aria-hidden="true"></span>
+                    <span class="ksh-card-title">${lbl}</span>
+                    <input type="checkbox" class="ksh-card-toggle" data-ksh-en="${id}" ${isAct && sc.enabled !== false && cfg.enabled ? "checked" : ""} aria-label="Включить ${lbl}">
+                  </summary>
+                  <div class="ksh-card-body">
+                    <div class="ksh-sliders">
+                      <div class="ksh-row">
+                        <label for="${uid}Op">Прозрачность</label>
+                        <input type="range" id="${uid}Op" data-ksh-f="opacity" data-ksh-id="${id}" min="0" max="1" step="0.02" value="${sc.opacity}">
+                        <span class="ksh-val" id="${uid}OpV">${Math.round(sc.opacity * 100)}%</span>
+                      </div>
+                      <div class="ksh-row">
+                        <label for="${uid}Sp">Скорость</label>
+                        <input type="range" id="${uid}Sp" data-ksh-f="speed" data-ksh-id="${id}" min="0.1" max="2.5" step="0.05" value="${sc.speed}">
+                        <span class="ksh-val" id="${uid}SpV">${sc.speed.toFixed(2)}x</span>
+                      </div>
+                      <div class="ksh-row">
+                        <label for="${uid}Sc">Масштаб</label>
+                        <input type="range" id="${uid}Sc" data-ksh-f="scale" data-ksh-id="${id}" min="0.5" max="2.0" step="0.05" value="${sc.scale}">
+                        <span class="ksh-val" id="${uid}ScV">${sc.scale.toFixed(2)}x</span>
+                      </div>
+                      <div class="ksh-row">
+                        <label for="${uid}Wi">Ветер / дрейф</label>
+                        <input type="range" id="${uid}Wi" data-ksh-f="wind" data-ksh-id="${id}" min="-1" max="1" step="0.05" value="${sc.wind}">
+                        <span class="ksh-val" id="${uid}WiV">${sc.wind.toFixed(2)}</span>
+                      </div>
+                    </div>
+                    <label class="ksh-switch-label ksh-row-switch" for="${uid}Int">
+                      <span>Реакция на мышь</span>
+                      <input type="checkbox" id="${uid}Int" data-ksh-int="${id}" ${sc.interactive ? "checked" : ""}>
+                    </label>
+                    <div class="ksh-palettes" role="group" aria-label="Палитра ${lbl}">
+                      ${Object.entries(TINTS).map(([k, info]) =>
+                        `<button type="button" class="ksh-btn ksh-tint-btn ${sc.tint === k ? "active" : ""}" data-ksh-ct="${id}:${k}">
+                          <span class="ksh-dot" style="background:${info.hex}"></span>
+                          <span>${info.label}</span>
+                        </button>`
+                      ).join("")}
+                    </div>
+                    <div class="ksh-actions">
+                      <button type="button" class="ksh-btn ksh-reset-btn" data-ksh-crst="${id}">Сбросить</button>
+                    </div>
+                  </div>
+                </details>`;
+            }).join("")}
+          </div>
+        </div>
+      `;
+
+      const master = container.querySelector("#kshMasterOn");
+      if (master) master.onchange = e => {
+        cfg.enabled = e.target.checked;
+        if (cfg.enabled) activeCfg().enabled = true;
+        saveCfg();
+        if (cfg.enabled) {
+          if (!canvas) initGl();
+          else if (!prog) loadProgram(cfg.preset);
+        }
+        syncCanvasVisibility();
+        render();
+      };
+
+      container.querySelectorAll("[data-ksh-en]").forEach(chk => {
+        chk.addEventListener("click", e => e.stopPropagation());
+        chk.onchange = e => {
+          const id = chk.dataset.kshEn;
+          const sc = cfg.perShader[id] || (cfg.perShader[id] = defaultFor(id));
+          if (e.target.checked) {
+            cfg.enabled = true;
+            cfg.preset = id;
+            sc.enabled = true;
+            saveCfg();
+            if (!canvas) initGl();
+            else loadProgram(id);
+          } else {
+            sc.enabled = false;
+            if (cfg.preset === id) cfg.enabled = false;
+            saveCfg();
+          }
+          syncCanvasVisibility();
+          render();
+        };
+      });
+
+      container.querySelectorAll("[data-ksh-f]").forEach(inp => {
+        inp.oninput = e => {
+          const id = inp.dataset.kshId;
+          const f = inp.dataset.kshF;
+          const sc = cfg.perShader[id] || (cfg.perShader[id] = defaultFor(id));
+          const val = Number(e.target.value);
+          sc[f] = val;
+          const uid = "kshA_" + id;
+          if (f === "opacity") {
+            const v = container.querySelector("#" + uid + "OpV");
+            if (v) v.textContent = Math.round(val * 100) + "%";
+            if (cfg.preset === id && canvas && shouldRender()) canvas.style.opacity = String(val);
+          } else if (f === "speed") {
+            const v = container.querySelector("#" + uid + "SpV");
+            if (v) v.textContent = val.toFixed(2) + "x";
+          } else if (f === "scale") {
+            const v = container.querySelector("#" + uid + "ScV");
+            if (v) v.textContent = val.toFixed(2) + "x";
+          } else if (f === "wind") {
+            const v = container.querySelector("#" + uid + "WiV");
+            if (v) v.textContent = val.toFixed(2);
+          }
+          saveCfg();
+        };
+      });
+
+      container.querySelectorAll("[data-ksh-int]").forEach(chk => {
+        chk.onchange = e => {
+          const id = chk.dataset.kshInt;
+          const sc = cfg.perShader[id] || (cfg.perShader[id] = defaultFor(id));
+          sc.interactive = e.target.checked;
+          saveCfg();
+        };
+      });
+
+      container.querySelectorAll("[data-ksh-ct]").forEach(btn => {
+        btn.onclick = () => {
+          const [id, tint] = btn.dataset.kshCt.split(":");
+          const sc = cfg.perShader[id] || (cfg.perShader[id] = defaultFor(id));
+          sc.tint = tint;
+          if (cfg.preset !== id) {
+            cfg.preset = id;
+            if (gl) loadProgram(id);
+          }
+          saveCfg();
+          syncCanvasVisibility();
+          render();
+        };
+      });
+
+      container.querySelectorAll("[data-ksh-crst]").forEach(btn => {
+        btn.onclick = () => {
+          const id = btn.dataset.kshCrst;
+          cfg.perShader[id] = defaultFor(id);
+          saveCfg();
+          syncCanvasVisibility();
+          render();
+        };
+      });
+    };
+    render();
+  }
+
+  function resetAll() {
+    for (const [id] of PRESETS) cfg.perShader[id] = defaultFor(id);
+    cfg.preset = "aurora";
+    cfg.enabled = true;
+    saveCfg();
+    if (gl) loadProgram("aurora");
+    syncCanvasVisibility();
+  }
+
+  function mountStudioInline(container) {
+    if (!container) return;
+    const render = () => {
+      const id = cfg.preset;
+      const sc = activeCfg();
+      const curLabel = (PRESETS.find(([pid]) => pid === id) || PRESETS[0])[1];
+      container.innerHTML = `
+        <div class="ksh-studio-wrap">
+          <div class="ksh-master-row">
+            <div class="ksh-master-info">
+              <strong>Шейдеры фона (WebGL)</strong>
+              <span>Активен: ${curLabel}${cfg.enabled && sc.enabled !== false ? "" : " (выкл)"}</span>
+            </div>
+            <input type="checkbox" id="kshStMaster" ${cfg.enabled ? "checked" : ""} aria-label="Включить WebGL-шейдеры">
+          </div>
+          <div class="ksh-studio-grid" role="group" aria-label="Список шейдеров">
+            ${PRESETS.map(([pid, lbl]) => {
+              const psc = cfg.perShader[pid] || defaultFor(pid);
+              const isAct = cfg.preset === pid;
+              const isOn = cfg.enabled && isAct && psc.enabled !== false;
+              return `
+                <div class="ksh-st-card ${isAct ? "is-active" : ""}" data-ksh-sel="${pid}" role="button" tabindex="0">
+                  <span class="ksh-status-dot ${isOn ? "on" : ""}" aria-hidden="true"></span>
+                  <span class="ksh-card-title">${lbl}</span>
+                  <input type="checkbox" data-ksh-sen="${pid}" ${isOn ? "checked" : ""} aria-label="Включить ${lbl}">
+                </div>`;
+            }).join("")}
+          </div>
+          <div class="ksh-inspector">
+            <div class="ksh-head-row">
+              <span class="ksh-subtitle">Настройки: ${curLabel}</span>
+              <button type="button" class="ksh-btn ksh-reset-btn" id="kshStReset">Сбросить</button>
+            </div>
+            <div class="ksh-sliders">
+              <div class="ksh-row">
+                <label for="kshStOp">Прозрачность</label>
+                <input type="range" id="kshStOp" min="0" max="1" step="0.02" value="${sc.opacity}">
+                <span class="ksh-val" id="kshStOpV">${Math.round(sc.opacity * 100)}%</span>
+              </div>
+              <div class="ksh-row">
+                <label for="kshStSp">Скорость</label>
+                <input type="range" id="kshStSp" min="0.1" max="2.5" step="0.05" value="${sc.speed}">
+                <span class="ksh-val" id="kshStSpV">${sc.speed.toFixed(2)}x</span>
+              </div>
+              <div class="ksh-row">
+                <label for="kshStSc">Масштаб</label>
+                <input type="range" id="kshStSc" min="0.5" max="2.0" step="0.05" value="${sc.scale}">
+                <span class="ksh-val" id="kshStScV">${sc.scale.toFixed(2)}x</span>
+              </div>
+              <div class="ksh-row">
+                <label for="kshStWi">Ветер / дрейф</label>
+                <input type="range" id="kshStWi" min="-1" max="1" step="0.05" value="${sc.wind}">
+                <span class="ksh-val" id="kshStWiV">${sc.wind.toFixed(2)}</span>
+              </div>
+            </div>
+            <label class="ksh-switch-label ksh-row-switch" for="kshStInt">
+              <span>Реакция на мышь</span>
+              <input type="checkbox" id="kshStInt" ${sc.interactive ? "checked" : ""}>
+            </label>
+            <div class="ksh-palettes" role="group" aria-label="Палитра ${curLabel}">
+              ${Object.entries(TINTS).map(([k, info]) =>
+                `<button type="button" class="ksh-btn ksh-tint-btn ${sc.tint === k ? "active" : ""}" data-ksh-st="${k}">
+                  <span class="ksh-dot" style="background:${info.hex}"></span>
+                  <span>${info.label}</span>
+                </button>`
+              ).join("")}
+            </div>
+          </div>
+        </div>`;
+
+      container.querySelector("#kshStMaster")?.addEventListener("change", e => {
+        cfg.enabled = e.target.checked;
+        if (cfg.enabled) activeCfg().enabled = true;
+        saveCfg();
+        if (cfg.enabled) { if (!canvas) initGl(); else if (!prog) loadProgram(cfg.preset); }
+        syncCanvasVisibility();
+        render();
+      });
+
+      container.querySelectorAll("[data-ksh-sel]").forEach(card => {
+        const pick = () => {
+          cfg.preset = card.dataset.kshSel;
+          saveCfg();
+          if (gl) loadProgram(cfg.preset);
+          syncCanvasVisibility();
+          render();
+        };
+        card.addEventListener("click", pick);
+        card.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+      });
+
+      container.querySelectorAll("[data-ksh-sen]").forEach(chk => {
+        chk.addEventListener("click", e => e.stopPropagation());
+        chk.addEventListener("change", e => {
+          const pid = chk.dataset.kshSen;
+          const psc = cfg.perShader[pid] || (cfg.perShader[pid] = defaultFor(pid));
+          if (e.target.checked) {
+            cfg.enabled = true;
+            cfg.preset = pid;
+            psc.enabled = true;
+            saveCfg();
+            if (!canvas) initGl(); else loadProgram(pid);
+          } else {
+            psc.enabled = false;
+            if (cfg.preset === pid) cfg.enabled = false;
+            saveCfg();
+          }
+          syncCanvasVisibility();
+          render();
+        });
+      });
+
+      const bindRange = (sel, field, outSel, fmt) => {
+        container.querySelector(sel)?.addEventListener("input", e => {
+          const val = Number(e.target.value);
+          activeCfg()[field] = val;
+          const out = container.querySelector(outSel);
+          if (out) out.textContent = fmt(val);
+          if (field === "opacity" && canvas && shouldRender()) canvas.style.opacity = String(val);
+          saveCfg();
+        });
+      };
+      bindRange("#kshStOp", "opacity", "#kshStOpV", v => Math.round(v * 100) + "%");
+      bindRange("#kshStSp", "speed", "#kshStSpV", v => v.toFixed(2) + "x");
+      bindRange("#kshStSc", "scale", "#kshStScV", v => v.toFixed(2) + "x");
+      bindRange("#kshStWi", "wind", "#kshStWiV", v => v.toFixed(2));
+
+      container.querySelector("#kshStInt")?.addEventListener("change", e => {
+        activeCfg().interactive = e.target.checked;
+        saveCfg();
+      });
+      container.querySelectorAll("[data-ksh-st]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          activeCfg().tint = btn.dataset.kshSt;
+          saveCfg();
+          render();
+        });
+      });
+      container.querySelector("#kshStReset")?.addEventListener("click", () => {
+        cfg.perShader[cfg.preset] = defaultFor(cfg.preset);
+        saveCfg();
+        syncCanvasVisibility();
+        render();
+      });
+    };
+    render();
+  }
+
   window.kleverShaders = {
     open: openShaderStudio,
     mountInline,
+    mountAllInline,
+    mountStudioInline,
+    resetAll,
     setPreset(p) {
       if (FRAGS[p]) {
         cfg.preset = p;
