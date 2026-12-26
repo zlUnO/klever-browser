@@ -122,6 +122,10 @@
   // ── 2. 8 Brand-New Curated Themes ──────────────────────────────────────────
   const THEME_KEY = "klever.theme.v301";
   const THEMES = [
+    ["soft-obsidian", "Мягкий Обсидиан"],
+    ["warm-silk", "Тёплый шёлк"],
+    ["nordic-glass", "Северное стекло"],
+    ["obsidian-mint", "Обсидиан Неон"],
     ["obsidian-noir", "Obsidian Noir"],
     ["nordic-mist", "Nordic Mist"],
     ["cyber-emerald", "Cyber Emerald"],
@@ -139,6 +143,33 @@
     else document.body.removeAttribute("data-ktheme");
     try { localStorage.setItem(THEME_KEY, id || ""); } catch {}
   }
+
+  // ── 2b. Classic vs Stitch UI Mode Switcher ─────────────────────────────────
+  const UI_MODE_KEY = "klever.uiMode";
+  function getUiMode() {
+    try { return localStorage.getItem(UI_MODE_KEY) === "classic" ? "classic" : "stitch"; }
+    catch { return "stitch"; }
+  }
+  function setUiMode(mode) {
+    const next = mode === "classic" ? "classic" : "stitch";
+    const root = document.documentElement;
+    root.classList.toggle("klv-ui-stitch", next === "stitch");
+    root.classList.toggle("klv-ui-classic", next === "classic");
+    try { localStorage.setItem(UI_MODE_KEY, next); } catch {}
+    document.querySelectorAll(".klv-ui-seg").forEach(seg => {
+      seg.dataset.mode = next;
+      seg.querySelectorAll("button[data-ui-mode]").forEach(b => {
+        b.setAttribute("aria-pressed", String(b.dataset.uiMode === next));
+      });
+    });
+    return next;
+  }
+  window.kleverUiMode = {
+    get: getUiMode,
+    set: setUiMode,
+    toggle: () => setUiMode(getUiMode() === "stitch" ? "classic" : "stitch")
+  };
+  setUiMode(getUiMode());
 
   window.kleverThemesV301 = { list: THEMES, apply: applyKTheme, current: () => localStorage.getItem(THEME_KEY) || "" };
 
@@ -564,6 +595,10 @@
   }
 
   const THEME_SWATCHES = {
+    "soft-obsidian": "#aaffd8",
+    "warm-silk":     "#ffb95f",
+    "nordic-glass":  "#6ee7b7",
+    "obsidian-mint": "#8ef7c9",
     "obsidian-noir": "#94a3b8",
     "nordic-mist":   "#88c0d0",
     "cyber-emerald": "#34d399",
@@ -572,7 +607,7 @@
     "sakura-velvet": "#f472b6",
     "ocean-abyss":   "#22d3ee",
     "solar-paper":   "#fbbf24",
-    "":              "#67e8f9"
+    "":              "#aaffd8"
   };
 
   const SOUND_LABELS = { soft: "Мягкий", mechanical: "Механика", cyber: "Кибер" };
@@ -604,7 +639,7 @@
       const renderThemes = () => {
         const cur = window.kleverThemesV301.current();
         host.innerHTML = `
-          <h3>Палитры Obsidian v2</h3>
+          <h3>Палитры Obsidian Minimal</h3>
           <div class="k301-inline-themes" role="group" aria-label="Палитры Obsidian v2">
             ${THEMES.map(([id, label]) =>
               `<button type="button" class="k301-swatch-btn ${cur === id ? "active" : ""}" data-k301-ith="${id}">
@@ -640,8 +675,15 @@
       host.querySelector("[data-k301-open-cw]")?.addEventListener("click", () => openStudioModal("widgets"));
       body.appendChild(host);
     } else if (secKey === "details") {
-      const renderSounds = () => {
+      const renderDetails = () => {
+        const curMode = getUiMode();
         host.innerHTML = `
+          <h3>Стиль интерфейса</h3>
+          <div class="klv-ui-seg" data-mode="${curMode}" role="group" aria-label="Стиль интерфейса">
+            <span class="klv-ui-seg-thumb" aria-hidden="true"></span>
+            <button type="button" data-ui-mode="classic" aria-pressed="${curMode === "classic"}">Классический</button>
+            <button type="button" data-ui-mode="stitch" aria-pressed="${curMode === "stitch"}">Новый</button>
+          </div>
           <h3>Звуки интерфейса</h3>
           <div class="k301-sound-box">
             <label class="ksh-switch-label ksh-row-switch" for="k301SndOn">
@@ -667,14 +709,20 @@
           const v = host.querySelector("#k301SndVolV");
           if (v) v.textContent = Math.round(Number(e.target.value) * 100) + "%";
         });
+        host.querySelectorAll(".klv-ui-seg button[data-ui-mode]").forEach(btn => {
+          btn.onclick = () => {
+            const next = setUiMode(btn.dataset.uiMode);
+            playSound(next === "stitch" ? "toggleOn" : "toggleOff");
+          };
+        });
         host.querySelectorAll("[data-k301-isp]").forEach(btn => {
           btn.onclick = () => {
             window.kleverSounds.setPack(btn.dataset.k301Isp);
-            renderSounds();
+            renderDetails();
           };
         });
       };
-      renderSounds();
+      renderDetails();
       body.appendChild(host);
     }
   }

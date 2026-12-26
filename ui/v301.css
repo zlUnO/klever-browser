@@ -4,30 +4,40 @@
  */
 
 :root {
-  --k-bg: #0c0f16;
-  --k-surface: #131823;
-  --k-surface-2: #19202e;
-  --k-hover: rgba(255, 255, 255, 0.068);
-  --k-active: rgba(255, 255, 255, 0.12);
-  --k-border: rgba(255, 255, 255, 0.09);
-  --k-border-hi: rgba(255, 255, 255, 0.2);
-  --k-text: #eef3fb;
-  --k-muted: #8f9db5;
-  --k-accent: var(--accent, #7ce2ff);
-  --k-radius-s: 8px;
-  --k-radius-m: 12px;
-  --k-radius-l: 18px;
+  --k-bg: #111317;
+  --k-lowest: #0c0e12;
+  --k-surface: #1a1c20;
+  --k-surface-2: #1e2024;
+  --k-high: #282a2e;
+  --k-hover: rgba(170, 255, 216, 0.065);
+  --k-active: rgba(170, 255, 216, 0.12);
+  --k-border: rgba(61, 74, 67, 0.55);
+  --k-border-hi: rgba(134, 148, 140, 0.45);
+  --k-text: #e2e2e8;
+  --k-muted: #bccac1;
+  --k-accent: var(--accent, #aaffd8);
+  --k-secondary: #ffb95f;
+  --k-on-accent: #003827;
+  --k-radius-s: 10px;
+  --k-radius-m: 16px;
+  --k-radius-l: 20px;
 }
 
-/* 8 Curated Obsidian v2 Themes */
-body[data-ktheme="obsidian-noir"] { --bg: #07080b; --bar: #0c0e14; --panel: #0e1118; --accent: #94a3b8; --k-accent: #cbd5e1; --k-bg: #07080b; --k-surface: #10131a; }
-body[data-ktheme="nordic-mist"]   { --bg: #141a22; --bar: #19212c; --panel: #1b2430; --accent: #88c0d0; --k-accent: #88c0d0; --k-bg: #141a22; --k-surface: #1e2734; }
-body[data-ktheme="cyber-emerald"] { --bg: #081210; --bar: #0d1c18; --panel: #0e1f1b; --accent: #34d399; --k-accent: #34d399; --k-bg: #081210; --k-surface: #11241f; }
-body[data-ktheme="espresso-warm"] { --bg: #15100d; --bar: #1d1612; --panel: #201814; --accent: #f0b27a; --k-accent: #f0b27a; --k-bg: #15100d; --k-surface: #251c16; }
-body[data-ktheme="slate-pro"]     { --bg: #0f131a; --bar: #151a24; --panel: #171d28; --accent: #60a5fa; --k-accent: #60a5fa; --k-bg: #0f131a; --k-surface: #1b2230; }
-body[data-ktheme="sakura-velvet"] { --bg: #160e15; --bar: #1f141e; --panel: #221620; --accent: #f472b6; --k-accent: #f472b6; --k-bg: #160e15; --k-surface: #271a25; }
-body[data-ktheme="ocean-abyss"]   { --bg: #06131c; --bar: #0a1c28; --panel: #0c202e; --accent: #22d3ee; --k-accent: #22d3ee; --k-bg: #06131c; --k-surface: #102636; }
-body[data-ktheme="solar-paper"]   { --bg: #1b1812; --bar: #242018; --panel: #28231b; --accent: #fbbf24; --k-accent: #fbbf24; --k-bg: #1b1812; --k-surface: #2f291f; }
+/* 4 Stitch «Obsidian Minimal» Curated Themes */
+body[data-ktheme="soft-obsidian"] { --bg: #111317; --bar: #0c0e12; --panel: #1a1c20; --accent: #aaffd8; --k-accent: #aaffd8; --k-secondary: #ffb95f; --k-on-accent: #003827; --k-bg: #111317; --k-lowest: #0c0e12; --k-surface: #1a1c20; --k-surface-2: #1e2024; --k-border: rgba(61, 74, 67, 0.58); --k-text: #e2e2e8; --k-muted: #bccac1; }
+body[data-ktheme="warm-silk"]     { --bg: #141210; --bar: #0e0c0a; --panel: #1d1916; --accent: #ffb95f; --k-accent: #ffb95f; --k-secondary: #ffead5; --k-on-accent: #472a00; --k-bg: #141210; --k-lowest: #0e0c0a; --k-surface: #1d1916; --k-surface-2: #25201c; --k-border: rgba(94, 79, 62, 0.52); --k-text: #efe9e1; --k-muted: #c9beaf; }
+body[data-ktheme="nordic-glass"]  { --bg: #0e1318; --bar: #090d11; --panel: #151d24; --accent: #6ee7b7; --k-accent: #6ee7b7; --k-secondary: #88c0d0; --k-on-accent: #003827; --k-bg: #0e1318; --k-lowest: #090d11; --k-surface: #151d24; --k-surface-2: #1c2630; --k-border: rgba(68, 92, 100, 0.52); --k-text: #e4edf2; --k-muted: #adc2cd; }
+body[data-ktheme="obsidian-mint"] { --bg: #0c0e12; --bar: #090b0e; --panel: #14171d; --accent: #aaffd8; --k-accent: #aaffd8; --k-secondary: #6ee7b7; --k-on-accent: #003827; --k-bg: #0c0e12; --k-lowest: #090b0e; --k-surface: #14171d; --k-surface-2: #1b1f27; --k-border: rgba(61, 74, 67, 0.65); --k-text: #e8ecf0; --k-muted: #a6b9ae; }
+
+/* 8 Curated Obsidian v2 Themes (harmonized with Stitch surface hierarchy) */
+body[data-ktheme="obsidian-noir"] { --bg: #0b0d11; --bar: #07080b; --panel: #13161c; --accent: #cbd5e1; --k-accent: #cbd5e1; --k-secondary: #94a3b8; --k-on-accent: #0f172a; --k-bg: #0b0d11; --k-lowest: #07080b; --k-surface: #13161c; --k-surface-2: #1a1e26; --k-border: rgba(148, 163, 184, 0.18); }
+body[data-ktheme="nordic-mist"]   { --bg: #141a22; --bar: #0f141b; --panel: #1b2430; --accent: #88c0d0; --k-accent: #88c0d0; --k-secondary: #a3be8c; --k-on-accent: #0d1b24; --k-bg: #141a22; --k-lowest: #0f141b; --k-surface: #1b2430; --k-surface-2: #222d3b; --k-border: rgba(136, 192, 208, 0.22); }
+body[data-ktheme="cyber-emerald"] { --bg: #081210; --bar: #060d0b; --panel: #0f1f1b; --accent: #34d399; --k-accent: #34d399; --k-secondary: #aaffd8; --k-on-accent: #022c22; --k-bg: #081210; --k-lowest: #060d0b; --k-surface: #0f1f1b; --k-surface-2: #152b25; --k-border: rgba(52, 211, 153, 0.24); }
+body[data-ktheme="espresso-warm"] { --bg: #15100d; --bar: #0e0a08; --panel: #201814; --accent: #f0b27a; --k-accent: #f0b27a; --k-secondary: #ffead5; --k-on-accent: #3b2009; --k-bg: #15100d; --k-lowest: #0e0a08; --k-surface: #201814; --k-surface-2: #291f1a; --k-border: rgba(240, 178, 122, 0.2); }
+body[data-ktheme="slate-pro"]     { --bg: #0f131a; --bar: #0a0d12; --panel: #171d28; --accent: #60a5fa; --k-accent: #60a5fa; --k-secondary: #93c5fd; --k-on-accent: #0c1f3d; --k-bg: #0f131a; --k-lowest: #0a0d12; --k-surface: #171d28; --k-surface-2: #1f2736; --k-border: rgba(96, 165, 250, 0.2); }
+body[data-ktheme="sakura-velvet"] { --bg: #160e15; --bar: #0f090e; --panel: #221620; --accent: #f472b6; --k-accent: #f472b6; --k-secondary: #fbcfe8; --k-on-accent: #3d0c24; --k-bg: #160e15; --k-lowest: #0f090e; --k-surface: #221620; --k-surface-2: #2c1d2a; --k-border: rgba(244, 114, 182, 0.22); }
+body[data-ktheme="ocean-abyss"]   { --bg: #06131c; --bar: #040c12; --panel: #0c202e; --accent: #22d3ee; --k-accent: #22d3ee; --k-secondary: #aaffd8; --k-on-accent: #062530; --k-bg: #06131c; --k-lowest: #040c12; --k-surface: #0c202e; --k-surface-2: #122b3d; --k-border: rgba(34, 211, 238, 0.22); }
+body[data-ktheme="solar-paper"]   { --bg: #1b1812; --bar: #12100c; --panel: #28231b; --accent: #fbbf24; --k-accent: #fbbf24; --k-secondary: #fde68a; --k-on-accent: #3d2600; --k-bg: #1b1812; --k-lowest: #12100c; --k-surface: #28231b; --k-surface-2: #332d23; --k-border: rgba(251, 191, 36, 0.22); }
 
 /* Focus rings only for keyboard navigation (zero ugly mouse outlines) */
 #address:focus-visible,
